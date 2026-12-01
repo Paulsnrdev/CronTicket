@@ -6,7 +6,7 @@ Event discovery and ticketing for Nigeria and West Africa. **Discover. Book. Att
 - Product spec: [`prompt.txt`](prompt.txt)
 - Engineering rules: [`CLAUDE.md`](CLAUDE.md) and [`.claude/handbook/`](.claude/handbook)
 
-**Status:** Phase 1 (foundation) of 10.
+**Status:** Phase 2 (authentication) of 10 complete.
 
 ## Stack
 
@@ -28,6 +28,15 @@ pnpm dev                     # http://localhost:3000
 The server refuses to start if a required environment variable is missing or malformed, and lists
 which ones. `GET /api/health` reports whether Postgres and Redis are reachable.
 
+### Accounts in development
+
+- Without `RESEND_API_KEY`, emails (confirmation and password-reset links) are printed to the terminal
+  running `pnpm dev`. Click the link from there.
+- The seeded demo accounts (`admin@`, `organizer@`, `attendee@cronticket.test`) have no password.
+  Use "Forgot your password?" to set one.
+- To make your own account an admin: register it, then `pnpm make-admin you@example.com`.
+  Admin and organizer roles are kept on separate accounts.
+
 ## Scripts
 
 | Command | What it does |
@@ -41,6 +50,7 @@ which ones. `GET /api/health` reports whether Postgres and Redis are reachable.
 | `pnpm db:migrate` | Apply migrations |
 | `pnpm db:seed` | Load demo data (safe to re-run) |
 | `pnpm db:studio` | Browse the database |
+| `pnpm make-admin <email>` | Promote an existing account to admin |
 
 ## Database changes
 

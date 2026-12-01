@@ -1,6 +1,6 @@
 # CronTicket — Architecture Proposal
 
-Status: **Decisions settled (2026-12-01)**. Phase 1 code complete; it runs against real services once the keys in §9 are set.
+Status: **Decisions settled (2026-12-01)**. Phases 1–2 code complete; they run against real services once the keys in §9 are set.
 
 Source of requirements: [`prompt.txt`](../prompt.txt). Engineering standards: [`Claude engineering-handbook/`](../Claude%20engineering-handbook/CLAUDE.md).
 
@@ -277,7 +277,7 @@ Chosen on 2026-12-01 instead of the spec's Auth.js: Auth.js v5 never left beta a
 
 - **Methods:** email + password, and Google OAuth.
 - **Sessions are stored in Postgres** (`sessions` table) behind an httpOnly, secure, `SameSite=Lax` cookie. Revoking a session deletes its row. The cookie cache stays off, so a ban or password change takes effect on the next request.
-- **Roles and suspension** come from Better Auth's **admin plugin**: `users.role` (`attendee | organizer | admin`) and `users.banned`. Banning a user deletes all their sessions. `setRole` and `ban` are only callable by admins, and every call writes an audit row.
+- **Roles and suspension** come from Better Auth's **admin plugin**: `users.role` (`attendee | organizer | admin`) and `users.banned`. Banning a user deletes all their sessions. `setRole` and `ban` are only callable by admins; the Phase 8 admin screens wrap them so every call writes an audit row. Admin and organizer are separate accounts: admins can't register as organizers. The first admin is created with `pnpm make-admin <email>`.
 - `getCurrentUser()` in `server/session.ts` is the only way app code reads the session. It returns a narrow DTO and is called inside a `<Suspense>` boundary, as Cache Components requires.
 - **Passwords:** Better Auth's default scrypt hashing (memory-hard, on the OWASP-recommended list) with no native dependency. Minimum 8 characters, no composition rules.
 - **Email verification and password reset:** single-use tokens in `verifications`, sent through `lib/email`. Verification links last 24 hours and reset links 30 minutes. Responses never reveal whether an email is registered. Password reset revokes all other sessions.
@@ -502,7 +502,7 @@ Each phase ends with its tests passing, a clean `tsc` and lint, a Vercel preview
 | Phase | Scope | Exit criteria |
 |---|---|---|
 | **1. Foundation** | Scaffold Next.js 16 + TS strict + Tailwind v4 + shadcn/ui; handbook in the project; `lib/env.ts`; Drizzle + all §3 schemas + migrations + triggers + RLS deny-all; DB and Redis clients; error envelope, logger, health check; root layout, theme (light/dark), brand tokens; seed script; Vitest with PGlite (in-process Postgres, since Docker isn't installed); CI workflow. Each remaining adapter lands with its first user: Resend in Phase 2, Cloudinary in Phase 3, QStash and Paystack in Phase 4, so no unused code ships | `pnpm build` passes; migrations apply to a fresh DB; seed creates realistic demo data; CI runs lint, types, tests and build |
-| **2. Auth** | Register, login, Google, verify email, reset password, session revocation, roles, protected layouts, organizer registration; Playwright for the first end-to-end flows | The four authorization tests (allowed, denied, unauthenticated, other owner → 404) pass for every protected area |
+| **2. Auth** | Register, login, Google, verify email, reset password, session revocation, roles, protected layouts, organizer registration (logo and verification documents move to Phase 6 with Cloudinary); `make-admin` script. Browser end-to-end tests (Playwright) wait until a real database is connected; the flows are covered by integration tests against Better Auth on PGlite | The four authorization tests (allowed, denied, unauthenticated, other owner → 404) pass for every protected area |
 | **3. Public site** | Homepage, explore + filters + full-text search, event details, organizer profiles, categories, newsletter, SEO metadata + sitemap | Lighthouse mobile ≥ 90 on the home and event pages; search returns in < 300 ms with seed data |
 | **4. Ticketing + payments** | Tiers, presale, Redis reservations, checkout (guest + signed-in), promo codes, Paystack, webhooks, fulfilment, QR, PDF, confirmation email | Concurrency test: 200 parallel reserves on 50 stock → exactly 50 succeed. Double-webhook test → one order, one set of tickets. Late-payment refund path tested |
 | **5. Attendee dashboard** | My tickets, orders, downloads, transfers, profile, notification preferences | Transfer invalidates the old QR (tested) |

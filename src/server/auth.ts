@@ -116,6 +116,11 @@ export function createAuth(deps: AuthDeps) {
 
 export type Auth = ReturnType<typeof createAuth>;
 
+export function googleSignInEnabled(): boolean {
+  const config = env();
+  return Boolean(config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET);
+}
+
 let instance: Auth | undefined;
 
 export function getAuth(): Auth {

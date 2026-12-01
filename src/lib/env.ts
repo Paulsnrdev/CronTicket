@@ -2,6 +2,10 @@ import "server-only";
 
 import { z } from "zod";
 
+// A blank line in .env (KEY=) means "not set", not an empty value.
+const optional = <T extends z.ZodType>(type: T) =>
+  z.preprocess((value) => (value === "" ? undefined : value), type.optional());
+
 // Only variables the code actually reads belong here. Add each new one in the same
 // commit as the code that uses it, and keep .env.example in sync.
 const schema = z
@@ -14,11 +18,14 @@ const schema = z
     UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
     BETTER_AUTH_SECRET: z.string().min(32, "Use at least 32 random characters"),
     // Google sign-in is hidden until both are set.
-    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
-    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+    GOOGLE_CLIENT_ID: optional(z.string()),
+    GOOGLE_CLIENT_SECRET: optional(z.string()),
     // Without a key outside production, emails are written to the server log instead of sent.
-    RESEND_API_KEY: z.string().startsWith("re_").optional(),
-    EMAIL_FROM: z.string().min(3).default("CronTicket <onboarding@resend.dev>"),
+    RESEND_API_KEY: optional(z.string().startsWith("re_")),
+    EMAIL_FROM: z.preprocess(
+      (value) => (value === "" ? undefined : value),
+      z.string().min(3).default("CronTicket <onboarding@resend.dev>"),
+    ),
   })
   .superRefine((value, ctx) => {
     if (value.NODE_ENV === "production" && !value.RESEND_API_KEY) {

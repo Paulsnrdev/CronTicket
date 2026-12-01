@@ -1,19 +1,10 @@
-import { TicketIcon } from "lucide-react";
-
-import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { SiteHeader } from "@/components/shared/site-header";
 
 // Holding page until the public homepage lands in Phase 3.
 export default function HomePage() {
   return (
     <div className="flex flex-1 flex-col">
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
-        <span className="flex items-center gap-2 font-heading text-lg font-bold">
-          <TicketIcon className="size-5 text-primary" aria-hidden />
-          CronTicket
-        </span>
-        <ThemeToggle />
-      </header>
-
+      <SiteHeader />
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-16 sm:px-6">
         <p className="text-sm font-semibold tracking-wide text-primary uppercase">
           Discover. Book. Attend.

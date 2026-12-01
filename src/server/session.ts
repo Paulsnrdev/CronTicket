@@ -18,7 +18,10 @@ export type CurrentUser = {
 // The only way app code reads the session. Reads cookies, so callers must sit inside <Suspense>.
 // Cached per request, so layouts, pages and actions share one lookup.
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  const session = await getAuth().api.getSession({ headers: await headers() });
+  // Read the request first: during a build prerender this postpones the work to request time,
+  // before getAuth() would try to load env vars that the build doesn't have.
+  const requestHeaders = await headers();
+  const session = await getAuth().api.getSession({ headers: requestHeaders });
   if (!session) return null;
 
   const { user } = session;
