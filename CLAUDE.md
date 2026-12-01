@@ -40,6 +40,10 @@ Event discovery and ticketing for Nigeria / West Africa. Spec: `prompt.txt`.
 
 Handbook docs 11 (Express), 12 (MongoDB) and 14 (Prisma) do not apply to this project.
 
+**Palette** (tokens in `src/app/globals.css`, contrast-checked): Obsidian + Electric Cobalt. Use tokens, never raw hex.
+`highlight` (Ice Cyan) for Presale/Featured tags; `vip` (Warm Gold) sparingly, VIP/Table badges only;
+`success` / `destructive` for scanner results — white text on `success` is large text only (3.3:1).
+
 ## 3. Non-negotiables
 
 These apply to every task, without being asked:
