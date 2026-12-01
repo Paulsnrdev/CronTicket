@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CronTicket
 
-## Getting Started
+Event discovery and ticketing for Nigeria and West Africa. **Discover. Book. Attend.**
 
-First, run the development server:
+- Architecture, data model and every settled decision: [`docs/architecture.md`](docs/architecture.md)
+- Product spec: [`prompt.txt`](prompt.txt)
+- Engineering rules: [`CLAUDE.md`](CLAUDE.md) and [`.claude/handbook/`](.claude/handbook)
+
+**Status:** Phase 1 (foundation) of 10.
+
+## Stack
+
+Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS v4 + shadcn/ui · Drizzle ORM on
+Supabase Postgres · Upstash Redis · Better Auth · Paystack · Cloudinary · Resend · Vercel.
+
+## Setup
+
+Requirements: Node 24, pnpm (`npm install -g pnpm`). Use **pnpm only**; never `npm install`.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+cp .env.example .env.local   # then fill in the values
+pnpm db:migrate              # apply migrations (uses DIRECT_DATABASE_URL)
+pnpm db:seed                 # demo categories, organizer and events
+pnpm dev                     # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The server refuses to start if a required environment variable is missing or malformed, and lists
+which ones. `GET /api/health` reports whether Postgres and Redis are reachable.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Development server |
+| `pnpm build` / `pnpm start` | Production build and server (the build needs no secrets) |
+| `pnpm lint` | ESLint |
+| `pnpm typecheck` | Generates route types, then runs `tsc` |
+| `pnpm test` | Vitest. Database tests run the real migrations on PGlite, an in-process Postgres, so no Docker or Supabase is needed |
+| `pnpm db:generate` | Create a migration from schema changes in `src/db/schema/` |
+| `pnpm db:migrate` | Apply migrations |
+| `pnpm db:seed` | Load demo data (safe to re-run) |
+| `pnpm db:studio` | Browse the database |
 
-## Learn More
+## Database changes
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Edit the schema in `src/db/schema/`.
+2. `pnpm db:generate`, then review the SQL in `drizzle/`.
+3. A new table needs RLS enabled in a migration; `tests/integration/schema.test.ts` fails otherwise.
+4. Things Drizzle can't express (triggers, extensions, RLS) go in a custom migration:
+   `pnpm drizzle-kit generate --custom --name <what>`.

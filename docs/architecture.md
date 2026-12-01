@@ -1,6 +1,6 @@
 # CronTicket — Architecture Proposal
 
-Status: **Decisions settled (2026-12-01)**. Phase 1 starts once the test-mode keys in §9 are available.
+Status: **Decisions settled (2026-12-01)**. Phase 1 code complete; it runs against real services once the keys in §9 are set.
 
 Source of requirements: [`prompt.txt`](../prompt.txt). Engineering standards: [`Claude engineering-handbook/`](../Claude%20engineering-handbook/CLAUDE.md).
 
@@ -154,7 +154,7 @@ flowchart LR
 - **Fail closed.** If Redis is unreachable, checkout stops accepting new reservations rather than risk overselling.
 - **The provider decides payment status.** The client never confirms a payment. Webhooks and the callback page both re-verify with Paystack's API.
 - **Side effects run after commit.** Emails, notifications and PDFs are enqueued after the database transaction succeeds.
-- **Rendering:** public event pages are ISR, revalidated by tag on edit. Live ticket availability is fetched dynamically. All dashboards are dynamic and uncached.
+- **Rendering (Next.js 16 Cache Components):** public event data is cached with `use cache` + `cacheTag` and refreshed with `revalidateTag`/`updateTag` on edit, so pages serve a static shell instantly. Live ticket availability and anything that reads the session stream in behind `<Suspense>`. Dashboards are never cached per user without the user id in the cache key.
 - **Supabase is used as managed Postgres only.** Auth goes through Better Auth and media through Cloudinary. RLS is enabled with no policies on every table, so Supabase's public Data API exposes nothing. The app connects with its own role through the pooler.
 
 ---
@@ -224,7 +224,7 @@ Checks: `sold_count <= quantity`, `price_minor >= 0`, `min_per_order <= max_per_
 
 **booking_reservations**: `event_id`, `user_id` (nullable), `items jsonb` (`[{tierId, qty}]`), `status` enum `active | converted | expired | released`, `expires_at`. Index `(status, expires_at)`.
 
-**orders**: `reference` (unique, e.g. `CT-7K4M9X`), `event_id`, `user_id` (nullable for guests), `reservation_id` (unique), `buyer_name`, `buyer_email`, `buyer_phone`, `currency`, `subtotal_minor`, `discount_minor`, `buyer_fee_minor`, `total_minor`, `platform_fee_minor`, `commission_rate_bps` (snapshot), `promo_code_id`, `status` enum `pending | paid | failed | expired | refunded | partially_refunded | needs_review`, `access_key_hash` (guest order link), `paid_at`, `confirmation_sent_at`.
+**orders**: `reference` (unique, e.g. `CT-7K4M9X`), `event_id`, `user_id` (nullable for guests), `reservation_id` (unique), `buyer_name`, `buyer_email`, `buyer_phone`, `currency`, `subtotal_minor`, `discount_minor`, `buyer_fee_minor`, `total_minor` (a check constraint enforces subtotal − discount + fee), `commission_rate_bps` (snapshot), `promo_code_id`, `status` enum `pending | paid | failed | expired | refunded | partially_refunded | needs_review`, `access_key_hash` (guest order link), `paid_at`, `confirmation_sent_at`.
 Indexes: `(event_id, status)`, `user_id`, `lower(buyer_email)`.
 
 **order_items** *(support)*: `order_id`, `tier_id`, `tier_name` (snapshot), `quantity`, `unit_price_minor`.
@@ -501,8 +501,8 @@ Each phase ends with its tests passing, a clean `tsc` and lint, a Vercel preview
 
 | Phase | Scope | Exit criteria |
 |---|---|---|
-| **1. Foundation** | Scaffold Next.js (latest stable) + TS strict + Tailwind + shadcn/ui; move the handbook into the project; `lib/env.ts`; Drizzle + all §3 schemas + migrations + triggers + RLS deny-all; Redis/QStash/Cloudinary/Resend/Paystack clients; `Result` type, error envelope, logger; base layouts, theme (light/dark), design tokens; seed script; Vitest + Playwright + Docker test services | `pnpm build` passes; migrations apply to a fresh DB; seed creates realistic demo data; CI runs lint, types and tests |
-| **2. Auth** | Register, login, Google, verify email, reset password, session revocation, roles, protected layouts, organizer registration | The four authorization tests (allowed, denied, unauthenticated, other owner → 404) pass for every protected area |
+| **1. Foundation** | Scaffold Next.js 16 + TS strict + Tailwind v4 + shadcn/ui; handbook in the project; `lib/env.ts`; Drizzle + all §3 schemas + migrations + triggers + RLS deny-all; DB and Redis clients; error envelope, logger, health check; root layout, theme (light/dark), brand tokens; seed script; Vitest with PGlite (in-process Postgres, since Docker isn't installed); CI workflow. Each remaining adapter lands with its first user: Resend in Phase 2, Cloudinary in Phase 3, QStash and Paystack in Phase 4, so no unused code ships | `pnpm build` passes; migrations apply to a fresh DB; seed creates realistic demo data; CI runs lint, types, tests and build |
+| **2. Auth** | Register, login, Google, verify email, reset password, session revocation, roles, protected layouts, organizer registration; Playwright for the first end-to-end flows | The four authorization tests (allowed, denied, unauthenticated, other owner → 404) pass for every protected area |
 | **3. Public site** | Homepage, explore + filters + full-text search, event details, organizer profiles, categories, newsletter, SEO metadata + sitemap | Lighthouse mobile ≥ 90 on the home and event pages; search returns in < 300 ms with seed data |
 | **4. Ticketing + payments** | Tiers, presale, Redis reservations, checkout (guest + signed-in), promo codes, Paystack, webhooks, fulfilment, QR, PDF, confirmation email | Concurrency test: 200 parallel reserves on 50 stock → exactly 50 succeed. Double-webhook test → one order, one set of tickets. Late-payment refund path tested |
 | **5. Attendee dashboard** | My tickets, orders, downloads, transfers, profile, notification preferences | Transfer invalidates the old QR (tested) |
@@ -512,10 +512,14 @@ Each phase ends with its tests passing, a clean `tsc` and lint, a Vercel preview
 | **9. Embed** | `/embed/[eventSlug]`, `embed.js` (iframe + auto-resize via `postMessage`), snippet generator with copy button, theme options | Works on a plain HTML test page; payment opens in a new tab and the iframe picks up the result by polling. Embed checkout is guest-only, because browsers block third-party cookies |
 | **10. Hardening + launch** | Security headers / CSP (`frame-ancestors` open only on `/embed`), payment + inventory load tests, a11y pass, Sentry (recommended), README, `docs/api.md`, production env | Handbook production checklist (§39) complete |
 
-### Phase 1 needs from you
+### Keys needed, by phase
 
-- **Accounts/keys** (test mode is fine): Supabase project, Upstash Redis + QStash, Cloudinary, Resend (plus a verified sending domain later), Paystack test keys, Google OAuth client, Google Maps API key (for the venue picker and map).
-- **Package manager:** pnpm is assumed unless you prefer npm.
+Test mode is fine for all of them.
+
+- **Phase 1 (to run against real services):** Supabase project, Upstash Redis.
+- **Phase 2:** Google OAuth client, Resend (plus a verified sending domain before launch).
+- **Phase 3:** Cloudinary, Google Maps API key (venue picker and map).
+- **Phase 4:** Paystack test keys, Upstash QStash.
 
 ---
 
