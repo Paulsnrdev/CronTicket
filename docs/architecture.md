@@ -57,8 +57,8 @@ CronTicket/
 │  │  │  ├─ page.tsx  onboarding/  events/  events/new/
 │  │  │  ├─ events/[eventId]/     # edit, tickets, attendees, promo-codes, staff, embed, analytics
 │  │  │  ├─ wallet/  payouts/  settings/
-│  │  ├─ admin/                   # overview, users, organizers, events, transactions,
-│  │  │                           # payouts, refunds, settings
+│  │  ├─ ocean/                   # admin area (not /admin, to dodge bot probes): overview, users,
+│  │  │                           # organizers, events, transactions, payouts, refunds, settings
 │  │  ├─ scan/                    # event picker
 │  │  │  └─ [eventId]/page.tsx    # camera scanner
 │  │  ├─ embed/[eventSlug]/       # chrome-less checkout, own layout
@@ -302,7 +302,7 @@ Global role on `users.role`, with event-scoped rights from `event_staff`:
 
 Enforcement happens in layers:
 
-1. **Proxy/middleware:** checks that a session cookie exists for `/account`, `/organizer`, `/admin` and `/scan`, and redirects to login otherwise. This is UX only, not a security boundary.
+1. **Proxy/middleware:** checks that a session cookie exists for `/account`, `/organizer`, `/ocean` and `/scan`, and redirects to login otherwise. This is UX only, not a security boundary.
 2. **Layouts:** `requireRole()` before rendering a dashboard.
 3. **Every server action and route handler:** `requireUser()`, `requireRole()` or `requireEventAccess(eventId, "scan" | "manage")`. Each action carries its own check, even when the page has one too.
 4. **Queries:** the owner key is part of every `WHERE`, never fetch-then-compare.

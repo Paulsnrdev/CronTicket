@@ -86,7 +86,7 @@ export default async function AccountPage() {
             </CardHeader>
             <CardContent>
               <Button asChild>
-                <Link href="/admin">Open admin</Link>
+                <Link href="/ocean">Open admin</Link>
               </Button>
             </CardContent>
           </Card>

@@ -17,7 +17,7 @@ export function decideAreaAccess(user: { role: Role } | null, area: Area): AreaD
       return "allow";
     case "organizer":
       if (user.role === "organizer") return "allow";
-      // Admins run the platform from /admin and can't also be organizers.
+      // Admins run the platform from /ocean and can't also be organizers.
       return user.role === "attendee" ? "organizer-onboarding" : "not-found";
     case "admin":
       // 404 rather than 403, so the admin area's existence isn't confirmed.

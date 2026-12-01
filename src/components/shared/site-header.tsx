@@ -33,7 +33,7 @@ async function AuthNav() {
       )}
       {user.role === "admin" && (
         <Button variant="ghost" asChild>
-          <Link href="/admin">Admin</Link>
+          <Link href="/ocean">Admin</Link>
         </Button>
       )}
       <Button variant="outline" asChild>
