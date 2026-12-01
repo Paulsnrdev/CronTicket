@@ -1,0 +1,32 @@
+import "server-only";
+
+import { z } from "zod";
+
+// Only variables the code actually reads belong here. Add each new one in the same
+// commit as the code that uses it, and keep .env.example in sync.
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  NEXT_PUBLIC_APP_URL: z.url(),
+  // Supabase transaction pooler (port 6543). Migrations use DIRECT_DATABASE_URL via drizzle.config.ts.
+  DATABASE_URL: z.url(),
+  UPSTASH_REDIS_REST_URL: z.url(),
+  UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
+});
+
+export type Env = z.infer<typeof schema>;
+
+let cached: Env | undefined;
+
+// Parsed on first use rather than at import, so `next build` works without secrets.
+// instrumentation.ts calls this at server start, so a bad deploy still fails before serving traffic.
+export function env(): Env {
+  if (cached) return cached;
+
+  const parsed = schema.safeParse(process.env);
+  if (!parsed.success) {
+    const problems = parsed.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`);
+    throw new Error(`Invalid environment variables:\n${problems.join("\n")}`);
+  }
+  cached = parsed.data;
+  return cached;
+}
