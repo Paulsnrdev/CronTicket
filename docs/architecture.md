@@ -1,0 +1,516 @@
+# CronTicket — Architecture Proposal
+
+Status: **Decisions settled (2026-12-01)**. Phase 1 starts once the test-mode keys in §9 are available.
+
+Source of requirements: [`prompt.txt`](../prompt.txt). Engineering standards: [`Claude engineering-handbook/`](../Claude%20engineering-handbook/CLAUDE.md).
+
+---
+
+## 0. Decisions that differ from the handbook or need a call
+
+| # | Topic | Proposal | Why |
+|---|---|---|---|
+| 1 | ORM | **Drizzle**, not Prisma (handbook default) | The spec names Drizzle. Migrations are generated with `drizzle-kit` and committed. |
+| 2 | Email | **Resend**, behind `lib/email` | The spec names Resend. The handbook prefers Brevo/SES for production. The adapter makes a later swap a one-folder change. |
+| 3 | Background jobs | **Upstash QStash** (new). *Approved.* | It's needed for delayed reservation release, webhook processing and email. It comes from the same vendor as Redis and needs no always-on worker on Vercel. |
+| 4 | Scanner Staff | **Event-scoped assignment**, not a global role | Scanner rights must be per event. A global `SCANNER` role could scan any event. |
+| 5 | Recurring events | A **series of individual events**: "repeat weekly × 8" creates 8 linked event pages. *Decided.* | Each date gets its own inventory, attendees and payouts. A single event with many occurrences doubles the inventory complexity. |
+| 6 | Currency | **NGN only in v1**. Every amount still stores its `currency` | Paystack's USD/GHS support depends on the merchant account, and Paystack does not support GBP. Enable others once confirmed. |
+| 7 | Fees | **The buyer always pays the fees** (platform commission + Paystack fee), added at checkout. The admin sets the commission %. *Decided.* | Organizers receive the full ticket price, which keeps their ledger and payouts simple. |
+| 8 | Settlement | Organizer revenue becomes **available 1 day after the event ends**. *Decided.* | It leaves a short window for refunds after cancellations. The number of days is admin-configurable. |
+| 9 | SMS / WhatsApp / Push | **Deferred** until after Phase 10. Email + in-app ship first. *Approved.* | The provider is undecided (Termii is a common Nigerian choice for SMS + WhatsApp). The notification service has a channel interface, so adding one is additive. |
+| 10 | Spec's `Transaction` model | **Merged into `ledger_entries`** | A separate transactions table would duplicate the ledger. The admin "Transactions" page reads payments, refunds and payouts. |
+
+---
+
+## 1. Project folder structure
+
+The structure is feature-first, as in handbook §02. `app/` only handles routing. Domain rules live in `features/`. `lib/` holds adapters around external services.
+
+```
+CronTicket/
+├─ CLAUDE.md                      # copied from the handbook, stack table updated (Drizzle)
+├─ .claude/handbook/              # moved from "Claude engineering-handbook/"
+├─ docs/
+│  ├─ architecture.md             # this file
+│  └─ api.md                      # route handler reference (Phase 1 onward)
+├─ drizzle/                       # generated SQL migrations (committed)
+├─ drizzle.config.ts
+├─ public/
+│  └─ embed.js                    # CronTicket Embed loader script
+├─ src/
+│  ├─ app/
+│  │  ├─ (public)/                # nav + footer layout
+│  │  │  ├─ page.tsx              # homepage
+│  │  │  ├─ events/page.tsx       # explore + search
+│  │  │  ├─ events/[slug]/page.tsx
+│  │  │  ├─ organizers/[slug]/page.tsx
+│  │  │  ├─ checkout/[reservationId]/page.tsx
+│  │  │  ├─ checkout/result/page.tsx
+│  │  │  ├─ orders/[reference]/page.tsx   # guest order access via signed key
+│  │  │  ├─ transfers/[token]/page.tsx    # accept a ticket transfer
+│  │  │  └─ about/ contact/ help/
+│  │  ├─ (auth)/                  # login, register, forgot/reset password, verify email
+│  │  ├─ account/                 # attendee dashboard
+│  │  │  ├─ page.tsx  tickets/  orders/  notifications/  settings/
+│  │  ├─ organizer/               # organizer dashboard
+│  │  │  ├─ page.tsx  onboarding/  events/  events/new/
+│  │  │  ├─ events/[eventId]/     # edit, tickets, attendees, promo-codes, staff, embed, analytics
+│  │  │  ├─ wallet/  payouts/  settings/
+│  │  ├─ admin/                   # overview, users, organizers, events, transactions,
+│  │  │                           # payouts, refunds, settings
+│  │  ├─ scan/                    # event picker
+│  │  │  └─ [eventId]/page.tsx    # camera scanner
+│  │  ├─ embed/[eventSlug]/       # chrome-less checkout, own layout
+│  │  └─ api/
+│  │     ├─ auth/[...nextauth]/route.ts
+│  │     ├─ v1/…                  # JSON endpoints, see §5
+│  │     ├─ webhooks/paystack/route.ts
+│  │     ├─ jobs/[job]/route.ts   # QStash deliveries (signature verified)
+│  │     └─ cron/[task]/route.ts  # Vercel Cron (CRON_SECRET verified)
+│  ├─ features/
+│  │  ├─ auth/  discovery/  events/  ticket-tiers/  reservations/  checkout/
+│  │  ├─ payments/  orders/  tickets/  transfers/  promo-codes/
+│  │  ├─ organizers/  wallet/  payouts/  refunds/  scanner/
+│  │  ├─ notifications/  analytics/  admin/  embed/
+│  │  └─ <feature>/
+│  │     ├─ components/
+│  │     ├─ actions.ts            # server actions: the write API
+│  │     ├─ queries.ts            # server-side reads, owner-scoped
+│  │     ├─ service.ts            # domain logic shared by actions, jobs, webhooks
+│  │     ├─ schemas.ts            # Zod, shared with React Hook Form
+│  │     └─ __tests__/
+│  ├─ components/
+│  │  ├─ ui/                      # shadcn primitives
+│  │  └─ shared/                  # PageHeader, DataTable, EmptyState, MoneyText…
+│  ├─ db/
+│  │  ├─ index.ts                 # Drizzle client (Supabase pooler)
+│  │  └─ schema/                  # one file per domain: users.ts, events.ts, orders.ts…
+│  ├─ lib/
+│  │  ├─ env.ts                   # Zod-validated env, fails at boot
+│  │  ├─ redis.ts  rate-limit.ts  jobs.ts (QStash)
+│  │  ├─ paystack/                # client, signature verification, typed responses
+│  │  ├─ cloudinary.ts
+│  │  ├─ email/                   # sendEmail() + React Email templates
+│  │  ├─ ticket-token.ts          # sign / verify QR tokens
+│  │  ├─ pdf/                     # ticket PDF rendering
+│  │  ├─ money.ts  dates.ts  slug.ts  result.ts  errors.ts  logger.ts
+│  └─ server/
+│     ├─ auth.ts                  # Auth.js config
+│     ├─ session.ts               # getCurrentUser, requireUser, requireRole
+│     └─ authz.ts                 # permission map + requireEventAccess
+├─ tests/
+│  ├─ integration/                # real Postgres + Redis (Docker)
+│  └─ e2e/                        # Playwright
+└─ scripts/
+   └─ seed.ts
+```
+
+`service.ts` is the "services" layer the spec asks for. Webhooks, jobs and the payment-result page all call the same idempotent function, such as `fulfilOrder(reference)`, so the logic has one home.
+
+---
+
+## 2. System architecture
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    B[Browser / mobile web]
+    S[Scanner device]
+    X[Organizer site + embed.js]
+  end
+
+  subgraph Vercel["Vercel — Next.js app (Node runtime)"]
+    RSC[Server Components<br/>public pages ISR, dashboards dynamic]
+    SA[Server Actions]
+    API["/api/v1 route handlers"]
+    WH["/api/webhooks/paystack"]
+    JOB["/api/jobs/*"]
+    CRON["/api/cron/*"]
+  end
+
+  PG[(Supabase Postgres<br/>source of truth)]
+  RD[(Upstash Redis<br/>holds, rate limits, counters)]
+  QS[Upstash QStash<br/>delayed + retried jobs]
+  PS[Paystack]
+  CL[Cloudinary]
+  RS[Resend]
+
+  B --> RSC & SA
+  S --> API
+  X -->|iframe| RSC
+  SA & API --> PG & RD
+  SA --> PS
+  PS -->|webhook| WH --> QS --> JOB
+  SA -->|enqueue| QS
+  JOB --> PG & RD & PS & RS
+  CRON --> PG & RD
+  B -->|signed upload| CL
+```
+
+**Principles**
+
+- **Postgres is the source of truth** for inventory sold, orders, tickets and money. Redis holds short-lived reservation state and is rebuildable from Postgres.
+- **Fail closed.** If Redis is unreachable, checkout stops accepting new reservations rather than risk overselling.
+- **The provider decides payment status.** The client never confirms a payment. Webhooks and the callback page both re-verify with Paystack's API.
+- **Side effects run after commit.** Emails, notifications and PDFs are enqueued after the database transaction succeeds.
+- **Rendering:** public event pages are ISR, revalidated by tag on edit. Live ticket availability is fetched dynamically. All dashboards are dynamic and uncached.
+- **Supabase is used as managed Postgres only.** Auth goes through Auth.js and media through Cloudinary. RLS is enabled with no policies on every table, so Supabase's public Data API exposes nothing. The app connects with its own role through the pooler.
+
+---
+
+## 3. Database schema
+
+Conventions: `snake_case` plural tables, `uuid` primary keys (`gen_random_uuid()`), `timestamptz` for `created_at`/`updated_at`. Money is **`bigint` in kobo** with a `currency` column next to it. Public URLs use slugs or references, never sequential ids.
+
+### 3.1 Relationships
+
+```mermaid
+erDiagram
+  users ||--o| organizer_profiles : "becomes"
+  users ||--o{ accounts : "oauth"
+  users ||--o{ orders : "places (nullable: guest)"
+  users ||--o{ tickets : "owns (nullable: guest)"
+  users ||--o{ event_staff : "assigned"
+  users ||--o{ notifications : "receives"
+  organizer_profiles ||--o{ organizer_verifications : "submits"
+  organizer_profiles ||--o{ payout_accounts : "has"
+  organizer_profiles ||--o{ events : "hosts"
+  organizer_profiles ||--o{ ledger_entries : "earns"
+  organizer_profiles ||--o{ payouts : "requests"
+  categories ||--o{ events : "groups"
+  events ||--o{ ticket_tiers : "offers"
+  events ||--o{ promo_codes : "has"
+  events ||--o{ event_staff : "staffed by"
+  events ||--o{ booking_reservations : "held by"
+  booking_reservations ||--o| orders : "converts to"
+  orders ||--o{ order_items : "contains"
+  orders ||--o{ payments : "paid by"
+  orders ||--o{ refunds : "refunded by"
+  order_items ||--o{ tickets : "issues"
+  ticket_tiers ||--o{ order_items : "sold as"
+  tickets ||--o{ ticket_transfers : "moved by"
+  tickets ||--o{ check_ins : "scanned as"
+  payouts }o--|| payout_accounts : "sent to"
+```
+
+### 3.2 Tables
+
+The spec's 16 models are all covered, with Transaction merged into the ledger (§0 #10). Supporting tables are marked *(support)*.
+
+**users**: `email` (unique on `lower(email)`), `email_verified_at`, `password_hash` (nullable for OAuth-only), `name`, `phone`, `image_url`, `role` enum `attendee | organizer | admin`, `status` enum `active | suspended`, `session_version int`, `notification_prefs jsonb`.
+
+**accounts** *(support, Auth.js)*: `user_id`, `provider`, `provider_account_id`. Unique on `(provider, provider_account_id)`.
+
+**auth_tokens** *(support)*: `user_id`, `type` enum `verify_email | reset_password`, `token_hash`, `expires_at`, `used_at`. Raw tokens are emailed and only hashes are stored.
+
+**organizer_profiles**: `user_id` (unique), `slug` (unique), `display_name`, `business_name`, `email`, `phone`, `description`, `logo_url`, `verification_status` enum `unverified | pending | verified | rejected`, `verified_at`.
+
+**organizer_verifications**: `organizer_id`, `documents jsonb` (Cloudinary *authenticated* asset ids, not public URLs), `status`, `reviewed_by`, `reviewed_at`, `rejection_reason`. Index `(status, created_at)`.
+
+**payout_accounts** *(support)*: `organizer_id`, `bank_code`, `bank_name`, `account_name`, `account_last4`, `paystack_recipient_code`, `is_default`. The full account number is sent to Paystack and not stored.
+
+**categories** *(support, admin-managed)*: `slug` (unique), `name`, `sort_order`, `is_active`.
+
+**events**: `organizer_id`, `category_id`, `slug` (unique), `title`, `summary`, `description`, `status` enum `draft | pending_review | published | rejected | suspended | cancelled`, `starts_at`, `ends_at`, `timezone` (default `Africa/Lagos`), `format` enum `physical | online`, `venue_name`, `address`, `city`, `state`, `country`, `lat`, `lng`, `online_url` (shown to ticket holders only), `banner_url`, `gallery jsonb`, `faqs jsonb`, `currency`, `is_featured`, `series_id` (nullable), `published_at`, `search tsvector` (generated).
+Indexes: `(status, starts_at)`, `(city, starts_at)`, `(category_id, starts_at)`, `organizer_id`, GIN on `search`, trigram on `title`.
+
+**ticket_tiers**: `event_id`, `name`, `description`, `price_minor` (per unit), `quantity` and `sold_count` (in units), `tickets_per_unit` (1 by default; 10 for "Table for 10", which issues 10 separate tickets the buyer can hand out or transfer), `min_per_order`, `max_per_order`, `sales_start_at`, `sales_end_at`, `visibility` enum `public | hidden | presale`, `presale_password_hash`, `is_transferable`, `sort_order`.
+Checks: `sold_count <= quantity`, `price_minor >= 0`, `min_per_order <= max_per_order`.
+
+**booking_reservations**: `event_id`, `user_id` (nullable), `items jsonb` (`[{tierId, qty}]`), `status` enum `active | converted | expired | released`, `expires_at`. Index `(status, expires_at)`.
+
+**orders**: `reference` (unique, e.g. `CT-7K4M9X`), `event_id`, `user_id` (nullable for guests), `reservation_id` (unique), `buyer_name`, `buyer_email`, `buyer_phone`, `currency`, `subtotal_minor`, `discount_minor`, `buyer_fee_minor`, `total_minor`, `platform_fee_minor`, `commission_rate_bps` (snapshot), `promo_code_id`, `status` enum `pending | paid | failed | expired | refunded | partially_refunded | needs_review`, `access_key_hash` (guest order link), `paid_at`, `confirmation_sent_at`.
+Indexes: `(event_id, status)`, `user_id`, `lower(buyer_email)`.
+
+**order_items** *(support)*: `order_id`, `tier_id`, `tier_name` (snapshot), `quantity`, `unit_price_minor`.
+
+**tickets**: `order_item_id`, `event_id` (denormalised for scanning), `tier_id`, `seq` (position within the item), `code` (unique, 8-char manual entry code), `token_version int`, `holder_name`, `holder_email`, `owner_user_id` (nullable), `status` enum `valid | cancelled | refunded`, `checked_in_at`, `checked_in_by`.
+Unique on `(order_item_id, seq)`, so re-running fulfilment cannot issue duplicates. Index `(event_id, status)`.
+
+**ticket_transfers** *(support)*: `ticket_id`, `from_user_id`, `to_email`, `to_user_id`, `token_hash`, `status` enum `pending | accepted | cancelled | expired`, `expires_at`, `accepted_at`. A partial unique index on `ticket_id WHERE status = 'pending'` allows only one open transfer per ticket.
+
+**promo_codes**: `event_id`, `code` (stored uppercase), `type` enum `percent | fixed`, `value`, `tier_ids uuid[]` (null means all tiers), `min_quantity` (group discounts), `max_uses`, `used_count`, `starts_at`, `ends_at`, `is_active`. Unique on `(event_id, code)`.
+
+**payments**: `order_id`, `provider` (`paystack`), `reference` (unique), `amount_minor`, `currency`, `status` enum `pending | success | failed | abandoned`, `provider_transaction_id`, `channel`, `provider_fee_minor`, `paid_at`. One order can have several attempts, each with its own reference.
+
+**webhook_events** *(support)*: `provider`, `event_key` (unique: `event` + `data.id` + `data.status`), `received_at`, `processed_at`. Paystack payloads carry no event id, so the key is derived. The real idempotency guard is the status transition in §6.
+
+**ledger_entries** (the spec's FinancialLedger and Transaction): `organizer_id`, `type` enum `sale | refund | chargeback | release | payout | payout_reversal`, `bucket` enum `pending | available | paid_out`, `amount_minor` (signed), `currency`, `order_id`, `refund_id`, `payout_id`, `created_at`.
+Unique on `(type, order_id, refund_id, payout_id)` for idempotency. Index `(organizer_id, bucket)`. A **Postgres trigger rejects UPDATE and DELETE**, so the ledger is append-only and corrections are new entries. Balances are `SUM(amount_minor) GROUP BY bucket`.
+
+**payouts**: `organizer_id`, `payout_account_id`, `amount_minor`, `currency`, `reference` (unique), `status` enum `requested | approved | processing | paid | failed | rejected`, `paystack_transfer_code`, `reviewed_by`, `failure_reason`, `paid_at`.
+
+**refunds**: `order_id`, `payment_id`, `amount_minor`, `reason`, `status` enum `pending | processed | failed`, `provider_refund_id`, `initiated_by`. A refund is validated against the remaining refundable amount, never the original total.
+
+**check_ins**: `ticket_id`, `event_id`, `scanned_by`, `method` enum `qr | manual`, `result` enum `admitted | already_used | invalid | wrong_event | cancelled`, `created_at`. Every scan attempt is recorded. A partial unique index on `ticket_id WHERE result = 'admitted'` blocks a second admission even if application code is wrong.
+
+**notifications**: `user_id`, `type`, `title`, `body`, `link`, `read_at`. Index `(user_id, read_at, created_at DESC)`.
+
+**event_staff** *(support)*: `event_id`, `user_id`, `role` (`scanner`), `invited_by`. Unique on `(event_id, user_id)`.
+
+**audit_logs** *(support, append-only)*: `actor_id`, `action` (e.g. `payout.approved`), `target_type`, `target_id`, `metadata jsonb`, `ip`. Written for anything that changes money, roles, verification or event status.
+
+**platform_settings** *(support)*: `key` primary key, `value jsonb`. Holds commission rate, buyer fee, settlement days and supported currencies.
+
+**event_daily_stats** *(support)*: `event_id`, `date`, `views`. Views are counted in Redis and flushed nightly, so hot event pages don't write to Postgres.
+
+**newsletter_subscribers** *(support)*: `email` (unique), `confirmed_at`.
+
+### 3.3 Ownership rules
+
+- Organizer data is always queried with `organizer_id` taken from the session, never from the request.
+- Attendee data is scoped by `user_id`, or for guests by `order.reference` plus a matching `access_key`.
+- A lookup the caller is not allowed to see returns **404, not 403**, so the response doesn't reveal that the record exists.
+
+---
+
+## 4. Authentication and authorization
+
+### Authentication: Auth.js v5 + Drizzle adapter
+
+- **Providers:** Google OAuth and Credentials (email + password).
+- **Session strategy: JWT.** Auth.js requires this for the Credentials provider. The JWT holds only `userId` and `sessionVersion`. Role and status are **not trusted from the token**.
+- `getCurrentUser()` (wrapped in React `cache`, so one query per request) loads the user and rejects the session if `status = suspended` or `session_version` has changed. Bumping `session_version` on password change, suspension or role change **revokes every session at once**. This makes the stateless JWT revocable.
+- **Passwords:** argon2id via `@node-rs/argon2`, which has prebuilt binaries that run on Vercel. Minimum 8 characters, no composition rules.
+- **Email verification and password reset:** 32 random bytes, stored hashed, single use. Verification links last 24 hours and reset links 30 minutes. Responses never reveal whether an email is registered.
+- **Account linking:** a Google sign-in whose email matches an existing password account is not auto-linked. The user signs in with their password and links Google from settings.
+- **Rate limits** (Upstash Ratelimit): login by IP and by email, plus signup, reset, resend-verification and transfer acceptance.
+- **Guest buyers:** when someone registers or verifies an email, past guest orders and tickets with that verified email are attached to the account.
+
+### Authorization
+
+Global role on `users.role`, with event-scoped rights from `event_staff`:
+
+| Capability | Attendee | Organizer | Scanner (per event) | Admin |
+|---|---|---|---|---|
+| Browse, buy, own tickets | ✓ | ✓ | ✓ | ✓ |
+| Create and manage own events | | ✓ (own) | | ✓ (any) |
+| View own attendees, export CSV | | ✓ (own) | | ✓ |
+| Wallet, payout requests | | ✓ (verified) | | |
+| Scan tickets for an event | | ✓ (own events) | ✓ (assigned) | ✓ |
+| Approve events, organizers, payouts, refunds | | | | ✓ |
+| Change roles, suspend users | | | | ✓ |
+
+Enforcement happens in layers:
+
+1. **Proxy/middleware:** checks that a session cookie exists for `/account`, `/organizer`, `/admin` and `/scan`, and redirects to login otherwise. This is UX only, not a security boundary.
+2. **Layouts:** `requireRole()` before rendering a dashboard.
+3. **Every server action and route handler:** `requireUser()`, `requireRole()` or `requireEventAccess(eventId, "scan" | "manage")`. Each action carries its own check, even when the page has one too.
+4. **Queries:** the owner key is part of every `WHERE`, never fetch-then-compare.
+5. **Database:** constraints and append-only triggers on money and check-ins.
+
+Admin accounts get TOTP MFA in Phase 8, since they approve payouts.
+
+---
+
+## 5. API route structure
+
+Following the spec and the handbook, **UI mutations use server actions** (each validated with Zod, authorized and rate-limited). **Route handlers** are for callers that aren't our own pages: webhooks, jobs, cron, the scanner, file downloads and the embed loader.
+
+Every route handler returns the same JSON envelope: `{ data, meta: { requestId } }` on success, and `{ error: { code, message, requestId, details? } }` on failure.
+
+### Route handlers
+
+| Method | Path | Caller | Purpose |
+|---|---|---|---|
+| `GET/POST` | `/api/auth/[...nextauth]` | Auth.js | Sign in, callbacks |
+| `GET` | `/api/v1/events` | Explore page (client filters), embed | Search with cursor pagination |
+| `GET` | `/api/v1/events/:slug/availability` | Event page, embed | Live remaining count per tier, from Redis |
+| `POST` | `/api/v1/scan` | Scanner | Validate a QR token or manual code and check in |
+| `GET` | `/api/v1/scan/:eventId/stats` | Scanner | Checked-in vs total, polled |
+| `GET` | `/api/v1/tickets/:id/pdf` | Attendee, guest link | Ticket PDF, rendered on demand |
+| `GET` | `/api/v1/orders/:reference/tickets.pdf` | Attendee, guest link | All tickets in an order |
+| `GET` | `/api/v1/organizer/events/:id/attendees.csv` | Organizer | CSV export |
+| `GET` | `/api/v1/orders/:reference/status` | Embed iframe | Poll payment result |
+| `POST` | `/api/v1/uploads/sign` | Organizer, attendee | Signed Cloudinary upload params |
+| `POST` | `/api/webhooks/paystack` | Paystack | `charge.success`, `transfer.*`, `refund.*` |
+| `POST` | `/api/jobs/:job` | QStash | `fulfil-order`, `release-reservation`, `send-email`, `process-payout`… |
+| `GET` | `/api/cron/:task` | Vercel Cron | `release-settlements`, `flush-views`, `reconcile-inventory`, `event-reminders` |
+
+### Server actions by feature
+
+- **reservations:** `reserveTickets`, `releaseReservation`
+- **checkout:** `applyPromoCode`, `startCheckout` (creates the order and payment, initializes Paystack), `unlockPresale`
+- **events:** `createEventDraft`, `updateEvent`, `submitEventForReview`, `cancelEvent`, `duplicateEvent`
+- **ticket-tiers:** `createTier`, `updateTier`, `deleteTier` (only while nothing is sold)
+- **promo-codes:** `createPromoCode`, `updatePromoCode`, `deactivatePromoCode`
+- **tickets / transfers:** `startTransfer`, `acceptTransfer`, `cancelTransfer`, `issueComplimentaryTickets`
+- **organizers:** `registerOrganizer`, `submitVerification`, `addPayoutAccount` (resolves the account with Paystack), `inviteScanner`
+- **payouts:** `requestPayout`. Admin: `approvePayout`, `rejectPayout`
+- **refunds:** admin `refundOrder` (full or partial)
+- **admin:** `reviewEvent`, `reviewOrganizer`, `setUserStatus`, `setUserRole`, `updatePlatformSettings`, `featureEvent`
+
+A full reference with Zod schemas and error codes will be kept in `docs/api.md` as each phase lands.
+
+---
+
+## 6. Payment processing workflow (Paystack)
+
+```mermaid
+sequenceDiagram
+  participant U as Buyer
+  participant A as App (server action)
+  participant DB as Postgres
+  participant PS as Paystack
+  participant W as Webhook → QStash job
+
+  U->>A: startCheckout(reservationId, buyer details, promo)
+  A->>DB: load active reservation; price from tiers + promo (server-side)
+  A->>DB: tx: create order (pending) + payment (pending, reference); claim promo use
+  A->>PS: initialize transaction (amount, email, reference, callback_url)
+  PS-->>U: Paystack checkout (popup, or redirect fallback)
+  U->>PS: pays
+  PS->>W: charge.success (signed)
+  W->>W: verify HMAC-SHA512 → record webhook_event → enqueue
+  W->>PS: GET /transaction/verify/:reference
+  W->>DB: fulfilOrder() tx (below)
+  PS-->>U: redirect to /checkout/result?reference=…
+  U->>A: result page calls the same fulfilOrder() → shows tickets
+```
+
+**`fulfilOrder(reference)`** is idempotent and runs from the webhook job, the result page and the reconciliation cron:
+
+1. Call Paystack **verify**. Continue only if `status = success`, `amount === payment.amount_minor` and the currency matches. A mismatch sets the order to `needs_review` and alerts an admin, with no automatic fulfilment.
+2. In one transaction:
+   1. `UPDATE payments SET status='success' … WHERE reference=$1 AND status='pending'`. If 0 rows changed, it's already done, so stop. **This is the idempotency guard.**
+   2. Mark the order `paid`.
+   3. Per tier: `UPDATE ticket_tiers SET sold_count = sold_count + n WHERE id=$t AND sold_count + n <= quantity`. If 0 rows changed, roll back and go to the late-payment path. This is the final oversell guard.
+   4. Insert tickets with a unique `(order_item_id, seq)`.
+   5. Insert ledger entries (see the example below).
+   6. Mark the reservation `converted`.
+3. After commit: convert the Redis hold (§7), then enqueue the confirmation email (with PDFs attached), the in-app notification and the organizer notification.
+
+**Other outcomes**
+
+| Case | Handling |
+|---|---|
+| Payment failed | Payment → `failed`. The reservation stays active, so the buyer can retry with a new reference until the hold expires. |
+| Abandoned | The `release-reservation` job fires at expiry. It **verifies with Paystack first** to catch a payment in flight, then expires the order, marks the payment `abandoned`, releases the hold and returns the promo use. |
+| Late payment (hold already expired) | `fulfilOrder` tries to take stock again. If stock is there, it fulfils normally. If not, the order goes to `needs_review`, a **full refund is triggered automatically**, and the buyer is emailed. |
+| Duplicate webhook | Stopped at `webhook_events` (unique key) and at the `pending → success` guard. |
+| Refund | Admin action → Paystack Refund API → `refunds` row `pending` → `refund.processed` webhook → mark tickets `refunded`, add negative ledger entries, email the buyer. |
+| Payout | Organizer requests up to the available balance → admin approves → Paystack Transfer → `transfer.success` / `transfer.failed` / `transfer.reversed` webhook updates the payout and ledger. |
+
+**Fees:** the buyer pays the ticket price plus a buyer fee, which covers the platform commission and Paystack's fee. The fee is grossed up so that Paystack's percentage charge on the fee itself is covered too. The commission rate lives in `platform_settings` and is snapshotted onto each order. Platform revenue is read from `orders.buyer_fee_minor` minus `payments.provider_fee_minor`. Neither touches the organizer's ledger.
+
+**Organizer ledger example** (₦10,000 ticket; the buyer pays ₦10,000 + buyer fee):
+
+| type | bucket | amount (kobo) |
+|---|---|---|
+| sale | pending | +1,000,000 |
+| release *(1 day after event ends)* | pending | −1,000,000 |
+| release | available | +1,000,000 |
+| payout | available | −1,000,000 |
+| payout | paid_out | +1,000,000 |
+
+> To check against current Paystack documentation in Phase 4, before any code is written: transaction initialize/verify, webhook signature header and IP list, Refund API and its webhook events, Transfer recipient + Transfer APIs (they need business verification and a funded balance), and which currencies the CronTicket merchant account supports.
+
+---
+
+## 7. Redis inventory reservation workflow
+
+**Goal:** hold stock for 10 minutes, never oversell, and stay consistent with Postgres.
+
+**Keys** share an event hash tag, so one Lua script can touch all tiers of an event atomically:
+
+```
+ct:{evt:<eventId>}:avail:<tierId>     INT   units available to reserve
+ct:{evt:<eventId>}:holds              ZSET  member=reservationId, score=expiresAt(ms)
+ct:{evt:<eventId>}:hold:<resId>       HASH  tierId → qty
+```
+
+**`reserve` (Lua, atomic)**
+
+```
+1. Sweep: for each reservationId in ZRANGEBYSCORE holds -inf now
+     → INCRBY avail:<tier> qty for each item; DEL hold:<id>; ZREM holds <id>
+2. For each requested tier: if avail < qty → return {error, tierId}   (nothing changed)
+3. For each requested tier: DECRBY avail:<tier> qty
+4. HSET hold:<resId> …; ZADD holds <expiresAt> <resId>
+```
+
+**`release(resId)`:** `ZREM holds resId`. Stock is returned only if ZREM removed something, so releasing twice is a no-op.
+
+**`convert(resId)`:** `ZREM` + `DEL`, **without** returning stock. If the hold had already been swept, it tries to take stock again (`avail >= qty`), and the late-payment path handles a failure.
+
+**Flow**
+
+1. The buyer picks tiers. `reserveTickets` validates them in Postgres: sales window, min/max per order, presale unlock, tier visibility and event published. Then it runs `reserve` with `expiresAt = now + 12 min`.
+2. A `booking_reservations` row is written with the same id and expiry.
+3. QStash schedules `release-reservation` with a **12-minute delay**.
+4. The UI shows a **10-minute** countdown. The 2-minute server grace covers payments still in flight when the timer hits zero.
+5. Expiry is handled in three places, so a lost job never strands stock:
+   - the delayed QStash job releases the hold precisely on time;
+   - every `reserve` call sweeps expired holds for that event;
+   - a nightly `reconcile-inventory` cron rebuilds each avail counter as `avail = quantity − sold_count − (active reservations in Postgres)`, then logs and alerts if Redis had drifted.
+
+**Organizer edits:** changing a tier's quantity applies the difference with `INCRBY` and refuses to go below `sold_count + held`.
+
+**Why Postgres still guards:** Redis keeps contention off the database during a flash sale. The conditional `sold_count` update in §6 makes overselling impossible even if Redis is wrong.
+
+**Rate limiting:** `reserveTickets` is limited per IP and per event, which stops a bot from holding all stock. Per-order maximums apply too.
+
+---
+
+## 8. QR ticket generation and verification
+
+### Token
+
+```
+QR payload  =  CT1.<base64url(ticketId ‖ tokenVersion)>.<base64url(HMAC-SHA256(TICKET_SIGNING_SECRET, payload))[:16 bytes]>
+Manual code =  8 characters, Crockford base32 (no 0/O, 1/I/L), unique, shown under the QR
+```
+
+- **Signed, not stored:** the QR can be re-rendered at any time for the dashboard, PDF and email. A database leak does not let anyone forge tickets, because forging needs the secret.
+- **Transfers and cancellations** bump `token_version`, so every old QR and PDF stops working immediately.
+- `CT1` versions the format, so the signing secret can be rotated later.
+- QR images are drawn with the `qrcode` package. PDFs are rendered on demand with `@react-pdf/renderer`, so none are stored.
+
+### Verification (`POST /api/v1/scan`)
+
+1. `requireEventAccess(eventId, "scan")`: the event's organizer, an assigned scanner or an admin. Rate limited per scanner.
+2. Parse the QR. Verify the HMAC with `timingSafeEqual`, or look up the manual code. Failure → `invalid`.
+3. Load the ticket `WHERE id = $1 AND event_id = $eventId`. A ticket for another event → `wrong_event`. An old `token_version` → `invalid` ("Ticket was transferred"). Status not `valid` → `cancelled`.
+4. **Atomic check-in:**
+   `UPDATE tickets SET checked_in_at = now(), checked_in_by = $scanner WHERE id = $1 AND status = 'valid' AND checked_in_at IS NULL RETURNING …`
+   If no row is returned → `already_used`, with the earlier time and scanner name.
+5. Insert a `check_ins` row for every attempt. The partial unique index is the backstop.
+6. Respond with the result, holder name, tier, event and timestamps.
+
+### Scanner UI (`/scan/[eventId]`)
+
+- Full-screen camera through `html5-qrcode`. Results are shown in colour (green = admitted, red = already used or invalid) with text and an icon, so the meaning doesn't depend on colour alone. The device vibrates on a result, and the screen is kept awake with the Wake Lock API.
+- A manual code field is always visible, for a damaged screen or a printed code.
+- A running "checked in / total" counter.
+- **The scanner needs a network connection in v1.** Offline scanning (pre-synced signed list, later reconciliation) is listed as a possible follow-up.
+
+---
+
+## 9. Development milestones
+
+Each phase ends with its tests passing, a clean `tsc` and lint, a Vercel preview deploy, and a short check-in with you before the next phase starts.
+
+| Phase | Scope | Exit criteria |
+|---|---|---|
+| **1. Foundation** | Scaffold Next.js (latest stable) + TS strict + Tailwind + shadcn/ui; move the handbook into the project; `lib/env.ts`; Drizzle + all §3 schemas + migrations + triggers + RLS deny-all; Redis/QStash/Cloudinary/Resend/Paystack clients; `Result` type, error envelope, logger; base layouts, theme (light/dark), design tokens; seed script; Vitest + Playwright + Docker test services | `pnpm build` passes; migrations apply to a fresh DB; seed creates realistic demo data; CI runs lint, types and tests |
+| **2. Auth** | Register, login, Google, verify email, reset password, session revocation, roles, protected layouts, organizer registration | The four authorization tests (allowed, denied, unauthenticated, other owner → 404) pass for every protected area |
+| **3. Public site** | Homepage, explore + filters + full-text search, event details, organizer profiles, categories, newsletter, SEO metadata + sitemap | Lighthouse mobile ≥ 90 on the home and event pages; search returns in < 300 ms with seed data |
+| **4. Ticketing + payments** | Tiers, presale, Redis reservations, checkout (guest + signed-in), promo codes, Paystack, webhooks, fulfilment, QR, PDF, confirmation email | Concurrency test: 200 parallel reserves on 50 stock → exactly 50 succeed. Double-webhook test → one order, one set of tickets. Late-payment refund path tested |
+| **5. Attendee dashboard** | My tickets, orders, downloads, transfers, profile, notification preferences | Transfer invalidates the old QR (tested) |
+| **6. Organizer dashboard** | Event wizard, event management, attendees + CSV, complimentary tickets, promo codes, analytics charts, wallet, payout requests, scanner invites | Ledger balances match the hand-calculated fixtures |
+| **7. Scanner** | `/scan`, camera + manual, permissions, live stats | Duplicate-scan and wrong-event tests pass; usable one-handed on a mid-range Android |
+| **8. Admin** | Overview metrics, users, organizer verification, event approvals, transactions, payouts, refunds, platform settings, admin MFA, audit log viewer | Every admin action writes an audit row |
+| **9. Embed** | `/embed/[eventSlug]`, `embed.js` (iframe + auto-resize via `postMessage`), snippet generator with copy button, theme options | Works on a plain HTML test page; payment opens in a new tab and the iframe picks up the result by polling. Embed checkout is guest-only, because browsers block third-party cookies |
+| **10. Hardening + launch** | Security headers / CSP (`frame-ancestors` open only on `/embed`), payment + inventory load tests, a11y pass, Sentry (recommended), README, `docs/api.md`, production env | Handbook production checklist (§39) complete |
+
+### Phase 1 needs from you
+
+- **Accounts/keys** (test mode is fine): Supabase project, Upstash Redis + QStash, Cloudinary, Resend (plus a verified sending domain later), Paystack test keys, Google OAuth client, Google Maps API key (for the venue picker and map).
+- **Package manager:** pnpm is assumed unless you prefer npm.
+
+---
+
+## 10. Open questions
+
+None. Decided on 2026-12-01: the buyer pays the fees; settlement is 1 day after the event; QStash is approved; table tiers issue separate tickets; SMS, WhatsApp and push are deferred; recurring events become a series of linked event pages.

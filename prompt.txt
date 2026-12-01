@@ -1,0 +1,990 @@
+CRONTICKET — FULL-STACK EVENT DISCOVERY & TICKETING PLATFORM
+
+Act as a senior full-stack software engineer, SaaS architect and UI/UX designer. Your task is to design and build CronTicket, a modern, scalable, full-stack event discovery, ticketing and management platform designed primarily for Nigeria and the wider West African market, with plans for international expansion.
+
+CronTicket should provide a seamless experience for people discovering events, purchasing tickets and managing their event attendance. It should also give event organizers powerful tools to create events, sell tickets, manage attendees, track revenue and verify tickets at event entrances.
+
+The platform should combine the functionality of a modern ticket marketplace, ticket management system and event organizer dashboard.
+
+The initial release should focus on event discovery and ticketing, but the architecture should be modular enough to support future expansion into experiences, activities, venue reservations and other bookable services.
+
+BRAND IDENTITY
+
+* Brand name: CronTicket
+* Tagline: Discover. Book. Attend.
+* Primary market: Nigeria/West Africa.
+* Future market: International.
+* Initial currency: NGN.
+* Additional currencies: USD, GBP and GHS, subject to payment provider support.
+* Brand personality: Modern, trustworthy, energetic, accessible and professional.
+
+The brand should feel like an established technology company, not a small event listing website.
+
+⸻
+
+1. TECHNOLOGY STACK & INFRASTRUCTURE
+
+Use the following technology stack.
+
+Frontend
+
+* Next.js with App Router.
+* TypeScript.
+* Tailwind CSS.
+* shadcn/ui.
+* Lucide React icons.
+* React Hook Form.
+* Zod for validation.
+
+Backend
+
+* Next.js server-side architecture.
+* Node.js.
+* API routes and server actions where appropriate.
+* Supabase.
+* Drizzle ORM.
+* Modular service-based architecture.
+
+Keep business logic separate from presentation logic. Use a clean and maintainable architecture.
+
+Caching and Inventory Management
+
+* Upstash Redis.
+* Redis-backed ticket reservation.
+* Rate limiting.
+* Temporary inventory locking.
+* Checkout expiration management.
+
+The system must prevent ticket overselling during high-demand events and flash sales.
+
+Authentication
+
+Use Auth.js with:
+
+* Email and password authentication.
+* Google OAuth.
+* Secure session management.
+* Role-Based Access Control.
+
+User roles:
+
+1. Attendee.
+2. Organizer.
+3. Scanner Staff.
+4. Administrator.
+
+Media Storage
+
+Use Cloudinary for:
+
+* Event banners.
+* Event galleries.
+* Organizer logos.
+* Profile images.
+* Venue images.
+
+Payments
+
+Integrate:
+
+* Paystack.
+
+Support:
+
+* Nigerian debit cards.
+* Bank transfers where supported.
+* Other available payment methods.
+* Multi-currency checkout where supported.
+
+Implement secure payment verification and webhook handling.
+
+Verify payment provider documentation before implementing international payments, split payments, refunds and automated payouts.
+
+Email and Notifications
+
+* Resend for transactional emails.
+* Appropriate WhatsApp and SMS providers.
+* In-app notifications.
+* Firebase Cloud Messaging for push notifications where appropriate.
+
+Deployment
+
+* Vercel.
+* Supabase
+* Upstash Redis.
+* Cloudinary.
+
+⸻
+
+2. PUBLIC WEBSITE & EVENT DISCOVERY
+
+Build a visually appealing and highly functional public-facing website.
+
+A. Homepage
+
+The homepage should contain:
+
+* Modern hero section.
+* Prominent event search bar.
+* Featured events.
+* Trending events.
+* Upcoming events.
+* Popular events near the user.
+* Recommended events.
+* Free events.
+* Popular event categories.
+* Featured organizers.
+* Become an organizer section.
+* Newsletter subscription.
+* Comprehensive footer.
+
+The hero section should immediately communicate what CronTicket does.
+
+Suggested headline:
+
+Find Your Next Experience. Get Your Ticket.
+
+Supporting text:
+
+Discover concerts, parties, conferences, festivals and exciting experiences happening around you. Find your next event and secure your ticket with CronTicket.
+
+B. Event Categories
+
+Create categories such as:
+
+* Concerts and Music.
+* Nightlife and Parties.
+* Technology and Conferences.
+* Sports.
+* Arts and Culture.
+* Workshops and Training.
+* Business and Networking.
+* Festivals.
+* Religious Events.
+* Education.
+* Comedy and Entertainment.
+* Other Events.
+
+C. Search and Filtering
+
+Users should be able to search and filter events by:
+
+* Event name.
+* City.
+* State.
+* Category.
+* Event date.
+* Price range.
+* Free or paid.
+* Online or physical event.
+
+Include popular locations such as Lagos, Abuja, Ibadan, Port Harcourt, Enugu and other Nigerian cities.
+
+Search should be fast, intuitive and responsive.
+
+D. Event Details Page
+
+Every event should have a dedicated page with:
+
+* High-quality event banner.
+* Event title.
+* Organizer profile and verification badge.
+* Event description.
+* Date and time.
+* Venue information.
+* Google Maps integration.
+* Ticket categories.
+* Ticket availability.
+* Countdown timer where relevant.
+* Event FAQs.
+* Social sharing.
+* Related events.
+* Sticky ticket selection section.
+
+Display event status badges:
+
+* Selling Fast.
+* Sold Out.
+* Presale.
+* Free Entry.
+* Coming Soon.
+* Cancelled.
+
+⸻
+
+3. TICKET MANAGEMENT & CHECKOUT
+
+Build a secure and reliable ticket purchasing system.
+
+A. Ticket Categories
+
+Allow organizers to create multiple ticket types:
+
+* Early Bird.
+* Regular.
+* VIP.
+* VVIP.
+* Table for 5.
+* Table for 10.
+* Group Packages.
+* Custom Ticket Categories.
+
+Each ticket type should support:
+
+* Name.
+* Description.
+* Price.
+* Available quantity.
+* Sales start date.
+* Sales end date.
+* Minimum purchase quantity.
+* Maximum purchase quantity.
+* Password-protected presale.
+* Visibility settings.
+
+B. Shopping Cart and Checkout
+
+Implement:
+
+* Multiple ticket selection.
+* Ticket quantity management.
+* Promo codes.
+* Percentage discounts.
+* Fixed-value discounts.
+* Group discounts.
+* Secure checkout.
+* Guest checkout.
+* Registered-user checkout.
+
+Keep the checkout process simple and optimized for mobile users.
+
+C. Redis Ticket Reservation
+
+Use Upstash Redis to temporarily reserve selected tickets during checkout.
+
+Requirements:
+
+* Lock selected ticket quantities for 10 minutes.
+* Display a visible countdown timer.
+* Prevent other customers from purchasing reserved inventory.
+* Automatically release expired reservations.
+* Restore inventory when payments fail or checkout is abandoned.
+* Prevent overselling during simultaneous purchases.
+* Ensure Redis and database inventory remain consistent.
+
+Use atomic operations and appropriate concurrency controls.
+
+D. Guest Checkout
+
+Allow users to purchase tickets without creating an account.
+
+Collect:
+
+* Full name.
+* Email address.
+* Phone number.
+
+After successful server-side payment verification:
+
+1. Create the order.
+2. Generate unique tickets.
+3. Generate secure QR codes.
+4. Save tickets in the database.
+5. Send an order confirmation email.
+6. Deliver digital tickets.
+7. Provide downloadable PDF tickets.
+
+Never generate confirmed tickets based only on a frontend payment success response.
+
+⸻
+
+4. ATTENDEE DASHBOARD
+
+Create a dedicated attendee dashboard.
+
+My Tickets
+
+Display:
+
+* Upcoming events.
+* Past events.
+* Purchased tickets.
+* Ticket QR codes.
+* Downloadable PDF tickets.
+* Order history.
+* Payment history.
+* Ticket transfer options.
+
+Profile Management
+
+Allow attendees to:
+
+* Update their profile.
+* Change their password.
+* Manage email preferences.
+* Manage notification preferences.
+* View their account activity.
+
+Ticket Transfers
+
+Allow attendees to transfer eligible tickets to another person.
+
+Implement:
+
+* Recipient email verification.
+* Ownership transfer.
+* Transfer history.
+* Invalidation of previous ticket credentials.
+* Prevention of duplicate ticket ownership.
+
+⸻
+
+5. ORGANIZER DASHBOARD
+
+Create a powerful organizer dashboard where event organizers can manage their entire event operation.
+
+A. Organizer Registration
+
+Collect:
+
+* Organizer name.
+* Business or organization name.
+* Email address.
+* Phone number.
+* Description.
+* Profile image or logo.
+* Relevant verification documents.
+
+Include administrator-managed organizer verification.
+
+B. Event Creation Wizard
+
+Create a multi-step event creation form.
+
+Step 1: Basic Information
+
+* Event name.
+* Category.
+* Short description.
+* Full description.
+
+Step 2: Date and Time
+
+* Start date.
+* End date.
+* Start time.
+* End time.
+* Time zone.
+* Single or recurring event configuration.
+
+Step 3: Location
+
+* Physical venue.
+* Online event.
+* Venue name.
+* Full address.
+* City and state.
+* Google Maps location.
+
+Step 4: Media
+
+* Event banner.
+* Event gallery.
+* Organizer branding.
+
+Step 5: Ticket Setup
+
+* Ticket categories.
+* Ticket prices.
+* Available quantities.
+* Sales start and end dates.
+* Purchase limits.
+* Presale configuration.
+* Promo code configuration.
+
+Step 6: Review and Publish
+
+Allow organizers to:
+
+* Save drafts.
+* Preview events.
+* Submit events for approval.
+* Edit published events according to platform rules.
+
+C. Organizer Analytics
+
+Create an analytics dashboard showing:
+
+* Gross revenue.
+* Net revenue.
+* Platform commissions.
+* Payment processing fees.
+* Tickets sold.
+* Remaining tickets.
+* Total orders.
+* Event page views.
+* Conversion rate.
+* Sales over time.
+* Revenue by ticket category.
+
+Use clean charts and visualizations.
+
+D. Attendee Management
+
+Organizers should be able to:
+
+* View attendees.
+* Search and filter attendee records.
+* View ticket categories.
+* Export attendee lists as CSV.
+* Issue complimentary tickets.
+* Monitor ticket check-in status.
+* Generate attendee reports.
+
+E. Promo Code Management
+
+Allow organizers to create:
+
+* Percentage discount codes.
+* Fixed-value discount codes.
+* Limited-use promotional codes.
+* Expiring discount codes.
+* Ticket-specific discounts.
+* Event-specific discounts.
+
+F. Organizer Wallet and Payouts
+
+Create a financial dashboard showing:
+
+* Gross ticket sales.
+* Platform commissions.
+* Payment processing fees.
+* Pending balances.
+* Available balances.
+* Completed payouts.
+* Refunds and adjustments.
+
+Allow organizers to add bank account details and request payouts.
+
+Use supported payment provider verification services where available.
+
+Maintain a complete financial ledger. Never allow organizers to manually modify their balances.
+
+⸻
+
+6. QR CODE SCANNER & EVENT CHECK-IN
+
+Build a dedicated mobile-friendly ticket verification system.
+
+Create a /scan route accessible only to authorized organizers and scanner staff.
+
+Scanner Features
+
+* Camera-based QR scanning using html5-qrcode.
+* Manual ticket-code search.
+* Instant ticket validation.
+* Event-specific scanner permissions.
+* Ticket category identification.
+* Real-time check-in status.
+
+Verification Feedback
+
+Valid Ticket
+
+* Green success indicator.
+* Attendee name.
+* Event name.
+* Ticket category.
+* Check-in confirmation.
+
+Already Scanned
+
+* Red warning indicator.
+* Previous check-in time.
+* Scanner information where available.
+
+Invalid Ticket
+
+* Red error indicator.
+* Clear explanation.
+
+Security Requirements
+
+* Generate cryptographically secure ticket tokens.
+* Validate tickets on the server.
+* Prevent duplicate check-ins.
+* Use atomic check-in operations.
+* Verify event ownership.
+* Restrict scanner access.
+* Record check-in timestamps.
+* Record scanner identities.
+
+The scanner should be optimized for quick operation at crowded event entrances.
+
+⸻
+
+7. CRONTICKET EMBED — EMBEDDABLE CHECKOUT
+
+Create an embeddable ticket checkout solution called CronTicket Embed.
+
+This feature allows organizers to sell tickets directly from their own websites.
+
+Requirements:
+
+* Dedicated /embed/[eventSlug] route.
+* Lightweight checkout interface without the main navigation or footer.
+* Responsive ticket selection.
+* Secure payment integration.
+* Support iframe and script embedding.
+* Copyable integration snippets.
+* Copy-to-clipboard functionality.
+* Basic embed customization.
+
+Organizers should be able to copy the integration code from their dashboard and paste it into their external websites.
+
+Never expose sensitive API credentials through embedded code.
+
+⸻
+
+8. ADMINISTRATOR DASHBOARD
+
+Build a separate administrator dashboard for complete platform management.
+
+Platform Overview
+
+Display:
+
+* Total registered users.
+* Total organizers.
+* Total events.
+* Total published events.
+* Total tickets sold.
+* Total platform revenue.
+* Pending payouts.
+* Refund requests.
+* Recent transactions.
+
+User Management
+
+Administrators should be able to:
+
+* View attendees.
+* View organizers.
+* Search users.
+* Suspend accounts.
+* Reactivate accounts.
+* Manage user roles.
+* Review organizer verification requests.
+
+Event Management
+
+Administrators should be able to:
+
+* Review submitted events.
+* Approve or reject events.
+* Edit event listings where permitted.
+* Remove inappropriate events.
+* Suspend events.
+* Monitor event performance.
+
+Financial Management
+
+Include:
+
+* Transaction monitoring.
+* Platform commission configuration.
+* Payment history.
+* Refund management.
+* Payout approvals.
+* Failed payment monitoring.
+* Financial reports.
+
+Platform Settings
+
+Allow administrators to manage:
+
+* Supported currencies.
+* Platform service fees.
+* Event categories.
+* Notification settings.
+* Featured homepage events.
+* Platform-wide configurations.
+
+Implement strict administrator permissions.
+
+⸻
+
+9. PAYMENT PROCESSING & FINANCIAL SECURITY
+
+Payment reliability is critical.
+
+Implement:
+
+* Paystack integration.
+* Server-side payment verification.
+* Webhook signature verification.
+* Webhook idempotency.
+* Duplicate order prevention.
+* Duplicate ticket issuance prevention.
+* Successful payment handling.
+* Pending payment handling.
+* Failed payment handling.
+* Abandoned checkout handling.
+* Transaction reference tracking.
+* Refund processing where supported.
+
+Financial Ledger
+
+Maintain an immutable financial ledger recording:
+
+* Ticket sales.
+* Platform commissions.
+* Payment processing fees.
+* Organizer earnings.
+* Refunds.
+* Chargebacks.
+* Payout requests.
+* Completed payouts.
+
+Separate:
+
+* Pending balances.
+* Available balances.
+* Paid-out balances.
+
+Never rely on frontend calculations for financial records.
+
+⸻
+
+10. NOTIFICATIONS & AUTOMATION
+
+Implement a notification system for attendees, organizers and administrators.
+
+Attendee Notifications
+
+* Order confirmations.
+* Ticket delivery.
+* Payment confirmations.
+* Event reminders.
+* Event changes.
+* Event cancellations.
+* Refund updates.
+
+Organizer Notifications
+
+* New ticket purchases.
+* Sales milestones.
+* Low ticket inventory.
+* Event performance updates.
+* Payout updates.
+* Event approval or rejection.
+
+Notification Channels
+
+* Email using Resend.
+* WhatsApp through an appropriate provider.
+* SMS through an appropriate provider.
+* In-app notifications.
+* Push notifications where supported.
+
+Allow users to manage notification preferences.
+
+⸻
+
+11. DATABASE ARCHITECTURE
+
+
+Create properly structured schemas for:
+
+1. User.
+2. OrganizerProfile.
+3. Event.
+4. TicketTier.
+5. Order.
+6. Ticket.
+7. PromoCode.
+8. Payment.
+9. Transaction.
+10. FinancialLedger.
+11. Payout.
+12. Refund.
+13. CheckIn.
+14. Notification.
+15. OrganizerVerification.
+16. BookingReservation.
+
+Define appropriate:
+
+* Relationships and references.
+* Validation rules.
+* Unique constraints.
+* Database indexes.
+* Timestamps.
+* Data ownership rules.
+* Access permissions.
+
+Use database transactions where necessary to maintain inventory and financial consistency.
+
+⸻
+
+12. UI/UX DESIGN DIRECTION
+
+CronTicket should have a distinctive, premium and professional visual identity.
+
+Design Requirements
+
+* Modern event marketplace aesthetic.
+* Bold and readable typography.
+* Clean layouts.
+* High-quality event imagery.
+* Consistent spacing.
+* Responsive components.
+* Smooth interactions.
+* Accessible design.
+* Mobile-first experience.
+* Light and dark mode support.
+
+Take inspiration from modern event ticketing platforms such as Jetron Ticket or Poppout Ticket, but do not copy their branding, layouts or proprietary designs.
+
+Important Pages
+
+Public Website
+
+* Homepage.
+* Explore Events.
+* Event Details.
+* Organizer Profiles.
+* Login.
+* Registration.
+* Checkout.
+* Payment Result.
+* About.
+* Contact.
+* Help and FAQs.
+
+Attendee Dashboard
+
+* Overview.
+* My Tickets.
+* Order History.
+* Profile Settings.
+* Notifications.
+
+Organizer Dashboard
+
+* Overview.
+* Create Event.
+* Manage Events.
+* Ticket Management.
+* Attendees.
+* Promo Codes.
+* Analytics.
+* Wallet.
+* Payouts.
+* Organizer Settings.
+
+Administrator Dashboard
+
+* Overview.
+* User Management.
+* Organizer Management.
+* Event Approvals.
+* Transactions.
+* Payout Management.
+* Refund Management.
+* Platform Settings.
+
+Avoid generic AI-generated-looking interfaces, excessive gradients, unnecessary animations and repetitive card layouts.
+
+Use realistic content and polished loading, error and empty states.
+
+Every button, link, form, filter, menu and dashboard action must perform its intended function.
+
+⸻
+
+13. SECURITY, PERFORMANCE & TESTING
+
+Implement:
+
+* Role-Based Access Control.
+* Secure authentication.
+* Password hashing.
+* Input validation using Zod.
+* API rate limiting.
+* Secure session handling.
+* Environment variable protection.
+* Payment webhook verification.
+* Database query validation.
+* Secure ticket tokens.
+* Ownership verification.
+* Appropriate security headers.
+* Error handling and logging.
+
+Testing Requirements
+
+Test:
+
+* Successful and failed payments.
+* Duplicate payment webhooks.
+* Simultaneous ticket purchases.
+* Inventory exhaustion.
+* Expired reservations.
+* Duplicate QR scans.
+* Invalid ticket codes.
+* Unauthorized dashboard access.
+* Ticket transfers.
+* Refund processing.
+* Organizer payout calculations.
+
+Ensure the platform works properly across mobile, tablet and desktop devices.
+
+⸻
+
+14. DEVELOPMENT EXECUTION PLAN
+
+Build CronTicket incrementally. Do not attempt to generate the entire application in one step.
+
+Phase 1: Project Foundation
+
+* Scaffold Next.js.
+* Configure TypeScript.
+* Configure Tailwind CSS.
+* Install shadcn/ui..
+* Configure environment variables.
+* Establish project folder structure.
+* Create database schemas.
+* Configure error handling and validation.
+
+Phase 2: Authentication
+
+* Registration.
+* Login.
+* Google OAuth.
+* User roles.
+* Protected routes.
+* Organizer registration.
+* Administrator access.
+
+Phase 3: Public Website
+
+* Homepage.
+* Event discovery.
+* Search and filtering.
+* Event details.
+* Organizer profiles.
+
+Phase 4: Ticketing and Payments
+
+* Ticket tiers.
+* Ticket inventory.
+* Redis reservation system.
+* Checkout.
+* Paystack.
+* Webhook verification.
+* QR ticket generation.
+* PDF ticket delivery.
+
+Phase 5: Attendee Dashboard
+
+* My Tickets.
+* Order history.
+* Ticket downloads.
+* Ticket transfers.
+* Profile management.
+
+Phase 6: Organizer Dashboard
+
+* Event creation.
+* Event management.
+* Attendee management.
+* Promo codes.
+* Analytics.
+* Organizer wallet.
+* Payout requests.
+
+Phase 7: QR Scanner
+
+* Mobile scanner.
+* Ticket validation.
+* Check-in management.
+* Scanner staff permissions.
+
+Phase 8: Administrator Dashboard
+
+* Platform analytics.
+* User management.
+* Event approvals.
+* Transaction management.
+* Payouts.
+* Refunds.
+
+Phase 9: CronTicket Embed
+
+* Embeddable checkout.
+* Integration snippets.
+* External website compatibility.
+
+Phase 10: Testing and Deployment
+
+* Security testing.
+* Payment testing.
+* Inventory testing.
+* Mobile responsiveness.
+* Performance optimization.
+* Production deployment.
+* Documentation.
+
+⸻
+
+15. STRICT ENGINEERING RULES
+
+Follow these instructions throughout the project:
+
+1. Write clean, readable and maintainable production-oriented code.
+2. Use TypeScript consistently.
+3. Follow a modular architecture.
+4. Separate components, services, database operations and API handlers.
+5. Reuse components and business logic.
+6. Never expose secret credentials in frontend code.
+7. Never use fake payment success responses in production.
+8. Never trust client-side ticket inventory or payment status.
+9. Do not leave critical functionality as non-working placeholders.
+10. Implement proper loading, error, success and empty states.
+11. Document API routes and database relationships.
+12. Provide clear setup instructions in README.md.
+13. Test every major feature before proceeding.
+14. Do not introduce unnecessary technologies.
+15. Do not sacrifice security or financial integrity for visual appearance.
+16. Use real integrations where credentials are available and clearly document integrations awaiting credentials.
+17. Do not claim a feature is complete until its functionality has been implemented and tested.
+
+⸻
+
+16. FIRST TASK: ARCHITECTURE AND PROJECT FOUNDATION
+
+Before writing the application code, first provide:
+
+1. Recommended project folder structure.
+2. System architecture.
+3. Database schema relationships.
+4. Authentication and authorization design.
+5. API route structure.
+6. Payment processing workflow.
+7. Redis inventory reservation workflow.
+8. QR ticket generation and verification workflow.
+9. Development milestones.
+
+Wait for approval of the architecture before proceeding with the implementation.
+
+Once approved, begin Phase 1 and complete it before moving to the next phase.
+
+FINAL OBJECTIVE
+
+Build CronTicket into a reliable, secure and scalable event discovery and ticketing platform.
+
+The platform must provide attendees with a seamless ticket purchasing experience, organizers with powerful event management tools and administrators with complete operational control.
+
+The final product must be genuinely functional, production-oriented, responsive and ready for future international expansion.
+
+CronTicket should not look like a school project or a basic event listing website. It should feel like a serious ticketing technology company.
+
