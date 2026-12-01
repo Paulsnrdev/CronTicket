@@ -4,14 +4,34 @@ import { z } from "zod";
 
 // Only variables the code actually reads belong here. Add each new one in the same
 // commit as the code that uses it, and keep .env.example in sync.
-const schema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  NEXT_PUBLIC_APP_URL: z.url(),
-  // Supabase transaction pooler (port 6543). Migrations use DIRECT_DATABASE_URL via drizzle.config.ts.
-  DATABASE_URL: z.url(),
-  UPSTASH_REDIS_REST_URL: z.url(),
-  UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
-});
+const schema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    NEXT_PUBLIC_APP_URL: z.url(),
+    // Supabase transaction pooler (port 6543). Migrations use DIRECT_DATABASE_URL via drizzle.config.ts.
+    DATABASE_URL: z.url(),
+    UPSTASH_REDIS_REST_URL: z.url(),
+    UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
+    BETTER_AUTH_SECRET: z.string().min(32, "Use at least 32 random characters"),
+    // Google sign-in is hidden until both are set.
+    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+    // Without a key outside production, emails are written to the server log instead of sent.
+    RESEND_API_KEY: z.string().startsWith("re_").optional(),
+    EMAIL_FROM: z.string().min(3).default("CronTicket <onboarding@resend.dev>"),
+  })
+  .superRefine((value, ctx) => {
+    if (value.NODE_ENV === "production" && !value.RESEND_API_KEY) {
+      ctx.addIssue({ code: "custom", path: ["RESEND_API_KEY"], message: "Required in production" });
+    }
+    if (Boolean(value.GOOGLE_CLIENT_ID) !== Boolean(value.GOOGLE_CLIENT_SECRET)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["GOOGLE_CLIENT_SECRET"],
+        message: "Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither",
+      });
+    }
+  });
 
 export type Env = z.infer<typeof schema>;
 
