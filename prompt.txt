@@ -59,7 +59,7 @@ The system must prevent ticket overselling during high-demand events and flash s
 
 Authentication
 
-Use Auth.js with:
+Use Better Auth with:
 
 * Email and password authentication.
 * Google OAuth.

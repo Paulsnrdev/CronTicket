@@ -27,7 +27,7 @@ Event discovery and ticketing for Nigeria / West Africa. Spec: `prompt.txt`.
 | Styling | **Tailwind CSS v4** + shadcn/ui | No CSS-in-JS |
 | ORM | **Drizzle** (not Prisma) | Migrations generated with `drizzle-kit`, committed |
 | Database | **PostgreSQL on Supabase** — database only | RLS on, deny-all, on every table |
-| Auth | **Auth.js v5** (Google + credentials) | JWT sessions, revoked via `users.session_version` |
+| Auth | **Better Auth** (email/password + Google), admin plugin | Database sessions; not Auth.js |
 | Payments | **Paystack only**, NGN | No Flutterwave, no Stripe |
 | Redis | **Upstash Redis** | Ticket holds, rate limits, view counters |
 | Jobs | **Upstash QStash** + Vercel Cron | |

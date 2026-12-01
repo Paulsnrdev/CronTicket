@@ -96,7 +96,7 @@ CronTicket/
 │  │  ├─ pdf/                     # ticket PDF rendering
 │  │  ├─ money.ts  dates.ts  slug.ts  result.ts  errors.ts  logger.ts
 │  └─ server/
-│     ├─ auth.ts                  # Auth.js config
+│     ├─ auth.ts                  # Better Auth config
 │     ├─ session.ts               # getCurrentUser, requireUser, requireRole
 │     └─ authz.ts                 # permission map + requireEventAccess
 ├─ tests/
@@ -155,7 +155,7 @@ flowchart LR
 - **The provider decides payment status.** The client never confirms a payment. Webhooks and the callback page both re-verify with Paystack's API.
 - **Side effects run after commit.** Emails, notifications and PDFs are enqueued after the database transaction succeeds.
 - **Rendering:** public event pages are ISR, revalidated by tag on edit. Live ticket availability is fetched dynamically. All dashboards are dynamic and uncached.
-- **Supabase is used as managed Postgres only.** Auth goes through Auth.js and media through Cloudinary. RLS is enabled with no policies on every table, so Supabase's public Data API exposes nothing. The app connects with its own role through the pooler.
+- **Supabase is used as managed Postgres only.** Auth goes through Better Auth and media through Cloudinary. RLS is enabled with no policies on every table, so Supabase's public Data API exposes nothing. The app connects with its own role through the pooler.
 
 ---
 
@@ -198,11 +198,15 @@ erDiagram
 
 The spec's 16 models are all covered, with Transaction merged into the ledger (§0 #10). Supporting tables are marked *(support)*.
 
-**users**: `email` (unique on `lower(email)`), `email_verified_at`, `password_hash` (nullable for OAuth-only), `name`, `phone`, `image_url`, `role` enum `attendee | organizer | admin`, `status` enum `active | suspended`, `session_version int`, `notification_prefs jsonb`.
+The first four tables follow Better Auth's required shape, plus our own columns.
 
-**accounts** *(support, Auth.js)*: `user_id`, `provider`, `provider_account_id`. Unique on `(provider, provider_account_id)`.
+**users**: `name`, `email` (unique, stored lowercase), `email_verified`, `image`, `role` (`attendee | organizer | admin`), `banned`, `ban_reason`, `ban_expires` (admin plugin), plus `phone` and `notification_prefs jsonb`.
 
-**auth_tokens** *(support)*: `user_id`, `type` enum `verify_email | reset_password`, `token_hash`, `expires_at`, `used_at`. Raw tokens are emailed and only hashes are stored.
+**sessions** *(support, Better Auth)*: `user_id`, `token` (unique), `expires_at`, `ip_address`, `user_agent`, `impersonated_by`.
+
+**accounts** *(support, Better Auth)*: `user_id`, `provider_id` (`credential` or `google`), `account_id`, `password` (hash, credential accounts only), OAuth tokens. Unique on `(provider_id, account_id)`.
+
+**verifications** *(support, Better Auth)*: `identifier`, `value`, `expires_at`. Holds email verification and password reset tokens.
 
 **organizer_profiles**: `user_id` (unique), `slug` (unique), `display_name`, `business_name`, `email`, `phone`, `description`, `logo_url`, `verification_status` enum `unverified | pending | verified | rejected`, `verified_at`.
 
@@ -267,15 +271,19 @@ Unique on `(type, order_id, refund_id, payout_id)` for idempotency. Index `(orga
 
 ## 4. Authentication and authorization
 
-### Authentication: Auth.js v5 + Drizzle adapter
+### Authentication: Better Auth + Drizzle adapter
 
-- **Providers:** Google OAuth and Credentials (email + password).
-- **Session strategy: JWT.** Auth.js requires this for the Credentials provider. The JWT holds only `userId` and `sessionVersion`. Role and status are **not trusted from the token**.
-- `getCurrentUser()` (wrapped in React `cache`, so one query per request) loads the user and rejects the session if `status = suspended` or `session_version` has changed. Bumping `session_version` on password change, suspension or role change **revokes every session at once**. This makes the stateless JWT revocable.
-- **Passwords:** argon2id via `@node-rs/argon2`, which has prebuilt binaries that run on Vercel. Minimum 8 characters, no composition rules.
-- **Email verification and password reset:** 32 random bytes, stored hashed, single use. Verification links last 24 hours and reset links 30 minutes. Responses never reveal whether an email is registered.
-- **Account linking:** a Google sign-in whose email matches an existing password account is not auto-linked. The user signs in with their password and links Google from settings.
-- **Rate limits** (Upstash Ratelimit): login by IP and by email, plus signup, reset, resend-verification and transfer acceptance.
+Chosen on 2026-12-01 instead of the spec's Auth.js: Auth.js v5 never left beta and is in maintenance mode.
+
+- **Methods:** email + password, and Google OAuth.
+- **Sessions are stored in Postgres** (`sessions` table) behind an httpOnly, secure, `SameSite=Lax` cookie. Revoking a session deletes its row. The cookie cache stays off, so a ban or password change takes effect on the next request.
+- **Roles and suspension** come from Better Auth's **admin plugin**: `users.role` (`attendee | organizer | admin`) and `users.banned`. Banning a user deletes all their sessions. `setRole` and `ban` are only callable by admins, and every call writes an audit row.
+- `getCurrentUser()` in `server/session.ts` is the only way app code reads the session. It returns a narrow DTO and is called inside a `<Suspense>` boundary, as Cache Components requires.
+- **Passwords:** Better Auth's default scrypt hashing (memory-hard, on the OWASP-recommended list) with no native dependency. Minimum 8 characters, no composition rules.
+- **Email verification and password reset:** single-use tokens in `verifications`, sent through `lib/email`. Verification links last 24 hours and reset links 30 minutes. Responses never reveal whether an email is registered. Password reset revokes all other sessions.
+- **Verified email is required** for organizer registration, ticket transfers and payouts. Login and buying tickets work before verification.
+- **Account linking:** a Google sign-in links to an existing account only when Google reports the email as verified.
+- **Rate limits:** Better Auth's built-in limiter for auth endpoints, stored in Upstash Redis. Upstash Ratelimit covers app endpoints (reservations, transfer acceptance, scanning).
 - **Guest buyers:** when someone registers or verifies an email, past guest orders and tickets with that verified email are attached to the account.
 
 ### Authorization
@@ -314,7 +322,7 @@ Every route handler returns the same JSON envelope: `{ data, meta: { requestId }
 
 | Method | Path | Caller | Purpose |
 |---|---|---|---|
-| `GET/POST` | `/api/auth/[...nextauth]` | Auth.js | Sign in, callbacks |
+| `GET/POST` | `/api/auth/[...all]` | Better Auth | Sign in/up, OAuth callback, verification, reset, admin |
 | `GET` | `/api/v1/events` | Explore page (client filters), embed | Search with cursor pagination |
 | `GET` | `/api/v1/events/:slug/availability` | Event page, embed | Live remaining count per tier, from Redis |
 | `POST` | `/api/v1/scan` | Scanner | Validate a QR token or manual code and check in |
