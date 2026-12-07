@@ -15,9 +15,17 @@ if (!url) {
 
 const client = postgres(url, { max: 1 });
 
-try {
-  await seed(drizzle({ client, schema, casing: "snake_case" }));
-  console.log("Seed complete.");
-} finally {
-  await client.end();
+// No top-level await: tsx compiles these scripts as CommonJS because package.json has no "type".
+async function main() {
+  try {
+    await seed(drizzle({ client, schema, casing: "snake_case" }));
+    console.log("Seed complete.");
+  } finally {
+    await client.end();
+  }
 }
+
+main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});
