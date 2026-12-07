@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
 
 import { ThemeProvider } from "@/components/shared/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { SITE_URL } from "@/lib/site";
 
 import "./globals.css";
 
@@ -14,11 +15,17 @@ const heading = Bricolage_Grotesque({
   display: "swap",
 });
 
+const description =
+  "Discover concerts, parties, conferences, festivals and experiences happening around you, and secure your ticket with CronTicket.";
+
 export const metadata: Metadata = {
+  // Resolves relative URLs in metadata (canonical links, Open Graph images) to absolute ones.
+  metadataBase: new URL(SITE_URL),
   title: { default: "CronTicket — Discover. Book. Attend.", template: "%s · CronTicket" },
-  description:
-    "Discover concerts, parties, conferences, festivals and experiences happening around you, and secure your ticket with CronTicket.",
+  description,
   applicationName: "CronTicket",
+  openGraph: { siteName: "CronTicket", locale: "en_NG", type: "website", description },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

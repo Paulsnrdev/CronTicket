@@ -47,10 +47,16 @@ export function SiteHeader() {
   return (
     <header className="border-b">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <Link href="/" className="flex items-center gap-2 font-heading text-lg font-bold">
-          <TicketIcon className="size-5 text-primary" aria-hidden />
-          CronTicket
-        </Link>
+        <div className="flex items-center gap-6">
+          <Link href="/" className="flex items-center gap-2 font-heading text-lg font-bold">
+            <TicketIcon className="size-5 text-primary" aria-hidden />
+            CronTicket
+          </Link>
+          {/* Hidden on phones, where the homepage search does the same job and space is tight. */}
+          <Link href="/events" className="hidden text-sm font-medium text-muted-foreground hover:text-foreground sm:block">
+            Explore events
+          </Link>
+        </div>
         <nav aria-label="Account" className="flex items-center gap-2">
           <Suspense fallback={<Skeleton className="h-8 w-28" />}>
             <AuthNav />

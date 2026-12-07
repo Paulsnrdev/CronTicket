@@ -22,6 +22,9 @@ const schema = z
     GOOGLE_CLIENT_SECRET: optional(z.string()),
     // Without a key outside production, emails are written to the server log instead of sent.
     RESEND_API_KEY: optional(z.string().startsWith("re_")),
+    // Optional. Google Maps Embed API key for the venue map; without it only a directions link shows.
+    // Restrict it to your domains (HTTP referrers) in Google Cloud: it is visible in page HTML.
+    GOOGLE_MAPS_EMBED_API_KEY: optional(z.string()),
     EMAIL_FROM: z.preprocess(
       (value) => (value === "" ? undefined : value),
       z.string().min(3).default("CronTicket <onboarding@resend.dev>"),
