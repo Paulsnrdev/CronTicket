@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
+import { PageSkeleton } from "@/components/shared/skeletons";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getPlatformCounts } from "@/features/admin/queries";
 import { requireArea } from "@/server/session";
@@ -8,7 +10,7 @@ export const metadata: Metadata = { title: "Admin" };
 
 const numberFormat = new Intl.NumberFormat("en-NG");
 
-export default async function AdminOverviewPage() {
+async function AdminOverview() {
   await requireArea("admin");
   const counts = await getPlatformCounts();
 
@@ -35,5 +37,14 @@ export default async function AdminOverviewPage() {
         ))}
       </ul>
     </div>
+  );
+}
+
+// Reads the session behind its own boundary, so moving between pages in this area doesn't block.
+export default function AdminOverviewPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <AdminOverview />
+    </Suspense>
   );
 }

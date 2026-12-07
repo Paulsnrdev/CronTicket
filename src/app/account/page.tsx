@@ -1,7 +1,9 @@
 import { BadgeCheckIcon, CircleAlertIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 
+import { PageSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ResendVerification } from "@/features/auth/components/resend-verification";
@@ -10,7 +12,7 @@ import { requireArea } from "@/server/session";
 
 export const metadata: Metadata = { title: "My account" };
 
-export default async function AccountPage() {
+async function Account() {
   const user = await requireArea("account");
   const firstName = user.name.split(" ")[0];
 
@@ -93,5 +95,14 @@ export default async function AccountPage() {
         )}
       </div>
     </div>
+  );
+}
+
+// Reads the session behind its own boundary, so moving between pages in this area doesn't block.
+export default function AccountPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Account />
+    </Suspense>
   );
 }

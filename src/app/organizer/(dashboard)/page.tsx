@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { PageSkeleton } from "@/components/shared/skeletons";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getOrganizerProfileForUser } from "@/features/organizers/queries";
 import { requireArea } from "@/server/session";
@@ -14,7 +16,7 @@ const VERIFICATION_COPY = {
   rejected: "Verification was not approved. Contact support for details.",
 } as const;
 
-export default async function OrganizerDashboardPage() {
+async function OrganizerDashboard() {
   const user = await requireArea("organizer");
   const profile = await getOrganizerProfileForUser(user.id);
   // An organizer role without a profile shouldn't exist; treat it as not found rather than crash.
@@ -44,5 +46,14 @@ export default async function OrganizerDashboardPage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+// Reads the session behind its own boundary, so moving between pages in this area doesn't block.
+export default function OrganizerDashboardPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <OrganizerDashboard />
+    </Suspense>
   );
 }
