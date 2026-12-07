@@ -4,6 +4,11 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // Dev only: where something on the machine drops WebSocket data, pages never hydrate while
+    // waiting for this channel. Off, the same debug data is sent inside the page.
+    reactDebugChannel: false,
+  },
   turbopack: {
     rules: {
       "*.css": {
