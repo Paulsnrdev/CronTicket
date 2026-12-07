@@ -6,7 +6,7 @@ Event discovery and ticketing for Nigeria and West Africa. **Discover. Book. Att
 - Product spec: [`prompt.txt`](prompt.txt)
 - Engineering rules: [`CLAUDE.md`](CLAUDE.md) and [`.claude/handbook/`](.claude/handbook)
 
-**Status:** Phase 2 (authentication) of 10 complete.
+**Status:** Phase 3 (public site and event discovery) of 10 complete.
 
 ## Stack
 
@@ -21,7 +21,7 @@ Requirements: Node 24, pnpm (`npm install -g pnpm`). Use **pnpm only**; never `n
 pnpm install
 cp .env.example .env.local   # then fill in the values
 pnpm db:migrate              # apply migrations (uses DIRECT_DATABASE_URL)
-pnpm db:seed                 # demo categories, organizer and events
+pnpm db:seed                 # demo categories, organizers and events
 pnpm dev                     # http://localhost:3000
 ```
 
@@ -30,9 +30,10 @@ which ones. `GET /api/health` reports whether Postgres and Redis are reachable.
 
 ### Accounts in development
 
-- Without `RESEND_API_KEY`, emails (confirmation and password-reset links) are printed to the terminal
-  running `pnpm dev`. Click the link from there.
-- The seeded demo accounts (`admin@`, `organizer@`, `attendee@cronticket.test`) have no password.
+- Without `RESEND_API_KEY`, emails (confirmation, password-reset and newsletter links) are printed to
+  the terminal running `pnpm dev`. Click the link from there.
+- The seeded demo accounts (`admin@`, `organizer@`, `attendee@cronticket.test`, plus two more organizers)
+  have no password.
   Use "Forgot your password?" to set one.
 - To make your own account an admin: register it, then `pnpm make-admin you@example.com`.
   Admin and organizer roles are kept on separate accounts.

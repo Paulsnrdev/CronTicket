@@ -1,6 +1,6 @@
 # CronTicket — Architecture Proposal
 
-Status: **Decisions settled (2026-12-01)**. Phases 1–2 code complete; they run against real services once the keys in §9 are set.
+Status: **Decisions settled (2026-12-01)**. Phases 1–3 code complete and running against Supabase and Upstash.
 
 Source of requirements: [`prompt.txt`](../prompt.txt). Engineering standards: [`Claude engineering-handbook/`](../Claude%20engineering-handbook/CLAUDE.md).
 
@@ -155,6 +155,8 @@ flowchart LR
 - **The provider decides payment status.** The client never confirms a payment. Webhooks and the callback page both re-verify with Paystack's API.
 - **Side effects run after commit.** Emails, notifications and PDFs are enqueued after the database transaction succeeds.
 - **Rendering (Next.js 16 Cache Components):** public event data is cached with `use cache` + `cacheTag` and refreshed with `revalidateTag`/`updateTag` on edit, so pages serve a static shell instantly. Live ticket availability and anything that reads the session stream in behind `<Suspense>`. Dashboards are never cached per user without the user id in the cache key.
+- **Public data loads at request time, never during `next build`.** Builds have no database access (CI builds without secrets). Homepage lists call `connection()` before their cached query (`features/discovery/queries.ts`); event and organizer pages read their `params` inside `<Suspense>` and have no `generateStaticParams`, so each page is rendered on its first visit and then served from the ISR cache. Cache tags: `events` (every listing), `event:<slug>`, `organizer:<slug>`. Phase 6 edits must call `revalidateTag`/`updateTag` with them.
+- **Deploy the Vercel functions in Dublin (`dub1`)**, next to Supabase (eu-west-1). Measured in Phase 3: the search query executes in ~0.15 ms in Postgres, but each round trip from a machine in Nigeria takes ~115–235 ms, and a search needs two. Co-located, that is a few milliseconds.
 - **Supabase is used as managed Postgres only.** Auth goes through Better Auth and media through Cloudinary. RLS is enabled with no policies on every table, so Supabase's public Data API exposes nothing. The app connects with its own role through the pooler.
 
 ---
@@ -323,7 +325,9 @@ Every route handler returns the same JSON envelope: `{ data, meta: { requestId }
 | Method | Path | Caller | Purpose |
 |---|---|---|---|
 | `GET/POST` | `/api/auth/[...all]` | Better Auth | Sign in/up, OAuth callback, verification, reset, admin |
-| `GET` | `/api/v1/events` | Explore page (client filters), embed | Search with cursor pagination |
+| `GET` | `/api/v1/events` | Embed (Phase 9) | Search with cursor pagination. The explore page doesn't need it: it renders results on the server from the URL's filters |
+| `POST` | `/api/v1/events/:id/views` | Event page (`sendBeacon`) | Counts a view for Trending: one per visitor per event per day, in Redis. Always 204 |
+| `GET` | `/api/newsletter/confirm` | Newsletter email link | Double opt-in confirmation (HMAC of the email), then redirects to `/newsletter` |
 | `GET` | `/api/v1/events/:slug/availability` | Event page, embed | Live remaining count per tier, from Redis |
 | `POST` | `/api/v1/scan` | Scanner | Validate a QR token or manual code and check in |
 | `GET` | `/api/v1/scan/:eventId/stats` | Scanner | Checked-in vs total, polled |
@@ -503,7 +507,7 @@ Each phase ends with its tests passing, a clean `tsc` and lint, a Vercel preview
 |---|---|---|
 | **1. Foundation** | Scaffold Next.js 16 + TS strict + Tailwind v4 + shadcn/ui; handbook in the project; `lib/env.ts`; Drizzle + all §3 schemas + migrations + triggers + RLS deny-all; DB and Redis clients; error envelope, logger, health check; root layout, theme (light/dark), brand tokens; seed script; Vitest with PGlite (in-process Postgres, since Docker isn't installed); CI workflow. Each remaining adapter lands with its first user: Resend in Phase 2, Cloudinary in Phase 3, QStash and Paystack in Phase 4, so no unused code ships | `pnpm build` passes; migrations apply to a fresh DB; seed creates realistic demo data; CI runs lint, types, tests and build |
 | **2. Auth** | Register, login, Google, verify email, reset password, session revocation, roles, protected layouts, organizer registration (logo and verification documents move to Phase 6 with Cloudinary); `make-admin` script. Browser end-to-end tests (Playwright) wait until a real database is connected; the flows are covered by integration tests against Better Auth on PGlite | The four authorization tests (allowed, denied, unauthenticated, other owner → 404) pass for every protected area |
-| **3. Public site** | Homepage, explore + filters + full-text search, event details, organizer profiles, categories, newsletter, SEO metadata + sitemap | Lighthouse mobile ≥ 90 on the home and event pages; search returns in < 300 ms with seed data |
+| **3. Public site** | Homepage, explore + filters + full-text search, event details, organizer profiles, categories, newsletter, SEO metadata + sitemap | Lighthouse mobile ≥ 90 on the home and event pages; search returns in < 300 ms with seed data. *Status: built. Lighthouse can't run on the dev machine, so it is checked on the first preview deploy; search is ~0.15 ms in Postgres, and the end-to-end time depends on the function region (see §2).* |
 | **4. Ticketing + payments** | Tiers, presale, Redis reservations, checkout (guest + signed-in), promo codes, Paystack, webhooks, fulfilment, QR, PDF, confirmation email | Concurrency test: 200 parallel reserves on 50 stock → exactly 50 succeed. Double-webhook test → one order, one set of tickets. Late-payment refund path tested |
 | **5. Attendee dashboard** | My tickets, orders, downloads, transfers, profile, notification preferences | Transfer invalidates the old QR (tested) |
 | **6. Organizer dashboard** | Event wizard, event management, attendees + CSV, complimentary tickets, promo codes, analytics charts, wallet, payout requests, scanner invites | Ledger balances match the hand-calculated fixtures |
@@ -518,8 +522,18 @@ Test mode is fine for all of them.
 
 - **Phase 1 (to run against real services):** Supabase project, Upstash Redis.
 - **Phase 2:** Google OAuth client, Resend (plus a verified sending domain before launch).
-- **Phase 3:** Cloudinary, Google Maps API key (venue picker and map).
+- **Phase 3:** optional Google Maps **Embed** API key (`GOOGLE_MAPS_EMBED_API_KEY`) for the venue map; without it event pages show a "Get directions" link only. Cloudinary moves to Phase 6, when banners and logos are uploaded.
 - **Phase 4:** Paystack test keys, Upstash QStash.
+
+---
+
+### Phase 3 notes
+
+- **Search:** Postgres full-text search on `events.search` with prefix matching ("afrob" finds "Afrobeats"), plus trigram word similarity on the title for typos. Filters: text, city, state, category, date preset or specific day (Lagos time), free/paid, price range (a public tier inside it), online/in person. All filters live in the URL, so results can be shared.
+- **Status badges** (`features/discovery/badges.ts`) come from one function used by cards and the details page: Cancelled, Event ended, Sold out, Selling fast (≥ 80% sold), Coming soon (no public tier on sale yet), Presale, Free entry.
+- **Trending** = most viewed events over the last 7 days, counted in Redis by a beacon from the browser. "Near you" uses Vercel's `x-vercel-ip-city` header and falls back to Lagos.
+- **Not built yet:** "Recommended events" needs purchase history (Phase 5). About, Contact and Help pages need real copy and a support email. Before any newsletter is actually sent, add an unsubscribe link and route.
+- **Unknown slugs** render the not-found page with `noindex`, but the HTTP status is 200 because the response has already started streaming. `/ocean` still gets a real 404 from the proxy.
 
 ---
 
