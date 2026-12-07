@@ -38,8 +38,9 @@ export function OrganizerRegistrationForm({ defaultEmail }: { defaultEmail: stri
     router.refresh();
   }
 
+  // POST so a submit before hydration never puts fields (passwords) in the URL or logs.
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
+    <form method="post" onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <FieldGroup>
         <FormAlert message={error} />
         <FormField

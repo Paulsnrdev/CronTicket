@@ -54,7 +54,8 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
           <FieldSeparator>or</FieldSeparator>
         </>
       )}
-      <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      {/* POST so a submit before hydration never puts fields (passwords) in the URL or logs. */}
+      <form method="post" onSubmit={form.handleSubmit(onSubmit)} noValidate>
         <FieldGroup>
           <FormAlert message={error} />
           <FormField control={form.control} name="email" label="Email" type="email" autoComplete="email" />

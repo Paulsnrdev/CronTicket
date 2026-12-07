@@ -33,8 +33,9 @@ export function ResetPasswordForm({ token }: { token: string }) {
     router.replace("/login?notice=reset");
   }
 
+  // POST so a submit before hydration never puts fields (passwords) in the URL or logs.
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
+    <form method="post" onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <FieldGroup>
         <FormAlert message={error} />
         <FormField
