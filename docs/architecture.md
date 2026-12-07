@@ -156,7 +156,7 @@ flowchart LR
 - **Side effects run after commit.** Emails, notifications and PDFs are enqueued after the database transaction succeeds.
 - **Rendering (Next.js 16 Cache Components):** public event data is cached with `use cache` + `cacheTag` and refreshed with `revalidateTag`/`updateTag` on edit, so pages serve a static shell instantly. Live ticket availability and anything that reads the session stream in behind `<Suspense>`. Dashboards are never cached per user without the user id in the cache key.
 - **Public data loads at request time, never during `next build`.** Builds have no database access (CI builds without secrets). Homepage lists call `connection()` before their cached query (`features/discovery/queries.ts`); event and organizer pages read their `params` inside `<Suspense>` and have no `generateStaticParams`, so each page is rendered on its first visit and then served from the ISR cache. Cache tags: `events` (every listing), `event:<slug>`, `organizer:<slug>`. Phase 6 edits must call `revalidateTag`/`updateTag` with them.
-- **Deploy the Vercel functions in Dublin (`dub1`)**, next to Supabase (eu-west-1). Measured in Phase 3: the search query executes in ~0.15 ms in Postgres, but each round trip from a machine in Nigeria takes ~115–235 ms, and a search needs two. Co-located, that is a few milliseconds.
+- **Deploy the Vercel functions in Dublin (`dub1`)**, set in `vercel.json`, next to Supabase (eu-west-1). Measured in Phase 3: the search query executes in ~0.15 ms in Postgres, but each round trip from a machine in Nigeria takes ~115–235 ms, and a search needs two. Co-located, that is a few milliseconds.
 - **Supabase is used as managed Postgres only.** Auth goes through Better Auth and media through Cloudinary. RLS is enabled with no policies on every table, so Supabase's public Data API exposes nothing. The app connects with its own role through the pooler.
 
 ---
@@ -521,7 +521,7 @@ Each phase ends with its tests passing, a clean `tsc` and lint, a Vercel preview
 Test mode is fine for all of them.
 
 - **Phase 1 (to run against real services):** Supabase project, Upstash Redis.
-- **Phase 2:** Google OAuth client, Resend (plus a verified sending domain before launch).
+- **Phase 2:** Google OAuth client, Resend (plus a verified sending domain before launch). The first deploy (Phase 3) runs without Resend: production starts without the key, logs the subject of each unsent email and never its links, so sign-up verification and password reset don't work there until the key is added. Restore the startup check in `lib/env.ts` once it is.
 - **Phase 3:** optional Google Maps **Embed** API key (`GOOGLE_MAPS_EMBED_API_KEY`) for the venue map; without it event pages show a "Get directions" link only. Cloudinary moves to Phase 6, when banners and logos are uploaded.
 - **Phase 4:** Paystack test keys, Upstash QStash.
 

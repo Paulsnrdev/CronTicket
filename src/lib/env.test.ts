@@ -36,12 +36,6 @@ describe("env", () => {
     expect(() => env()).toThrow(/DATABASE_URL[\s\S]*BETTER_AUTH_SECRET/);
   });
 
-  it("requires an email key in production", async () => {
-    const env = await load({ ...REQUIRED, NODE_ENV: "production" });
-
-    expect(() => env()).toThrow(/RESEND_API_KEY: Required in production/);
-  });
-
   it("rejects half-configured Google sign-in", async () => {
     const env = await load({ ...REQUIRED, GOOGLE_CLIENT_ID: "id-only" });
 

@@ -20,7 +20,9 @@ const schema = z
     // Google sign-in is hidden until both are set.
     GOOGLE_CLIENT_ID: optional(z.string()),
     GOOGLE_CLIENT_SECRET: optional(z.string()),
-    // Without a key outside production, emails are written to the server log instead of sent.
+    // Without a key, emails are not sent. In development they are written to the server log so links
+    // can be clicked; in production only the subject is logged, because the links are credentials.
+    // Optional in production only until a Resend account is set up: launch requires it (Phase 10).
     RESEND_API_KEY: optional(z.string().startsWith("re_")),
     // Optional. Google Maps Embed API key for the venue map; without it only a directions link shows.
     // Restrict it to your domains (HTTP referrers) in Google Cloud: it is visible in page HTML.
@@ -31,9 +33,6 @@ const schema = z
     ),
   })
   .superRefine((value, ctx) => {
-    if (value.NODE_ENV === "production" && !value.RESEND_API_KEY) {
-      ctx.addIssue({ code: "custom", path: ["RESEND_API_KEY"], message: "Required in production" });
-    }
     if (Boolean(value.GOOGLE_CLIENT_ID) !== Boolean(value.GOOGLE_CLIENT_SECRET)) {
       ctx.addIssue({
         code: "custom",
