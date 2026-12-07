@@ -10,7 +10,8 @@ export function isRole(value: unknown): value is Role {
 }
 
 export function decideAreaAccess(user: { role: Role } | null, area: Area): AreaDecision {
-  if (!user) return "sign-in";
+  // 404 rather than a login redirect, so signed-out probes can't tell /ocean apart from /admin.
+  if (!user) return area === "admin" ? "not-found" : "sign-in";
 
   switch (area) {
     case "account":

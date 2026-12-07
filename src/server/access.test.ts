@@ -13,7 +13,7 @@ const cases: Array<[Area, Role | null, AreaDecision]> = [
   ["organizer", "attendee", "organizer-onboarding"],
   ["organizer", "admin", "not-found"],
 
-  ["admin", null, "sign-in"],
+  ["admin", null, "not-found"],
   ["admin", "admin", "allow"],
   ["admin", "organizer", "not-found"],
   ["admin", "attendee", "not-found"],

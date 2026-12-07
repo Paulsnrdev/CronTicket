@@ -302,7 +302,7 @@ Global role on `users.role`, with event-scoped rights from `event_staff`:
 
 Enforcement happens in layers:
 
-1. **Proxy/middleware:** checks that a session cookie exists for `/account`, `/organizer`, `/ocean` and `/scan`, and redirects to login otherwise. This is UX only, not a security boundary.
+1. **Proxy/middleware:** checks that a session cookie exists for `/account`, `/organizer`, `/ocean` and `/scan`, and redirects to login otherwise. This is UX only, not a security boundary. `/ocean` is the exception: with no session cookie it returns a real 404, same as `/admin`, so its existence isn't revealed. Admins sign in at `/login` first.
 2. **Layouts:** `requireRole()` before rendering a dashboard.
 3. **Every server action and route handler:** `requireUser()`, `requireRole()` or `requireEventAccess(eventId, "scan" | "manage")`. Each action carries its own check, even when the page has one too.
 4. **Queries:** the owner key is part of every `WHERE`, never fetch-then-compare.
