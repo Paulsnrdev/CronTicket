@@ -57,6 +57,19 @@ export function resetPasswordMessage(to: string, name: string, url: string): Ema
   };
 }
 
+export function newsletterConfirmMessage(to: string, url: string): EmailMessage {
+  const lines = [
+    "Confirm that you'd like CronTicket's newsletter: new events, early tickets and offers near you.",
+    "If you didn't sign up, ignore this email and you won't hear from us.",
+  ];
+  return {
+    to,
+    subject: "Confirm your newsletter subscription",
+    html: layout("Confirm your subscription", lines, { label: "Yes, subscribe me", url }),
+    text: text(lines, url),
+  };
+}
+
 // Sent instead of an error when someone registers with an email that already has an
 // account, so the sign-up form never reveals which emails are registered.
 export function existingAccountMessage(to: string, name: string, loginUrl: string): EmailMessage {
