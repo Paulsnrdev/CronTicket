@@ -29,7 +29,7 @@ describe("seed", () => {
     await seed(db, now);
 
     expect(firstRun.categories).toBe(CATEGORIES.length);
-    expect(firstRun.events).toBe(6);
+    expect(firstRun.events).toBe(18);
     expect({
       categories: await total(categories),
       events: await total(events),
@@ -37,8 +37,9 @@ describe("seed", () => {
       users: await total(users),
     }).toEqual(firstRun);
 
+    // One past event (for organizer history) and one cancelled; the rest are upcoming.
     const published = await db.select().from(events).where(eq(events.status, "published"));
-    expect(published).toHaveLength(6);
-    expect(published.every((e) => e.startsAt > now)).toBe(true);
+    expect(published).toHaveLength(17);
+    expect(published.filter((e) => e.startsAt <= now).map((e) => e.slug)).toEqual(["lagos-book-fair"]);
   });
 });
