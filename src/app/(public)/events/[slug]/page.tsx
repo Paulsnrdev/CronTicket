@@ -15,7 +15,7 @@ import { EventJsonLd } from "@/features/discovery/components/event-json-ld";
 import { EventMap } from "@/features/discovery/components/event-map";
 import { OrganizerAvatar } from "@/features/discovery/components/organizer-avatar";
 import { ShareButtons } from "@/features/discovery/components/share-buttons";
-import { TicketPanel } from "@/features/discovery/components/ticket-panel";
+import { TicketPanel } from "@/features/reservations/components/ticket-panel";
 import { ViewBeacon } from "@/features/discovery/components/view-beacon";
 import type { PublicEvent } from "@/features/discovery/data";
 import { eventsHref } from "@/features/discovery/filters";

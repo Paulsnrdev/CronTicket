@@ -328,7 +328,7 @@ Every route handler returns the same JSON envelope: `{ data, meta: { requestId }
 | `GET` | `/api/v1/events` | Embed (Phase 9) | Search with cursor pagination. The explore page doesn't need it: it renders results on the server from the URL's filters |
 | `POST` | `/api/v1/events/:id/views` | Event page (`sendBeacon`) | Counts a view for Trending: one per visitor per event per day, in Redis. Always 204 |
 | `GET` | `/api/newsletter/confirm` | Newsletter email link | Double opt-in confirmation (HMAC of the email), then redirects to `/newsletter` |
-| `GET` | `/api/v1/events/:slug/availability` | Event page, embed | Live remaining count per tier, from Redis |
+| `GET` | `/api/v1/events/:slug/availability` | Embed (Phase 9) | Live remaining count per tier, from Redis. The event page doesn't need it: its ticket list streams live counts from the server behind `<Suspense>` |
 | `POST` | `/api/v1/scan` | Scanner | Validate a QR token or manual code and check in |
 | `GET` | `/api/v1/scan/:eventId/stats` | Scanner | Checked-in vs total, polled |
 | `GET` | `/api/v1/tickets/:id/pdf` | Attendee, guest link | Ticket PDF, rendered on demand |
@@ -534,6 +534,14 @@ Test mode is fine for all of them.
 - **Trending** = most viewed events over the last 7 days, counted in Redis by a beacon from the browser. "Near you" uses Vercel's `x-vercel-ip-city` header and falls back to Lagos.
 - **Not built yet:** "Recommended events" needs purchase history (Phase 5). About, Contact and Help pages need real copy and a support email. Before any newsletter is actually sent, add an unsubscribe link and route.
 - **Unknown slugs** render the not-found page with `noindex`, but the HTTP status is 200 because the response has already started streaming. `/ocean` still gets a real 404 from the proxy.
+
+### Phase 4 notes
+
+- **Holds** (`features/reservations/inventory.ts`): one Lua script per operation. A reserve is all-or-nothing across tiers, sweeps expired holds first, and is idempotent per hold id, because the Upstash client retries after network errors. A tier's counter is created from Postgres on first use (`quantity − sold_count − active holds`).
+- **One hold per browser**, kept in an httpOnly `ct_hold` cookie. The checkout page and the release action only act on that id, so a shared checkout link opens nothing. Starting a new hold releases the previous one.
+- **The ticket form is native `<select>`s** in a plain form posting to a server action, so it works before JavaScript loads.
+- **Presale codes** are hashed with scrypt and matched case-insensitively. Reserving is rate limited per IP and per IP + event, which also limits code guessing.
+- **Testing:** the hold scripts need a real Redis, so `tests/integration/reservations.test.ts` runs against the Upstash database in `.env.local` (throwaway keys, deleted afterwards). CI has no secrets and skips it. From the dev machine the connection to Upstash in Ireland occasionally drops a request ("fetch failed"); rerun before suspecting the code.
 
 ---
 

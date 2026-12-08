@@ -172,6 +172,7 @@ export type TierDetail = TierForSummary & {
   name: string;
   description: string | null;
   ticketsPerUnit: number;
+  minPerOrder: number;
   maxPerOrder: number;
   status: TierStatus;
 };
@@ -210,6 +211,7 @@ export async function getPublicEvent(db: Db, slug: string, now: Date) {
       quantity: ticketTiers.quantity,
       soldCount: ticketTiers.soldCount,
       ticketsPerUnit: ticketTiers.ticketsPerUnit,
+      minPerOrder: ticketTiers.minPerOrder,
       maxPerOrder: ticketTiers.maxPerOrder,
       visibility: ticketTiers.visibility,
       salesStartAt: ticketTiers.salesStartAt,

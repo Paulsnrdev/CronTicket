@@ -3,6 +3,8 @@
 import { eq } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
+import { hashPresaleCode } from "@/features/reservations/presale";
+
 import * as schema from "./schema";
 
 const { categories, events, organizerProfiles, platformSettings, ticketTiers, users } = schema;
@@ -40,6 +42,8 @@ type TierSeed = {
   sold?: number;
   // Sales open this many days from now ("Coming soon").
   salesOpenInDays?: number;
+  // Makes it a presale tier, unlocked with this code.
+  presaleCode?: string;
 };
 
 type OrganizerSlug = (typeof ORGANIZERS)[number]["slug"];
@@ -112,6 +116,14 @@ const EVENTS: EventSeed[] = [
     },
     isFeatured: true,
     tiers: [
+      {
+        name: "Insider Presale",
+        description: "For mailing-list members. Code: AFROINSIDER",
+        price: 8_000,
+        quantity: 100,
+        maxPerOrder: 4,
+        presaleCode: "AFROINSIDER",
+      },
       { name: "Early Bird", description: "Limited first release.", price: 10_000, quantity: 300 },
       { name: "Regular", description: "General admission.", price: 15_000, quantity: 1_500 },
       { name: "VIP", description: "Raised viewing deck and fast-track entry.", price: 50_000, quantity: 200 },
@@ -484,7 +496,7 @@ export async function seed(db: SeedDb, now = new Date()) {
     // Tiers are only added with a newly created event, so re-running never duplicates them.
     if (!created) continue;
     await db.insert(ticketTiers).values(
-      seedEvent.tiers.map((tier, i) => ({
+      await Promise.all(seedEvent.tiers.map(async (tier, i) => ({
         eventId: created.id,
         name: tier.name,
         description: tier.description,
@@ -494,8 +506,10 @@ export async function seed(db: SeedDb, now = new Date()) {
         maxPerOrder: tier.maxPerOrder ?? 10,
         soldCount: tier.sold ?? 0,
         salesStartAt: tier.salesOpenInDays ? new Date(now.getTime() + tier.salesOpenInDays * DAY) : null,
+        visibility: tier.presaleCode ? ("presale" as const) : ("public" as const),
+        presalePasswordHash: tier.presaleCode ? await hashPresaleCode(tier.presaleCode) : null,
         sortOrder: i,
-      })),
+      }))),
     );
   }
 }
