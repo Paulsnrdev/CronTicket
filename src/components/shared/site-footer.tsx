@@ -67,9 +67,12 @@ export function SiteFooter() {
         </nav>
       </div>
       <div className="border-t">
-        <p className="mx-auto w-full max-w-6xl px-4 py-6 text-xs text-muted-foreground sm:px-6">
-          CronTicket · Discover. Book. Attend.
-        </p>
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap justify-between gap-2 px-4 py-6 text-xs text-muted-foreground sm:px-6">
+          <p>CronTicket · Discover. Book. Attend.</p>
+          <Link href="/refund-policy" className="hover:text-foreground">
+            Refund policy
+          </Link>
+        </div>
       </div>
     </footer>
   );

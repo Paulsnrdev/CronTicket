@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import {
   bookingReservations,
+  events,
   ledgerEntries,
   orderItems,
   orders,
@@ -14,7 +15,7 @@ import {
   tickets,
 } from "@/db/schema";
 import { startCheckout } from "@/features/checkout/service";
-import { DEFAULT_PAYSTACK_FEE } from "@/features/checkout/pricing";
+import { DEFAULT_PAYSTACK_FEE, paystackFee } from "@/features/checkout/pricing";
 import { expireReservation } from "@/features/payments/expiry";
 import { fulfilPayment } from "@/features/payments/fulfilment";
 import { handlePaystackEvent } from "@/features/payments/webhook";
@@ -32,6 +33,7 @@ beforeAll(async () => {
   ({ db } = await createTestDb());
   await db.insert(platformSettings).values([
     { key: "commission_rate_bps", value: 500 },
+    { key: "commission_flat_minor", value: 10_000 },
     { key: "paystack_fee", value: DEFAULT_PAYSTACK_FEE },
   ]);
 });
@@ -57,9 +59,17 @@ function services() {
 // buyer is in while on Paystack's page.
 async function checkedOut(
   s: ReturnType<typeof services>,
-  options: { quantity?: number; stock?: number; priceMinor?: number; ticketsPerUnit?: number; promo?: boolean } = {},
+  options: {
+    quantity?: number;
+    stock?: number;
+    priceMinor?: number;
+    ticketsPerUnit?: number;
+    promo?: boolean;
+    feeBearer?: "buyer" | "organizer";
+  } = {},
 ) {
   const { event } = await createEvent(db);
+  if (options.feeBearer) await db.update(events).set({ feeBearer: options.feeBearer }).where(eq(events.id, event.id));
   const tier = await createTier(db, event.id, options.stock ?? 100);
   await db
     .update(ticketTiers)
@@ -119,6 +129,20 @@ describe("fulfilPayment", () => {
     ]);
     expect(held.status).toBe("converted");
     expect(s.converted).toEqual([reservation.id]);
+  });
+
+  it("credits the organizer less the commission when the event absorbs it", async () => {
+    const s = services();
+    const { order, payment } = await checkedOut(s, { quantity: 2, feeBearer: "organizer" });
+    s.paystack.pay(payment.reference, payment.amountMinor);
+
+    expect(await fulfilPayment(db, s.deps, payment.reference, now)).toBe("paid");
+
+    // 2 × ₦10,000; commission 5% + ₦100 × 2 = ₦1,200, taken from the organizer, not the buyer.
+    expect(order).toMatchObject({ feeBearer: "organizer", commissionMinor: 120_000 });
+    expect(order.totalMinor - paystackFee(order.totalMinor, DEFAULT_PAYSTACK_FEE)).toBe(2_000_000);
+    const ledger = await db.select().from(ledgerEntries).where(eq(ledgerEntries.orderId, order.id));
+    expect(ledger).toMatchObject([{ type: "sale", amountMinor: 1_880_000 }]);
   });
 
   // Phase 4 exit criterion.

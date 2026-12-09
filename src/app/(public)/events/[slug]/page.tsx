@@ -1,4 +1,4 @@
-import { BadgeCheckIcon, CalendarIcon, GlobeIcon, MapPinIcon } from "lucide-react";
+import { BadgeCheckIcon, CalendarIcon, GlobeIcon, IdCardIcon, MapPinIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { REFUND_POLICIES } from "@/features/checkout/refund-policy";
 import { Countdown } from "@/features/discovery/components/countdown";
 import { EventBadges } from "@/features/discovery/components/event-badges";
 import { EventBanner } from "@/features/discovery/components/event-banner";
@@ -113,6 +114,12 @@ async function EventDetails({ params }: Pick<PageProps<"/events/[slug]">, "param
                     </>
                   )}
                 </li>
+                {event.minAge && (
+                  <li className="flex items-start gap-2">
+                    <IdCardIcon className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+                    <span className="font-semibold">{event.minAge}+ only</span>
+                  </li>
+                )}
               </ul>
               {upcoming && <Countdown startsAt={event.startsAt.toISOString()} />}
               <ShareButtons url={url} title={event.title} />
@@ -156,6 +163,19 @@ async function EventDetails({ params }: Pick<PageProps<"/events/[slug]">, "param
                 </div>
               </section>
             )}
+
+            <section aria-labelledby="refund-heading" className="flex flex-col gap-2">
+              <h2 id="refund-heading" className="text-2xl font-bold">
+                Refund policy
+              </h2>
+              <p className="font-semibold">{REFUND_POLICIES[event.refundPolicy].title}</p>
+              <p className="text-muted-foreground">
+                {REFUND_POLICIES[event.refundPolicy].detail}{" "}
+                <Link href="/refund-policy" className="font-medium text-primary hover:underline">
+                  How refunds work
+                </Link>
+              </p>
+            </section>
           </div>
 
           <aside className="lg:sticky lg:top-6 lg:self-start">

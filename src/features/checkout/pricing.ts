@@ -81,31 +81,59 @@ export function applyPromo(promo: PromoRule, lines: PriceLine[], now: Date): Pro
   return { ok: true, discountMinor };
 }
 
+export type FeeBearer = "buyer" | "organizer";
+
 export type OrderPrice = {
   subtotalMinor: number;
   discountMinor: number;
-  // The platform's commission, part of the buyer fee; the organizer receives subtotal − discount.
+  // The platform's commission, whoever pays it.
   commissionMinor: number;
+  // What the buyer sees: the commission when it's passed on (else 0), and Paystack's charge.
+  serviceFeeMinor: number;
+  processingFeeMinor: number;
   buyerFeeMinor: number;
   totalMinor: number;
+  // What the organizer is owed.
+  organizerMinor: number;
 };
 
-// The buyer pays the ticket price plus a fee that covers our commission and Paystack's charge
-// on the whole amount (fee included). Free orders, including 100% discounts, carry no fee.
+// Commission is a percentage of the ticket amount after discount plus a flat fee per paid unit
+// bought (a "Table for 10" is one unit). The event decides who pays it: added to the buyer's
+// total, or taken from the organizer's share, never more than that share. The buyer always pays
+// the processing fee, grossed up so Paystack's charge on the whole amount is covered. Free
+// orders, including 100% discounts, carry no fees.
 export function priceOrder(input: {
   lines: PriceLine[];
   discountMinor: number;
   commissionBps: number;
+  commissionFlatMinor: number;
+  feeBearer: FeeBearer;
   schedule: FeeSchedule;
 }): OrderPrice {
   const subtotalMinor = input.lines.reduce((sum, line) => sum + line.unitPriceMinor * line.quantity, 0);
   const discountMinor = Math.min(input.discountMinor, subtotalMinor);
   const ticketsMinor = subtotalMinor - discountMinor;
   if (ticketsMinor === 0) {
-    return { subtotalMinor, discountMinor, commissionMinor: 0, buyerFeeMinor: 0, totalMinor: 0 };
+    const none = { commissionMinor: 0, serviceFeeMinor: 0, processingFeeMinor: 0, buyerFeeMinor: 0, totalMinor: 0 };
+    return { subtotalMinor, discountMinor, ...none, organizerMinor: 0 };
   }
 
-  const commissionMinor = Math.round((ticketsMinor * input.commissionBps) / 10_000);
-  const totalMinor = grossUp(ticketsMinor + commissionMinor, input.schedule);
-  return { subtotalMinor, discountMinor, commissionMinor, buyerFeeMinor: totalMinor - ticketsMinor, totalMinor };
+  const paidUnits = input.lines.reduce((sum, line) => sum + (line.unitPriceMinor > 0 ? line.quantity : 0), 0);
+  const commission = Math.round((ticketsMinor * input.commissionBps) / 10_000) + input.commissionFlatMinor * paidUnits;
+  const absorbed = input.feeBearer === "organizer";
+  const commissionMinor = absorbed ? Math.min(commission, ticketsMinor) : commission;
+  const serviceFeeMinor = absorbed ? 0 : commissionMinor;
+
+  const totalMinor = grossUp(ticketsMinor + serviceFeeMinor, input.schedule);
+  const processingFeeMinor = totalMinor - ticketsMinor - serviceFeeMinor;
+  return {
+    subtotalMinor,
+    discountMinor,
+    commissionMinor,
+    serviceFeeMinor,
+    processingFeeMinor,
+    buyerFeeMinor: serviceFeeMinor + processingFeeMinor,
+    totalMinor,
+    organizerMinor: ticketsMinor - (absorbed ? commissionMinor : 0),
+  };
 }

@@ -16,7 +16,7 @@ import {
 
 import { users } from "./auth";
 import { createdAt, id, money, timestamps } from "./columns";
-import { events, promoCodes, ticketTiers } from "./events";
+import { events, feeBearer, promoCodes, refundPolicy, ticketTiers } from "./events";
 
 export const reservationStatus = pgEnum("reservation_status", [
   "active",
@@ -77,11 +77,16 @@ export const orders = pgTable(
     currency: char({ length: 3 }).notNull(),
     subtotalMinor: money().notNull(),
     discountMinor: money().notNull().default(0),
-    // Platform commission plus Paystack's fee; always paid by the buyer.
+    // Everything the buyer pays on top of the tickets: the processing fee, plus the commission
+    // when the event passes it on.
     buyerFeeMinor: money().notNull().default(0),
     totalMinor: money().notNull(),
-    // Snapshot of the commission rate at purchase time, in basis points.
+    // Snapshots at purchase time, so later setting or event changes don't rewrite past orders.
     commissionRateBps: integer().notNull(),
+    // The platform's commission on this order, whoever paid it.
+    commissionMinor: money().notNull().default(0),
+    feeBearer: feeBearer().notNull().default("buyer"),
+    refundPolicy: refundPolicy().notNull().default("no_refunds"),
     promoCodeId: uuid().references(() => promoCodes.id, { onDelete: "set null" }),
     status: orderStatus().notNull().default("pending"),
     // Hash of the secret in the guest order link.
@@ -93,7 +98,7 @@ export const orders = pgTable(
   (t) => [
     check(
       "orders_amounts_valid",
-      sql`${t.subtotalMinor} >= 0 AND ${t.discountMinor} >= 0 AND ${t.discountMinor} <= ${t.subtotalMinor} AND ${t.buyerFeeMinor} >= 0`,
+      sql`${t.subtotalMinor} >= 0 AND ${t.discountMinor} >= 0 AND ${t.discountMinor} <= ${t.subtotalMinor} AND ${t.buyerFeeMinor} >= 0 AND ${t.commissionMinor} >= 0`,
     ),
     check(
       "orders_total_matches",

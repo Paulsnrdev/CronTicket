@@ -31,6 +31,9 @@ export async function getReservation(db: Db, id: string) {
       venueName: events.venueName,
       city: events.city,
       currency: events.currency,
+      feeBearer: events.feeBearer,
+      refundPolicy: events.refundPolicy,
+      minAge: events.minAge,
     })
     .from(bookingReservations)
     .innerJoin(events, eq(events.id, bookingReservations.eventId))

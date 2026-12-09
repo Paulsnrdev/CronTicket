@@ -21,6 +21,7 @@ beforeAll(async () => {
   ({ db } = await createTestDb());
   await db.insert(platformSettings).values([
     { key: "commission_rate_bps", value: 500 },
+    { key: "commission_flat_minor", value: 10_000 },
     { key: "paystack_fee", value: DEFAULT_PAYSTACK_FEE },
   ]);
 });
@@ -73,9 +74,17 @@ describe("startCheckout", () => {
     const [payment] = await db.select().from(payments).where(eq(payments.orderId, order.id));
     const [sent] = paystack.initialized;
 
-    expect(order).toMatchObject({ status: "pending", subtotalMinor: 2_000_000, commissionRateBps: 500, buyerEmail: "tunde@example.com" });
-    // The organizer's ₦20,000 and the ₦1,000 commission are left after Paystack's fee.
-    expect(order.totalMinor - paystackFee(order.totalMinor, DEFAULT_PAYSTACK_FEE)).toBe(2_100_000);
+    expect(order).toMatchObject({
+      status: "pending",
+      subtotalMinor: 2_000_000,
+      commissionRateBps: 500,
+      commissionMinor: 120_000,
+      feeBearer: "buyer",
+      refundPolicy: "no_refunds",
+      buyerEmail: "tunde@example.com",
+    });
+    // The organizer's ₦20,000 and the commission (5% + ₦100 × 2) are left after Paystack's fee.
+    expect(order.totalMinor - paystackFee(order.totalMinor, DEFAULT_PAYSTACK_FEE)).toBe(2_120_000);
     expect(items).toMatchObject([{ tierName: "Regular", unitPriceMinor: 1_000_000, quantity: 2 }]);
     expect(payment).toMatchObject({ status: "pending", amountMinor: order.totalMinor });
     expect(sent).toMatchObject({ amountMinor: order.totalMinor, currency: "NGN", reference: payment.reference });

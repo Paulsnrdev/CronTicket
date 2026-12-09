@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getDb } from "@/db";
 import { CheckoutForm } from "@/features/checkout/components/checkout-form";
+import { REFUND_POLICIES } from "@/features/checkout/refund-policy";
 import { promoCodeSchema } from "@/features/checkout/schemas";
 import { quoteCheckout, type Quote } from "@/features/checkout/service";
 import { releaseAction } from "@/features/reservations/actions";
@@ -134,10 +135,16 @@ function OrderSummary({ reservation, quote, appliedCode }: { reservation: HeldRe
             <dd>−{money(price.discountMinor)}</dd>
           </div>
         )}
-        {price.buyerFeeMinor > 0 && (
+        {price.serviceFeeMinor > 0 && (
           <div className="flex justify-between">
-            <dt>Booking fee</dt>
-            <dd>{money(price.buyerFeeMinor)}</dd>
+            <dt>Service fee</dt>
+            <dd>{money(price.serviceFeeMinor)}</dd>
+          </div>
+        )}
+        {price.processingFeeMinor > 0 && (
+          <div className="flex justify-between">
+            <dt>Payment processing</dt>
+            <dd>{money(price.processingFeeMinor)}</dd>
           </div>
         )}
         <div className="flex justify-between border-t pt-2 text-base font-bold">
@@ -145,6 +152,17 @@ function OrderSummary({ reservation, quote, appliedCode }: { reservation: HeldRe
           <dd>{price.totalMinor === 0 ? "Free" : money(price.totalMinor)}</dd>
         </div>
       </dl>
+      {/* Shown before paying, because it's what the buyer agrees to. */}
+      <div className="flex flex-col gap-1 border-t pt-4 text-sm">
+        {reservation.minAge && <p className="font-semibold">{reservation.minAge}+ only. You may be asked for ID at the door.</p>}
+        <p>
+          <span className="font-semibold">{REFUND_POLICIES[reservation.refundPolicy].title}.</span>{" "}
+          <span className="text-muted-foreground">{REFUND_POLICIES[reservation.refundPolicy].detail}</span>{" "}
+          <Link href="/refund-policy" target="_blank" className="font-medium text-primary hover:underline">
+            Refund policy
+          </Link>
+        </p>
+      </div>
     </section>
   );
 }

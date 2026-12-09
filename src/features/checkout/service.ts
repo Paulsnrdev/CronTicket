@@ -13,7 +13,7 @@ import { issueFreeOrder, type FulfilmentDeps } from "@/features/payments/fulfilm
 import type { HoldItem } from "@/features/reservations/inventory";
 import type { Paystack } from "@/lib/paystack";
 
-import { applyPromo, priceOrder, type OrderPrice } from "./pricing";
+import { applyPromo, priceOrder, type FeeBearer, type OrderPrice } from "./pricing";
 import type { CheckoutInput } from "./schemas";
 import { getFeeSettings } from "./settings";
 
@@ -31,7 +31,7 @@ export type Quote = {
 // Prices a reservation, with an optional promo code, entirely from rows read here.
 export async function quoteCheckout(
   db: Db,
-  reservation: { eventId: string; lines: ReservationLine[] },
+  reservation: { eventId: string; feeBearer: FeeBearer; lines: ReservationLine[] },
   promoCode: string | undefined,
   now: Date,
 ): Promise<Quote> {
@@ -54,7 +54,7 @@ export async function quoteCheckout(
     }
   }
 
-  const price = priceOrder({ lines: reservation.lines, discountMinor, ...fees });
+  const price = priceOrder({ lines: reservation.lines, discountMinor, feeBearer: reservation.feeBearer, ...fees });
   return { price, commissionBps: fees.commissionBps, promoCodeId, promoError };
 }
 
@@ -93,9 +93,12 @@ export async function startCheckout(
       throw new AppError("CONFLICT", "Your ticket hold has ended. Choose your tickets again.");
     }
 
-    const [event] = await tx.select({ currency: events.currency }).from(events).where(eq(events.id, reservation.eventId));
+    const [event] = await tx
+      .select({ currency: events.currency, feeBearer: events.feeBearer, refundPolicy: events.refundPolicy })
+      .from(events)
+      .where(eq(events.id, reservation.eventId));
     const lines = await reservationLines(tx, reservation.items);
-    const quote = await quoteCheckout(tx, { eventId: reservation.eventId, lines }, input.promoCode, now);
+    const quote = await quoteCheckout(tx, { eventId: reservation.eventId, feeBearer: event.feeBearer, lines }, input.promoCode, now);
     if (quote.promoError) throw new AppError("VALIDATION_ERROR", quote.promoError, { promoCode: [quote.promoError] });
 
     const [existing] = await tx.select().from(orders).where(eq(orders.reservationId, reservation.id));
@@ -131,6 +134,10 @@ export async function startCheckout(
       discountMinor: price.discountMinor,
       buyerFeeMinor: price.buyerFeeMinor,
       totalMinor: price.totalMinor,
+      commissionMinor: price.commissionMinor,
+      feeBearer: event.feeBearer,
+      // The policy shown when the buyer paid is the one that applies to these tickets.
+      refundPolicy: event.refundPolicy,
       promoCodeId: quote.promoCodeId,
     };
 

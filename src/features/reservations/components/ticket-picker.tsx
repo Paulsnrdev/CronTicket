@@ -132,7 +132,7 @@ export function TicketPicker({
               {pending ? "Holding your tickets…" : "Get tickets"}
             </Button>
             <p className="text-center text-xs text-muted-foreground">
-              {subtotal > 0 ? "Booking fee shown at checkout. " : ""}Tickets are held for 10 minutes while you check out.
+              {subtotal > 0 ? "Fees shown at checkout. " : ""}Tickets are held for 10 minutes while you check out.
             </p>
           </div>
         </>

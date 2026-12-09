@@ -40,6 +40,14 @@ export const eventStatus = pgEnum("event_status", [
 
 export const eventFormat = pgEnum("event_format", ["physical", "online"]);
 
+// Who pays the platform commission: added at checkout, or taken from the organizer's share.
+// The buyer always pays the payment processing fee.
+export const feeBearer = pgEnum("fee_bearer", ["buyer", "organizer"]);
+
+// Chosen by the organizer and shown before purchase. Fees are never refunded under either;
+// a cancelled event is always refunded.
+export const refundPolicy = pgEnum("refund_policy", ["no_refunds", "until_7_days"]);
+
 export type EventFaq = { question: string; answer: string };
 
 export const events = pgTable(
@@ -76,6 +84,10 @@ export const events = pgTable(
     gallery: jsonb().$type<string[]>().notNull().default([]),
     faqs: jsonb().$type<EventFaq[]>().notNull().default([]),
     currency: char({ length: 3 }).notNull().default("NGN"),
+    feeBearer: feeBearer().notNull().default("buyer"),
+    refundPolicy: refundPolicy().notNull().default("no_refunds"),
+    // Minimum age to attend ("18+ only"); null when there's no limit.
+    minAge: integer(),
     isFeatured: boolean().notNull().default(false),
     publishedAt: timestamp({ withTimezone: true }),
     search: tsvector().generatedAlwaysAs(
@@ -85,6 +97,7 @@ export const events = pgTable(
   },
   (t) => [
     check("events_ends_after_start", sql`${t.endsAt} > ${t.startsAt}`),
+    check("events_min_age_range", sql`${t.minAge} IS NULL OR ${t.minAge} BETWEEN 1 AND 99`),
     check(
       "events_location_present",
       sql`${t.format} = 'online' OR (${t.venueName} IS NOT NULL AND ${t.city} IS NOT NULL)`,

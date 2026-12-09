@@ -56,8 +56,9 @@ async function issueTickets(tx: Db, order: typeof orders.$inferSelect, now: Date
   // Unique (order_item_id, seq): a second run can't issue a second set.
   await tx.insert(tickets).values(rows);
 
-  // The organizer is owed the ticket price after any discount; fees aren't theirs.
-  const earned = order.subtotalMinor - order.discountMinor;
+  // The organizer is owed the ticket price after any discount, less the commission if the event
+  // absorbs it. Fees the buyer paid aren't theirs.
+  const earned = order.subtotalMinor - order.discountMinor - (order.feeBearer === "organizer" ? order.commissionMinor : 0);
   if (earned > 0) {
     const [event] = await tx.select({ organizerId: events.organizerId }).from(events).where(eq(events.id, order.eventId));
     await tx

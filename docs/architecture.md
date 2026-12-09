@@ -16,8 +16,9 @@ Source of requirements: [`prompt.txt`](../prompt.txt). Engineering standards: [`
 | 4 | Scanner Staff | **Event-scoped assignment**, not a global role | Scanner rights must be per event. A global `SCANNER` role could scan any event. |
 | 5 | Recurring events | A **series of individual events**: "repeat weekly × 8" creates 8 linked event pages. *Decided.* | Each date gets its own inventory, attendees and payouts. A single event with many occurrences doubles the inventory complexity. |
 | 6 | Currency | **NGN only in v1**. Every amount still stores its `currency` | Paystack's USD/GHS support depends on the merchant account, and Paystack does not support GBP. Enable others once confirmed. |
-| 7 | Fees | **The buyer always pays the fees** (platform commission + Paystack fee), added at checkout. The admin sets the commission %. *Decided.* | Organizers receive the full ticket price, which keeps their ledger and payouts simple. |
-| 8 | Settlement | Organizer revenue becomes **available 1 day after the event ends**. *Decided.* | It leaves a short window for refunds after cancellations. The number of days is admin-configurable. |
+| 7 | Fees | **Commission 5% + ₦100 per paid ticket unit; the organizer chooses per event who pays it** (added at checkout, or taken from their share). The buyer always pays Paystack's processing fee, at cost. Free tickets carry no fees. The admin sets both commission numbers. *Decided 2026-12-09* (replaces "buyer always pays"). | Matches the Nigerian market (Jetron: 5% + ₦100, organizer's choice). Charging processing at cost keeps us cheaper than competitors that pad it. |
+| 8 | Settlement | Organizers **request a payout any time** for their available balance and are **paid the next business day**. A sale becomes available the next business day after payment, once Paystack has settled it to us. *Decided 2026-12-09* (replaces "1 day after the event"). | Organizers want their money before the event. The risk (a cancellation after the money has left) is covered in Phase 6/8: payouts only for verified organizers, admin approval of each payout, and a negative balance recovered from future sales. |
+| 8a | Refund policy | **The organizer picks one per event**: "No refunds" (unless cancelled) or "Refunds up to 7 days before the event". Fees are never refunded; a cancelled event always refunds the ticket price. The policy is shown before payment and snapshotted onto the order. *Decided 2026-12-09.* | Buyers see the rule before paying; an organizer can't change it for tickets already sold. |
 | 9 | SMS / WhatsApp / Push | **Deferred** until after Phase 10. Email + in-app ship first. *Approved.* | The provider is undecided (Termii is a common Nigerian choice for SMS + WhatsApp). The notification service has a channel interface, so adding one is additive. |
 | 10 | Spec's `Transaction` model | **Merged into `ledger_entries`** | A separate transactions table would duplicate the ledger. The admin "Transactions" page reads payments, refunds and payouts. |
 
@@ -218,7 +219,7 @@ The first four tables follow Better Auth's required shape, plus our own columns.
 
 **categories** *(support, admin-managed)*: `slug` (unique), `name`, `sort_order`, `is_active`.
 
-**events**: `organizer_id`, `category_id`, `slug` (unique), `title`, `summary`, `description`, `status` enum `draft | pending_review | published | rejected | suspended | cancelled`, `starts_at`, `ends_at`, `timezone` (default `Africa/Lagos`), `format` enum `physical | online`, `venue_name`, `address`, `city`, `state`, `country`, `lat`, `lng`, `online_url` (shown to ticket holders only), `banner_url`, `gallery jsonb`, `faqs jsonb`, `currency`, `is_featured`, `series_id` (nullable), `published_at`, `search tsvector` (generated).
+**events**: `organizer_id`, `category_id`, `slug` (unique), `title`, `summary`, `description`, `status` enum `draft | pending_review | published | rejected | suspended | cancelled`, `starts_at`, `ends_at`, `timezone` (default `Africa/Lagos`), `format` enum `physical | online`, `venue_name`, `address`, `city`, `state`, `country`, `lat`, `lng`, `online_url` (shown to ticket holders only), `banner_url`, `gallery jsonb`, `faqs jsonb`, `currency`, `fee_bearer` enum `buyer | organizer`, `refund_policy` enum `no_refunds | until_7_days`, `min_age` (nullable, "18+ only"), `is_featured`, `series_id` (nullable), `published_at`, `search tsvector` (generated).
 Indexes: `(status, starts_at)`, `(city, starts_at)`, `(category_id, starts_at)`, `organizer_id`, GIN on `search`, trigram on `title`.
 
 **ticket_tiers**: `event_id`, `name`, `description`, `price_minor` (per unit), `quantity` and `sold_count` (in units), `tickets_per_unit` (1 by default; 10 for "Table for 10", which issues 10 separate tickets the buyer can hand out or transfer), `min_per_order`, `max_per_order`, `sales_start_at`, `sales_end_at`, `visibility` enum `public | hidden | presale`, `presale_password_hash`, `is_transferable`, `sort_order`.
@@ -226,7 +227,7 @@ Checks: `sold_count <= quantity`, `price_minor >= 0`, `min_per_order <= max_per_
 
 **booking_reservations**: `event_id`, `user_id` (nullable), `items jsonb` (`[{tierId, qty}]`), `status` enum `active | converted | expired | released`, `expires_at`. Index `(status, expires_at)`.
 
-**orders**: `reference` (unique, e.g. `CT-7K4M9X`), `event_id`, `user_id` (nullable for guests), `reservation_id` (unique), `buyer_name`, `buyer_email`, `buyer_phone`, `currency`, `subtotal_minor`, `discount_minor`, `buyer_fee_minor`, `total_minor` (a check constraint enforces subtotal − discount + fee), `commission_rate_bps` (snapshot), `promo_code_id`, `status` enum `pending | paid | failed | expired | refunded | partially_refunded | needs_review`, `access_key_hash` (guest order link), `paid_at`, `confirmation_sent_at`.
+**orders**: `reference` (unique, e.g. `CT-7K4M9X`), `event_id`, `user_id` (nullable for guests), `reservation_id` (unique), `buyer_name`, `buyer_email`, `buyer_phone`, `currency`, `subtotal_minor`, `discount_minor`, `buyer_fee_minor`, `total_minor` (a check constraint enforces subtotal − discount + fee), snapshots `commission_rate_bps`, `commission_minor` (the platform's take, whoever paid it), `fee_bearer` and `refund_policy`, `promo_code_id`, `status` enum `pending | paid | failed | expired | refunded | partially_refunded | needs_review`, `access_key_hash` (guest order link), `paid_at`, `confirmation_sent_at`.
 Indexes: `(event_id, status)`, `user_id`, `lower(buyer_email)`.
 
 **order_items** *(support)*: `order_id`, `tier_id`, `tier_name` (snapshot), `quantity`, `unit_price_minor`.
@@ -257,7 +258,7 @@ Unique on `(type, order_id, refund_id, payout_id)` for idempotency. Index `(orga
 
 **audit_logs** *(support, append-only)*: `actor_id`, `action` (e.g. `payout.approved`), `target_type`, `target_id`, `metadata jsonb`, `ip`. Written for anything that changes money, roles, verification or event status.
 
-**platform_settings** *(support)*: `key` primary key, `value jsonb`. Holds commission rate, buyer fee, settlement days and supported currencies.
+**platform_settings** *(support)*: `key` primary key, `value jsonb`. Holds the commission (`commission_rate_bps`, `commission_flat_minor`), Paystack's fee schedule (`paystack_fee`), settlement days and supported currencies.
 
 **event_daily_stats** *(support)*: `event_id`, `date`, `views`. Views are counted in Redis and flushed nightly, so hot event pages don't write to Postgres.
 
@@ -404,14 +405,14 @@ sequenceDiagram
 | Refund | Admin action → Paystack Refund API → `refunds` row `pending` → `refund.processed` webhook → mark tickets `refunded`, add negative ledger entries, email the buyer. |
 | Payout | Organizer requests up to the available balance → admin approves → Paystack Transfer → `transfer.success` / `transfer.failed` / `transfer.reversed` webhook updates the payout and ledger. |
 
-**Fees:** the buyer pays the ticket price plus a buyer fee, which covers the platform commission and Paystack's fee. The fee is grossed up so that Paystack's percentage charge on the fee itself is covered too. The commission rate lives in `platform_settings` and is snapshotted onto each order. Platform revenue is read from `orders.buyer_fee_minor` minus `payments.provider_fee_minor`. Neither touches the organizer's ledger.
+**Fees** (`features/checkout/pricing.ts`): commission = `commission_rate_bps` of the ticket amount after discount + `commission_flat_minor` per paid unit (both in `platform_settings`). If the event's `fee_bearer` is `buyer`, it's added at checkout as the "service fee"; if `organizer`, it's taken from the organizer's share, capped at that share. The buyer always pays a "payment processing" fee: Paystack's charge on the whole amount, grossed up so it's exactly covered. Platform revenue is `orders.commission_minor`; the organizer's ledger is credited subtotal − discount − (absorbed commission).
 
-**Organizer ledger example** (₦10,000 ticket; the buyer pays ₦10,000 + buyer fee):
+**Organizer ledger example** (₦10,000 ticket, the buyer pays the commission; with an absorbed commission the sale would be +940,000):
 
 | type | bucket | amount (kobo) |
 |---|---|---|
 | sale | pending | +1,000,000 |
-| release *(1 day after event ends)* | pending | −1,000,000 |
+| release *(next business day after payment)* | pending | −1,000,000 |
 | release | available | +1,000,000 |
 | payout | available | −1,000,000 |
 | payout | paid_out | +1,000,000 |
@@ -510,7 +511,7 @@ Each phase ends with its tests passing, a clean `tsc` and lint, a Vercel preview
 | **3. Public site** | Homepage, explore + filters + full-text search, event details, organizer profiles, categories, newsletter, SEO metadata + sitemap | Lighthouse mobile ≥ 90 on the home and event pages; search returns in < 300 ms with seed data. *Status: built. Lighthouse can't run on the dev machine, so it is checked on the first preview deploy; search is ~0.15 ms in Postgres, and the end-to-end time depends on the function region (see §2).* |
 | **4. Ticketing + payments** | Tiers, presale, Redis reservations, checkout (guest + signed-in), promo codes, Paystack, webhooks, fulfilment, QR, PDF, confirmation email | Concurrency test: 200 parallel reserves on 50 stock → exactly 50 succeed. Double-webhook test → one order, one set of tickets. Late-payment refund path tested |
 | **5. Attendee dashboard** | My tickets, orders, downloads, transfers, profile, notification preferences | Transfer invalidates the old QR (tested) |
-| **6. Organizer dashboard** | Event wizard, event management, attendees + CSV, complimentary tickets, promo codes, analytics charts, wallet, payout requests, scanner invites | Ledger balances match the hand-calculated fixtures |
+| **6. Organizer dashboard** | Event wizard (including who pays the fee, refund policy and age limit, with a fee calculator), event management, attendees + CSV, complimentary tickets, promo codes, analytics charts, wallet, payout requests, scanner invites | Ledger balances match the hand-calculated fixtures |
 | **7. Scanner** | `/scan`, camera + manual, permissions, live stats | Duplicate-scan and wrong-event tests pass; usable one-handed on a mid-range Android |
 | **8. Admin** | Overview metrics, users, organizer verification, event approvals, transactions, payouts, refunds, platform settings, admin MFA, audit log viewer | Every admin action writes an audit row |
 | **9. Embed** | `/embed/[eventSlug]`, `embed.js` (iframe + auto-resize via `postMessage`), snippet generator with copy button, theme options | Works on a plain HTML test page; payment opens in a new tab and the iframe picks up the result by polling. Embed checkout is guest-only, because browsers block third-party cookies |
@@ -541,6 +542,7 @@ Test mode is fine for all of them.
 - **One hold per browser**, kept in an httpOnly `ct_hold` cookie. The checkout page and the release action only act on that id, so a shared checkout link opens nothing. Starting a new hold releases the previous one.
 - **The ticket form uses − / + steppers** that only move through a tier's allowed quantities (0, then `min_per_order` to the per-order maximum or what's left), posting to a server action. The server drops anything that isn't a positive whole number and checks the limits again.
 - **The public area has its own `not-found.tsx`**, without the header and footer: `notFound()` from a public page renders inside the public layout, and the root 404 page (for unmatched URLs) brings its own header.
+- **Refund policy, fee bearer and age limit** are event columns, set to defaults (`no_refunds`, `buyer`, none) until the Phase 6 wizard lets organizers choose. Wording lives in `features/checkout/refund-policy.ts` and is reused on the event page, checkout, `/refund-policy` and (step 5) the confirmation. Refund *requests* under the 7-day policy have no flow yet (Phase 5/6). The `/refund-policy` text is plain-language and should be checked by a lawyer before launch.
 - **Paystack's `callback_url` has no query string**: Paystack appends `?trxref=…&reference=…` itself, so a reference of ours arrived twice and the result page rejected it.
 - **Presale codes** are hashed with scrypt and matched case-insensitively. Reserving is rate limited per IP and per IP + event, which also limits code guessing.
 - **Checkout** (`features/checkout`): Paystack's hosted page by redirect (no Paystack script on our pages). The order, its items and a pending payment are written before the redirect; starting again on the same hold reuses the order and opens a new payment, leaving earlier attempts pending in case one was paid. A promo use is claimed with the order (conditional update against `max_uses`) and returned if the code is dropped. Applying a promo code is a GET (`?promo=`), so the server re-prices the page. The buyer fee schedule lives in `platform_settings.paystack_fee`.
@@ -558,4 +560,4 @@ Test mode is fine for all of them.
 
 ## 10. Open questions
 
-None. Decided on 2026-12-01: the buyer pays the fees; settlement is 1 day after the event; QStash is approved; table tiers issue separate tickets; SMS, WhatsApp and push are deferred; recurring events become a series of linked event pages.
+None. Decided on 2026-12-09: commission 5% + ₦100 per paid unit, the organizer chooses who pays it; payouts on request, next business day; per-event refund policy. Decided on 2026-12-01: QStash is approved; table tiers issue separate tickets; SMS, WhatsApp and push are deferred; recurring events become a series of linked event pages.

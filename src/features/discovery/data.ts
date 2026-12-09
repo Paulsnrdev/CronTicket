@@ -191,6 +191,8 @@ export async function getPublicEvent(db: Db, slug: string, now: Date) {
       longitude: events.longitude,
       gallery: events.gallery,
       faqs: events.faqs,
+      refundPolicy: events.refundPolicy,
+      minAge: events.minAge,
       updatedAt: events.updatedAt,
       organizerDescription: organizerProfiles.description,
       organizerLogoUrl: organizerProfiles.logoUrl,

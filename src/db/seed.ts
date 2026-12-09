@@ -62,6 +62,9 @@ type EventSeed = {
   durationHours: number;
   venue?: { name: string; address: string; city: string; state: string };
   isFeatured?: boolean;
+  feeBearer?: "buyer" | "organizer";
+  refundPolicy?: "no_refunds" | "until_7_days";
+  minAge?: number;
   tiers: TierSeed[];
 };
 
@@ -116,6 +119,7 @@ const EVENTS: EventSeed[] = [
       state: "Lagos",
     },
     isFeatured: true,
+    refundPolicy: "until_7_days",
     tiers: [
       {
         name: "Insider Presale",
@@ -260,6 +264,8 @@ const EVENTS: EventSeed[] = [
     durationHours: 12,
     venue: { name: "Atlantic Beach Club", address: "Oniru, Victoria Island", city: "Lagos", state: "Lagos" },
     isFeatured: true,
+    feeBearer: "organizer",
+    minAge: 18,
     tiers: [
       { name: "Early Bird", description: "First release.", price: 5_000, quantity: 200, sold: 200 },
       { name: "Regular", description: "General admission.", price: 10_000, quantity: 1_000, sold: 850 },
@@ -422,6 +428,7 @@ export async function seed(db: SeedDb, now = new Date()) {
     .insert(platformSettings)
     .values([
       { key: "commission_rate_bps", value: 500 },
+      { key: "commission_flat_minor", value: 10_000 },
       { key: "settlement_days", value: 1 },
       { key: "supported_currencies", value: ["NGN"] },
       { key: "paystack_fee", value: DEFAULT_PAYSTACK_FEE },
@@ -491,6 +498,9 @@ export async function seed(db: SeedDb, now = new Date()) {
         city: seedEvent.venue?.city,
         state: seedEvent.venue?.state,
         isFeatured: seedEvent.isFeatured ?? false,
+        feeBearer: seedEvent.feeBearer,
+        refundPolicy: seedEvent.refundPolicy,
+        minAge: seedEvent.minAge,
       })
       .onConflictDoNothing({ target: events.slug })
       .returning({ id: events.id });
