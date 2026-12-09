@@ -12,8 +12,8 @@ export const reserveSchema = z.object({
 
 export type ReserveInput = z.infer<typeof reserveSchema>;
 
-// The ticket form posts one `qty:<tierId>` field per tier (a native <select>, so it works before
-// JavaScript loads). Tiers left at 0 are dropped.
+// The ticket form posts one `qty:<tierId>` field per tier. Tiers left at 0 are dropped, and so is
+// anything that isn't a positive number, whatever a tampered form sends.
 export function readReserveForm(formData: FormData) {
   const items: { tierId: string; quantity: number }[] = [];
   for (const [name, value] of formData) {

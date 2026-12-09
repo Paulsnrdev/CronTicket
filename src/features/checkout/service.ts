@@ -199,7 +199,8 @@ export async function startCheckout(
     return { redirectUrl: resultUrl.toString() };
   }
 
-  resultUrl.searchParams.set("reference", prepared.paymentReference);
+  // No query string: Paystack appends `?trxref=…&reference=…` itself, and a reference of our own
+  // would arrive twice.
   try {
     const { authorizationUrl } = await deps.paystack.initialize({
       email: input.buyerEmail,

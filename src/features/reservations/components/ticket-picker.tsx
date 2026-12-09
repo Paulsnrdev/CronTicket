@@ -1,6 +1,6 @@
 "use client";
 
-import { LockIcon, UsersIcon } from "lucide-react";
+import { LockIcon, MinusIcon, PlusIcon, UsersIcon } from "lucide-react";
 import { cn } from "cn";
 import { useActionState, useState } from "react";
 
@@ -22,7 +22,8 @@ export type PickerTier = {
   presale: boolean;
   status: TierStatus;
   statusLabel: string;
-  // Quantities offered in the select; empty when the tier can't be bought right now.
+  // Quantities the stepper moves through after 0, ascending; empty when the tier can't be bought
+  // right now.
   choices: number[];
 };
 
@@ -38,8 +39,8 @@ const STATUS_STYLES: Record<TierStatus, string> = {
 // "closed" is a cancelled or past event, where only the prices are listed.
 type PickerState = "open" | "loading" | "closed";
 
-// Native selects inside a plain form: it posts to the server action even before JavaScript has
-// loaded, which matters on slow connections. The running total is a nicety on top.
+// − / + steppers over each tier's allowed quantities, so nothing outside them (a negative number,
+// more than the per-order limit) can be picked. The server checks every quantity again anyway.
 export function TicketPicker({
   eventId,
   currency,
@@ -59,16 +60,7 @@ export function TicketPicker({
   const presaleChosen = tiers.some((t) => t.presale && (selected[t.id] ?? 0) > 0);
 
   return (
-    <form
-      action={formAction}
-      onChange={(e) => {
-        const quantities = Object.fromEntries(
-          tiers.map((t) => [t.id, Number(new FormData(e.currentTarget).get(`qty:${t.id}`) ?? 0)]),
-        );
-        setSelected(quantities);
-      }}
-      className="mt-4 flex flex-col gap-5"
-    >
+    <form action={formAction} className="mt-4 flex flex-col gap-5">
       <input type="hidden" name="eventId" value={eventId} />
       <ul className="flex flex-col divide-y">
         {tiers.map((tier) => (
@@ -94,20 +86,12 @@ export function TicketPicker({
               </div>
             </div>
             {state !== "closed" && tier.choices.length > 0 && (
-              <select
-                name={`qty:${tier.id}`}
-                defaultValue="0"
-                disabled={state === "loading"}
-                aria-label={`Number of ${tier.name}`}
-                className="h-10 shrink-0 rounded-lg border border-input bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
-              >
-                <option value="0">0</option>
-                {tier.choices.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
+              <QuantityStepper
+                tier={tier}
+                value={selected[tier.id] ?? 0}
+                disabled={state === "loading" || pending}
+                onChange={(quantity) => setSelected((current) => ({ ...current, [tier.id]: quantity }))}
+              />
             )}
           </li>
         ))}
@@ -144,7 +128,7 @@ export function TicketPicker({
                 </>
               )}
             </p>
-            <Button type="submit" size="lg" className="h-11" disabled={pending || state === "loading"}>
+            <Button type="submit" size="lg" className="h-11" disabled={pending || state === "loading" || count === 0}>
               {pending ? "Holding your tickets…" : "Get tickets"}
             </Button>
             <p className="text-center text-xs text-muted-foreground">
@@ -154,5 +138,52 @@ export function TicketPicker({
         </>
       )}
     </form>
+  );
+}
+
+function QuantityStepper({
+  tier,
+  value,
+  disabled,
+  onChange,
+}: {
+  tier: PickerTier;
+  value: number;
+  disabled: boolean;
+  onChange: (quantity: number) => void;
+}) {
+  // 0 then the allowed quantities, so a tier with a minimum of 2 steps 0 → 2 → 3.
+  const steps = [0, ...tier.choices];
+  const index = Math.max(steps.indexOf(value), 0);
+
+  return (
+    <div className="flex shrink-0 items-center gap-2">
+      <input type="hidden" name={`qty:${tier.id}`} value={steps[index]} />
+      <Button
+        type="button"
+        variant="outline"
+        size="icon-lg"
+        className="size-10"
+        disabled={disabled || index === 0}
+        onClick={() => onChange(steps[index - 1])}
+        aria-label={`Remove one ${tier.name}`}
+      >
+        <MinusIcon aria-hidden />
+      </Button>
+      <span className="w-6 text-center text-base font-semibold tabular-nums">
+        {steps[index]}
+      </span>
+      <Button
+        type="button"
+        variant="outline"
+        size="icon-lg"
+        className="size-10"
+        disabled={disabled || index === steps.length - 1}
+        onClick={() => onChange(steps[index + 1])}
+        aria-label={`Add one ${tier.name}`}
+      >
+        <PlusIcon aria-hidden />
+      </Button>
+    </div>
   );
 }

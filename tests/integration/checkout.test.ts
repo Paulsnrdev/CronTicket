@@ -79,7 +79,8 @@ describe("startCheckout", () => {
     expect(items).toMatchObject([{ tierName: "Regular", unitPriceMinor: 1_000_000, quantity: 2 }]);
     expect(payment).toMatchObject({ status: "pending", amountMinor: order.totalMinor });
     expect(sent).toMatchObject({ amountMinor: order.totalMinor, currency: "NGN", reference: payment.reference });
-    expect(sent.callbackUrl).toBe(`https://cronticket.test/checkout/result?reference=${payment.reference}`);
+    // Paystack appends `?trxref=…&reference=…` to this itself.
+    expect(sent.callbackUrl).toBe("https://cronticket.test/checkout/result");
     expect(redirectUrl).toBe(`https://checkout.paystack.com/${payment.reference}`);
     expect(order.accessKeyHash).toBe(
       createHash("sha256").update(orderAccessKey(order.reference, SECRET)).digest("hex"),
