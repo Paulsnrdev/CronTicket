@@ -3,11 +3,12 @@
 import { eq } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
+import { DEFAULT_PAYSTACK_FEE } from "@/features/checkout/pricing";
 import { hashPresaleCode } from "@/features/reservations/presale";
 
 import * as schema from "./schema";
 
-const { categories, events, organizerProfiles, platformSettings, ticketTiers, users } = schema;
+const { categories, events, organizerProfiles, platformSettings, promoCodes, ticketTiers, users } = schema;
 
 type SeedDb = PgDatabase<PgQueryResultHKT, typeof schema>;
 
@@ -423,6 +424,7 @@ export async function seed(db: SeedDb, now = new Date()) {
       { key: "commission_rate_bps", value: 500 },
       { key: "settlement_days", value: 1 },
       { key: "supported_currencies", value: ["NGN"] },
+      { key: "paystack_fee", value: DEFAULT_PAYSTACK_FEE },
     ])
     .onConflictDoNothing({ target: platformSettings.key });
 
@@ -511,5 +513,14 @@ export async function seed(db: SeedDb, now = new Date()) {
         sortOrder: i,
       }))),
     );
+  }
+
+  // A demo promo code: 10% off any ticket for Afrobeats Under the Stars, 100 uses.
+  const [afrobeats] = await db.select({ id: events.id }).from(events).where(eq(events.slug, "afrobeats-under-the-stars-lagos"));
+  if (afrobeats) {
+    await db
+      .insert(promoCodes)
+      .values({ eventId: afrobeats.id, code: "LAGOS10", type: "percent", value: 10, maxUses: 100 })
+      .onConflictDoNothing({ target: [promoCodes.eventId, promoCodes.code] });
   }
 }

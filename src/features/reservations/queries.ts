@@ -3,6 +3,7 @@ import { eq, inArray } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 import * as schema from "@/db/schema";
+import type { ReservationItem } from "@/db/schema/orders";
 import { logger } from "@/lib/logger";
 
 import { availableUnits } from "./inventory";
@@ -35,7 +36,13 @@ export async function getReservation(db: Db, id: string) {
     .innerJoin(events, eq(events.id, bookingReservations.eventId))
     .where(eq(bookingReservations.id, id));
   if (!row) return null;
+  return { ...row, lines: await reservationLines(db, row.items) };
+}
 
+export type HeldReservation = NonNullable<Awaited<ReturnType<typeof getReservation>>>;
+
+// The held items with each tier's current name and price: what checkout shows and charges.
+export async function reservationLines(db: Db, items: ReservationItem[]) {
   const tiers = await db
     .select({
       id: ticketTiers.id,
@@ -44,18 +51,17 @@ export async function getReservation(db: Db, id: string) {
       ticketsPerUnit: ticketTiers.ticketsPerUnit,
     })
     .from(ticketTiers)
-    .where(inArray(ticketTiers.id, row.items.map((item) => item.tierId)));
+    .where(inArray(ticketTiers.id, items.map((item) => item.tierId)));
 
-  const lines = row.items.flatMap((item) => {
+  return items.flatMap((item) => {
     const tier = tiers.find((t) => t.id === item.tierId);
     if (!tier) return [];
     const { id: tierId, name, priceMinor: unitPriceMinor, ticketsPerUnit } = tier;
     return [{ tierId, name, unitPriceMinor, ticketsPerUnit, quantity: item.quantity }];
   });
-  return { ...row, lines };
 }
 
-export type HeldReservation = NonNullable<Awaited<ReturnType<typeof getReservation>>>;
+export type ReservationLine = Awaited<ReturnType<typeof reservationLines>>[number];
 
 // Live units left per tier for the ticket picker. Tiers nobody has reserved yet have no Redis
 // counter, and if Redis is down the page still renders: both fall back to Postgres counts

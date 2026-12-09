@@ -7,6 +7,7 @@ const REQUIRED = {
   UPSTASH_REDIS_REST_URL: "https://example.upstash.io",
   UPSTASH_REDIS_REST_TOKEN: "token",
   BETTER_AUTH_SECRET: "x".repeat(32),
+  PAYSTACK_SECRET_KEY: "sk_test_abc123",
 };
 
 async function load(vars: Record<string, string>) {
@@ -34,6 +35,12 @@ describe("env", () => {
     const env = await load({ NODE_ENV: "development" });
 
     expect(() => env()).toThrow(/DATABASE_URL[\s\S]*BETTER_AUTH_SECRET/);
+  });
+
+  it("refuses a live Paystack key outside production", async () => {
+    const env = await load({ ...REQUIRED, PAYSTACK_SECRET_KEY: "sk_live_abc123" });
+
+    expect(() => env()).toThrow(/PAYSTACK_SECRET_KEY: This is a live key/);
   });
 
   it("rejects half-configured Google sign-in", async () => {

@@ -17,6 +17,8 @@ const schema = z
     UPSTASH_REDIS_REST_URL: z.url(),
     UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
     BETTER_AUTH_SECRET: z.string().min(32, "Use at least 32 random characters"),
+    // Paystack → Settings → API Keys & Webhooks. Test keys (sk_test_) everywhere except production.
+    PAYSTACK_SECRET_KEY: z.string().regex(/^sk_(test|live)_\w+$/, "Expected a Paystack secret key (sk_test_…)"),
     // Google sign-in is hidden until both are set.
     GOOGLE_CLIENT_ID: optional(z.string()),
     GOOGLE_CLIENT_SECRET: optional(z.string()),
@@ -33,6 +35,14 @@ const schema = z
     ),
   })
   .superRefine((value, ctx) => {
+    // A live key moves real money; a slip in development must not.
+    if (value.NODE_ENV !== "production" && value.PAYSTACK_SECRET_KEY?.startsWith("sk_live_")) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["PAYSTACK_SECRET_KEY"],
+        message: "This is a live key. Use a test key (sk_test_…) outside production",
+      });
+    }
     if (Boolean(value.GOOGLE_CLIENT_ID) !== Boolean(value.GOOGLE_CLIENT_SECRET)) {
       ctx.addIssue({
         code: "custom",

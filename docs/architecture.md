@@ -541,6 +541,9 @@ Test mode is fine for all of them.
 - **One hold per browser**, kept in an httpOnly `ct_hold` cookie. The checkout page and the release action only act on that id, so a shared checkout link opens nothing. Starting a new hold releases the previous one.
 - **The ticket form is native `<select>`s** in a plain form posting to a server action, so it works before JavaScript loads.
 - **Presale codes** are hashed with scrypt and matched case-insensitively. Reserving is rate limited per IP and per IP + event, which also limits code guessing.
+- **Checkout** (`features/checkout`): Paystack's hosted page by redirect (no Paystack script on our pages). The order, its items and a pending payment are written before the redirect; starting again on the same hold reuses the order and opens a new payment, leaving earlier attempts pending in case one was paid. A promo use is claimed with the order (conditional update against `max_uses`) and returned if the code is dropped. Applying a promo code is a GET (`?promo=`), so the server re-prices the page. The buyer fee schedule lives in `platform_settings.paystack_fee`.
+- **Guest order links** carry `HMAC(BETTER_AUTH_SECRET, "order-access:" + reference)`: derived, so the confirmation email can rebuild it; only its SHA-256 is stored.
+- **Paystack keys:** the app refuses a live secret key (`sk_live_`) outside production.
 - **Testing:** the hold scripts need a real Redis, so `tests/integration/reservations.test.ts` runs against the Upstash database in `.env.local` (throwaway keys, deleted afterwards). CI has no secrets and skips it. From the dev machine the connection to Upstash in Ireland occasionally drops a request ("fetch failed"); rerun before suspecting the code.
 
 ---
