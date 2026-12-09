@@ -3,6 +3,8 @@
 import { redirect } from "next/navigation";
 
 import { getDb } from "@/db";
+import { enqueueJob } from "@/lib/jobs";
+import { logger } from "@/lib/logger";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { getRedis } from "@/lib/redis";
 import { fail, toResult, type Result } from "@/lib/result";
@@ -11,7 +13,7 @@ import { getCurrentUser } from "@/server/session";
 import { clearHoldCookie, readHoldCookie, setHoldCookie } from "./hold-cookie";
 import { getReservation } from "./queries";
 import { readReserveForm } from "./schemas";
-import { releaseReservation, reserveTickets } from "./service";
+import { HOLD_MS, releaseReservation, reserveTickets } from "./service";
 
 // The ticket form on the event page. Holds the tickets, then sends the buyer to checkout.
 export async function reserveAction(_previous: Result<null> | null, formData: FormData): Promise<Result<null>> {
@@ -39,6 +41,12 @@ export async function reserveAction(_previous: Result<null> | null, formData: Fo
     return toResult(error);
   }
 
+  // Expires the hold on time (a little after, so clock differences can't make it early), checking
+  // with Paystack first. If queuing fails the hold still ends: its stock is swept by the next
+  // reservation.
+  await enqueueJob("release-reservation", { reservationId }, HOLD_MS / 1000 + 30).catch((error: unknown) =>
+    logger.error("Couldn't schedule a hold's release", { reservationId, error: String(error) }),
+  );
   await setHoldCookie(reservationId);
   redirect(`/checkout/${reservationId}`);
 }

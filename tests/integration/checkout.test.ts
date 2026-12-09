@@ -7,33 +7,15 @@ import { bookingReservations, orderItems, orders, payments, platformSettings, pr
 import { DEFAULT_PAYSTACK_FEE, paystackFee } from "@/features/checkout/pricing";
 import { orderAccessKey, startCheckout } from "@/features/checkout/service";
 import { HOLD_MS } from "@/features/reservations/service";
-import { AppError } from "@/lib/errors";
-import type { InitializeInput, Paystack } from "@/lib/paystack";
+import type { Paystack } from "@/lib/paystack";
 
 import { createEvent, createTier } from "../helpers/factories";
+import { fakePaystack } from "../helpers/fake-paystack";
 import { createTestDb, type TestDb } from "../helpers/test-db";
 
 let db: TestDb;
 const now = new Date();
 const SECRET = "s".repeat(32);
-
-// Records what would have been sent to Paystack; `fail` makes the next call fail like a timeout.
-function fakePaystack() {
-  const calls: InitializeInput[] = [];
-  const paystack: Paystack & { calls: InitializeInput[]; fail: boolean } = {
-    calls,
-    fail: false,
-    async initialize(input) {
-      if (paystack.fail) throw new AppError("UPSTREAM", "Paystack unreachable");
-      calls.push(input);
-      return { authorizationUrl: `https://checkout.paystack.com/${input.reference}` };
-    },
-    async verify() {
-      throw new Error("not used here");
-    },
-  };
-  return paystack;
-}
 
 beforeAll(async () => {
   ({ db } = await createTestDb());
@@ -59,7 +41,7 @@ const buyer = { buyerName: "Tunde Bakare", buyerEmail: "tunde@example.com", buye
 function checkout(reservationId: string, paystack: Paystack, extra: { promoCode?: string; buyerEmail?: string } = {}) {
   return startCheckout(
     db,
-    { paystack, secret: SECRET, appUrl: "https://cronticket.test" },
+    { paystack, convertHold: async () => {}, secret: SECRET, appUrl: "https://cronticket.test" },
     { reservationId, ...buyer, ...extra, userId: null },
     now,
   );
@@ -84,12 +66,12 @@ describe("startCheckout", () => {
     const paystack = fakePaystack();
     const { reservation } = await hold(2);
 
-    const { authorizationUrl } = await checkout(reservation.id, paystack);
+    const { redirectUrl } = await checkout(reservation.id, paystack);
 
     const [order] = await db.select().from(orders).where(eq(orders.reservationId, reservation.id));
     const items = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
     const [payment] = await db.select().from(payments).where(eq(payments.orderId, order.id));
-    const [sent] = paystack.calls;
+    const [sent] = paystack.initialized;
 
     expect(order).toMatchObject({ status: "pending", subtotalMinor: 2_000_000, commissionRateBps: 500, buyerEmail: "tunde@example.com" });
     // The organizer's ₦20,000 and the ₦1,000 commission are left after Paystack's fee.
@@ -98,7 +80,7 @@ describe("startCheckout", () => {
     expect(payment).toMatchObject({ status: "pending", amountMinor: order.totalMinor });
     expect(sent).toMatchObject({ amountMinor: order.totalMinor, currency: "NGN", reference: payment.reference });
     expect(sent.callbackUrl).toBe(`https://cronticket.test/checkout/result?reference=${payment.reference}`);
-    expect(authorizationUrl).toBe(`https://checkout.paystack.com/${payment.reference}`);
+    expect(redirectUrl).toBe(`https://checkout.paystack.com/${payment.reference}`);
     expect(order.accessKeyHash).toBe(
       createHash("sha256").update(orderAccessKey(order.reference, SECRET)).digest("hex"),
     );
@@ -177,9 +159,9 @@ describe("startCheckout", () => {
     const paystack = fakePaystack();
     const { reservation } = await hold();
 
-    paystack.fail = true;
+    paystack.failInitialize = true;
     expect(await errorCode(checkout(reservation.id, paystack))).toBe("UPSTREAM");
-    paystack.fail = false;
+    paystack.failInitialize = false;
     await checkout(reservation.id, paystack);
 
     const [order] = await db.select().from(orders).where(eq(orders.reservationId, reservation.id));

@@ -74,7 +74,8 @@ async function Checkout({ params, searchParams }: PageProps<"/checkout/[reservat
             <CheckoutForm
               reservationId={reservation.id}
               promoCode={appliedCode ?? null}
-              payLabel={`Pay ${total}`}
+              payLabel={quote.price.totalMinor === 0 ? "Get free tickets" : `Pay ${total}`}
+              free={quote.price.totalMinor === 0}
               defaults={{ buyerName: user?.name ?? "", buyerEmail: user?.email ?? "" }}
             />
           </section>

@@ -1,3 +1,5 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
 import { z } from "zod";
 
 import { AppError } from "@/lib/errors";
@@ -30,11 +32,25 @@ export type VerifiedTransaction = {
 export type Paystack = {
   initialize(input: InitializeInput): Promise<{ authorizationUrl: string }>;
   verify(reference: string): Promise<VerifiedTransaction>;
+  // Refunds the whole transaction. Paystack confirms later with refund.processed / refund.failed.
+  refund(reference: string): Promise<{ providerRefundId: string | null }>;
 };
+
+// Paystack signs each webhook with HMAC-SHA512 of the raw body, keyed with the secret key, in
+// x-paystack-signature. The body must be the exact bytes received, not re-serialized JSON.
+export function webhookSignatureValid(rawBody: string, signature: string | null, secretKey: string): boolean {
+  if (!signature) return false;
+  const expected = Buffer.from(createHmac("sha512", secretKey).update(rawBody).digest("hex"));
+  const given = Buffer.from(signature.trim().toLowerCase());
+  return expected.length === given.length && timingSafeEqual(expected, given);
+}
 
 const envelope = <T extends z.ZodType>(data: T) => z.object({ status: z.boolean(), message: z.string(), data });
 
 const initializeResponse = envelope(z.object({ authorization_url: z.url(), reference: z.string() }));
+
+// Only the id is used; the rest of the refund object isn't relied on.
+const refundResponse = envelope(z.object({ id: z.union([z.number(), z.string()]).nullish() }));
 
 const verifyResponse = envelope(
   z.object({
@@ -102,6 +118,14 @@ export function createPaystack(secretKey: string): Paystack {
         feesMinor: data.fees ?? null,
         paidAt: data.paid_at ? new Date(data.paid_at) : null,
       };
+    },
+
+    async refund(reference) {
+      const { data } = await call("/refund", refundResponse, {
+        method: "POST",
+        body: JSON.stringify({ transaction: reference }),
+      });
+      return { providerRefundId: data.id == null ? null : String(data.id) };
     },
   };
 }

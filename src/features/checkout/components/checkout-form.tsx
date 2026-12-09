@@ -14,6 +14,7 @@ type Props = {
   reservationId: string;
   promoCode: string | null;
   payLabel: string;
+  free: boolean;
   defaults: { buyerName: string; buyerEmail: string };
 };
 
@@ -25,7 +26,7 @@ const FIELDS = [
 
 // Buyer details, then off to Paystack. Plain inputs and a server action (no validation library),
 // so it works before JavaScript loads; the browser checks formats, the server checks for real.
-export function CheckoutForm({ reservationId, promoCode, payLabel, defaults }: Props) {
+export function CheckoutForm({ reservationId, promoCode, payLabel, free, defaults }: Props) {
   const [state, formAction, pending] = useActionState(startCheckoutAction, null);
   const error = state && !state.result.ok ? state.result.error : null;
 
@@ -65,12 +66,14 @@ export function CheckoutForm({ reservationId, promoCode, payLabel, defaults }: P
       })}
 
       <Button type="submit" size="lg" className="h-11" disabled={pending}>
-        <LockIcon aria-hidden />
-        {pending ? "Opening secure payment…" : payLabel}
+        {!free && <LockIcon aria-hidden />}
+        {pending ? (free ? "Booking…" : "Opening secure payment…") : payLabel}
       </Button>
-      <p className="text-center text-xs text-muted-foreground">
-        You&apos;ll pay on Paystack&apos;s secure page by card, bank transfer or USSD.
-      </p>
+      {!free && (
+        <p className="text-center text-xs text-muted-foreground">
+          You&apos;ll pay on Paystack&apos;s secure page by card, bank transfer or USSD.
+        </p>
+      )}
     </form>
   );
 }

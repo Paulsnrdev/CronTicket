@@ -1,0 +1,64 @@
+import { and, eq, isNull } from "drizzle-orm";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { z } from "zod";
+
+import * as schema from "@/db/schema";
+import { logger } from "@/lib/logger";
+
+import { fulfilPayment, type FulfilmentDeps } from "./fulfilment";
+
+const { orders, payments, refunds, webhookEvents } = schema;
+
+type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
+
+export const paystackEventSchema = z.object({
+  event: z.string(),
+  data: z.record(z.string(), z.unknown()),
+});
+
+export type PaystackEvent = z.infer<typeof paystackEventSchema>;
+
+const text = (value: unknown) => (typeof value === "string" || typeof value === "number" ? String(value) : null);
+
+// Handles one signed Paystack event. Nothing in the body is trusted beyond a reference: payments
+// are re-verified with Paystack's API. An event is marked processed only after it succeeds, so
+// a failure returns an error and Paystack's retries (up to 72 hours) run it again.
+export async function handlePaystackEvent(db: Db, deps: FulfilmentDeps, { event, data }: PaystackEvent, now: Date) {
+  // Paystack sends no event id; this key is unique per event, object and status.
+  const eventKey = `${event}:${text(data.id) ?? text(data.reference) ?? text(data.transaction_reference)}:${text(data.status)}`;
+  await db.insert(webhookEvents).values({ provider: "paystack", eventKey }).onConflictDoNothing();
+  const [record] = await db.select().from(webhookEvents).where(eq(webhookEvents.eventKey, eventKey));
+  if (record.processedAt) return;
+
+  if (event === "charge.success") {
+    const reference = text(data.reference);
+    if (reference) await fulfilPayment(db, deps, reference, now);
+  } else if (event === "refund.processed" || event === "refund.failed") {
+    const reference = text(data.transaction_reference);
+    if (reference) await settleRefund(db, reference, event === "refund.processed" ? "processed" : "failed", now);
+  }
+
+  await db.update(webhookEvents).set({ processedAt: now }).where(and(eq(webhookEvents.id, record.id), isNull(webhookEvents.processedAt)));
+}
+
+// Paystack's answer to a refund we asked for. Refunds that undo a sale (admin refunds of issued
+// tickets) arrive in Phase 8; for now these are the automatic ones, which issued no tickets.
+async function settleRefund(db: Db, paymentReference: string, status: "processed" | "failed", now: Date) {
+  const [payment] = await db.select({ id: payments.id }).from(payments).where(eq(payments.reference, paymentReference));
+  if (!payment) return;
+
+  const [refund] = await db
+    .update(refunds)
+    .set({ status, processedAt: status === "processed" ? now : null })
+    .where(and(eq(refunds.paymentId, payment.id), eq(refunds.status, "pending")))
+    .returning({ orderId: refunds.orderId });
+  if (!refund) return;
+
+  if (status === "failed") {
+    logger.error("Paystack couldn't process a refund; an admin needs to follow up", { paymentReference });
+    return;
+  }
+  // An order that never got its tickets is now fully refunded. A duplicate payment on a paid
+  // order leaves that order as it is.
+  await db.update(orders).set({ status: "refunded" }).where(and(eq(orders.id, refund.orderId), eq(orders.status, "needs_review")));
+}

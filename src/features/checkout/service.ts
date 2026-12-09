@@ -8,6 +8,9 @@ import { reservationLines, type ReservationLine } from "@/features/reservations/
 import { HOLD_GRACE_MS } from "@/features/reservations/service";
 import { randomCode } from "@/lib/codes";
 import { AppError } from "@/lib/errors";
+import { logger } from "@/lib/logger";
+import { issueFreeOrder, type FulfilmentDeps } from "@/features/payments/fulfilment";
+import type { HoldItem } from "@/features/reservations/inventory";
 import type { Paystack } from "@/lib/paystack";
 
 import { applyPromo, priceOrder, type OrderPrice } from "./pricing";
@@ -63,9 +66,14 @@ export function orderAccessKey(reference: string, secret: string): string {
 
 const hashKey = (key: string) => createHash("sha256").update(key).digest("hex");
 
-type Deps = { paystack: Paystack; secret: string; appUrl: string };
+type Deps = { paystack: Paystack; convertHold: FulfilmentDeps["convertHold"]; secret: string; appUrl: string };
 
-// Turns a hold into a pending order and a Paystack payment, and returns where to send the buyer.
+type Prepared =
+  | { kind: "free"; orderReference: string; eventId: string; holdId: string; items: HoldItem[] }
+  | { kind: "paid"; orderReference: string; paymentReference: string; totalMinor: number; currency: string };
+
+// Turns a hold into a pending order and a Paystack payment, and returns where to send the buyer:
+// Paystack's payment page, or for a free order (no payment) straight to the result page.
 // Starting again on the same hold (back from Paystack, a double click, a typo fixed) reuses the
 // order and opens a new payment attempt: earlier attempts stay pending in case one was paid.
 export async function startCheckout(
@@ -73,8 +81,8 @@ export async function startCheckout(
   deps: Deps,
   input: CheckoutInput & { userId: string | null },
   now: Date,
-): Promise<{ authorizationUrl: string }> {
-  const prepared = await db.transaction(async (tx) => {
+): Promise<{ redirectUrl: string }> {
+  const prepared = await db.transaction(async (tx): Promise<Prepared> => {
     // Locks the hold, so two submits for it run one after the other.
     const [reservation] = await tx
       .select()
@@ -89,9 +97,6 @@ export async function startCheckout(
     const lines = await reservationLines(tx, reservation.items);
     const quote = await quoteCheckout(tx, { eventId: reservation.eventId, lines }, input.promoCode, now);
     if (quote.promoError) throw new AppError("VALIDATION_ERROR", quote.promoError, { promoCode: [quote.promoError] });
-    if (quote.price.totalMinor === 0) {
-      throw new AppError("VALIDATION_ERROR", "Free tickets can't be checked out yet.");
-    }
 
     const [existing] = await tx.select().from(orders).where(eq(orders.reservationId, reservation.id));
     if (existing && existing.status !== "pending") {
@@ -161,6 +166,12 @@ export async function startCheckout(
       })),
     );
 
+    if (price.totalMinor === 0) {
+      const items = await issueFreeOrder(tx, order.id, now);
+      if (!items) throw new AppError("CONFLICT", "These tickets have just sold out.");
+      return { kind: "free", orderReference: order.reference, eventId: reservation.eventId, holdId: reservation.id, items };
+    }
+
     const [payment] = await tx
       .insert(payments)
       .values({
@@ -170,26 +181,41 @@ export async function startCheckout(
         currency: event.currency,
       })
       .returning({ reference: payments.reference });
-    return { order, payment, totalMinor: price.totalMinor, currency: event.currency };
+    return {
+      kind: "paid",
+      orderReference: order.reference,
+      paymentReference: payment.reference,
+      totalMinor: price.totalMinor,
+      currency: event.currency,
+    };
   });
 
-  const callbackUrl = new URL("/checkout/result", deps.appUrl);
-  callbackUrl.searchParams.set("reference", prepared.payment.reference);
+  const resultUrl = new URL("/checkout/result", deps.appUrl);
+  if (prepared.kind === "free") {
+    await deps.convertHold(prepared.eventId, prepared.holdId, prepared.items).catch((error: unknown) =>
+      logger.error("Couldn't convert a free order's hold in Redis", { order: prepared.orderReference, error: String(error) }),
+    );
+    resultUrl.searchParams.set("order", prepared.orderReference);
+    return { redirectUrl: resultUrl.toString() };
+  }
+
+  resultUrl.searchParams.set("reference", prepared.paymentReference);
   try {
-    return await deps.paystack.initialize({
+    const { authorizationUrl } = await deps.paystack.initialize({
       email: input.buyerEmail,
       amountMinor: prepared.totalMinor,
       currency: prepared.currency,
-      reference: prepared.payment.reference,
-      callbackUrl: callbackUrl.toString(),
-      metadata: { orderReference: prepared.order.reference },
+      reference: prepared.paymentReference,
+      callbackUrl: resultUrl.toString(),
+      metadata: { orderReference: prepared.orderReference },
     });
+    return { redirectUrl: authorizationUrl };
   } catch (error) {
     // Paystack never saw this attempt, so it can't be paid; the buyer can simply try again.
     await db
       .update(payments)
       .set({ status: "failed" })
-      .where(and(eq(payments.reference, prepared.payment.reference), eq(payments.status, "pending")));
+      .where(and(eq(payments.reference, prepared.paymentReference), eq(payments.status, "pending")));
     throw error;
   }
 }

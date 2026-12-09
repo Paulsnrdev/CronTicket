@@ -4,9 +4,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { getDb } from "@/db";
+import { paymentDeps } from "@/features/payments/deps";
 import { readHoldCookie } from "@/features/reservations/hold-cookie";
 import { env } from "@/lib/env";
-import { createPaystack } from "@/lib/paystack";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { fail, toResult, type Result } from "@/lib/result";
 import { getCurrentUser } from "@/server/session";
@@ -22,7 +22,8 @@ const field = (formData: FormData, name: string) => {
 // React resets a form after its action runs, so a failed submit hands back what was typed.
 export type CheckoutState = { result: Result<null>; values: Record<string, string> };
 
-// The checkout form. Creates the order and sends the buyer to Paystack's payment page.
+// The checkout form. Creates the order and sends the buyer to Paystack's payment page (or, for
+// free tickets, straight to the confirmation).
 export async function startCheckoutAction(_previous: CheckoutState | null, formData: FormData): Promise<CheckoutState> {
   const raw = {
     reservationId: field(formData, "reservationId"),
@@ -47,17 +48,17 @@ export async function startCheckoutAction(_previous: CheckoutState | null, formD
   }
 
   const user = await getCurrentUser();
-  const { PAYSTACK_SECRET_KEY, BETTER_AUTH_SECRET, NEXT_PUBLIC_APP_URL } = env();
-  let authorizationUrl: string;
+  const { BETTER_AUTH_SECRET, NEXT_PUBLIC_APP_URL } = env();
+  let redirectUrl: string;
   try {
-    ({ authorizationUrl } = await startCheckout(
+    ({ redirectUrl } = await startCheckout(
       getDb(),
-      { paystack: createPaystack(PAYSTACK_SECRET_KEY), secret: BETTER_AUTH_SECRET, appUrl: NEXT_PUBLIC_APP_URL },
+      { ...paymentDeps(), secret: BETTER_AUTH_SECRET, appUrl: NEXT_PUBLIC_APP_URL },
       { ...parsed.data, userId: user?.id ?? null },
       new Date(),
     ));
   } catch (error) {
     return failed(toResult(error));
   }
-  redirect(authorizationUrl);
+  redirect(redirectUrl);
 }

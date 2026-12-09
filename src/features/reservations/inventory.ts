@@ -58,6 +58,25 @@ const RELEASE = `${RESTORE}
 return restore(ARGV[1], ARGV[2])
 `;
 
+// A paid hold becomes sold stock: the hold is dropped without giving its units back. If it had
+// already expired (a payment completing after the timer), its units went back on sale, so they
+// are taken off again. A marker makes a second run a no-op. ARGV: prefix, holdId, then
+// (tierId, units) pairs.
+const CONVERT = `
+local prefix, id = ARGV[1], ARGV[2]
+local done = prefix .. 'converted:' .. id
+if redis.call('SET', done, '1', 'NX', 'EX', 86400) == false then return 0 end
+if redis.call('ZREM', prefix .. 'holds', id) == 1 then
+  redis.call('DEL', prefix .. 'hold:' .. id)
+  return 1
+end
+for i = 3, #ARGV, 2 do
+  local avail = prefix .. 'avail:' .. ARGV[i]
+  if redis.call('EXISTS', avail) == 1 then redis.call('DECRBY', avail, ARGV[i + 1]) end
+end
+return 2
+`;
+
 // ARGV: prefix, now, then tier ids. Sweeps first so expired holds don't hide stock.
 const AVAILABLE = `${RESTORE}
 sweep(ARGV[1], ARGV[2])
@@ -92,6 +111,11 @@ export async function reserveHold(
 // True if this call returned the units; false if the hold was already released or expired.
 export async function releaseHold(redis: Redis, eventId: string, holdId: string): Promise<boolean> {
   return (await redis.eval<string[], number>(RELEASE, [], [prefix(eventId), holdId])) === 1;
+}
+
+export async function convertHold(redis: Redis, eventId: string, holdId: string, items: HoldItem[]): Promise<void> {
+  const args = [prefix(eventId), holdId, ...items.flatMap((item) => [item.tierId, String(item.quantity)])];
+  await redis.eval(CONVERT, [], args);
 }
 
 // Units left to hold per tier; a tier missing from the map has no counter yet (nobody has
