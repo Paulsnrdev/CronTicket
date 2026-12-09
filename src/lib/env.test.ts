@@ -7,6 +7,7 @@ const REQUIRED = {
   UPSTASH_REDIS_REST_URL: "https://example.upstash.io",
   UPSTASH_REDIS_REST_TOKEN: "token",
   BETTER_AUTH_SECRET: "x".repeat(32),
+  TICKET_SIGNING_SECRET: "y".repeat(32),
   PAYSTACK_SECRET_KEY: "sk_test_abc123",
 };
 

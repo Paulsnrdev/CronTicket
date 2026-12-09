@@ -1,11 +1,10 @@
-import { createHash } from "node:crypto";
-
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { bookingReservations, orderItems, orders, payments, platformSettings, promoCodes } from "@/db/schema";
 import { DEFAULT_PAYSTACK_FEE, paystackFee } from "@/features/checkout/pricing";
-import { orderAccessKey, startCheckout } from "@/features/checkout/service";
+import { startCheckout } from "@/features/checkout/service";
+import { hashAccessKey, orderAccessKey } from "@/features/orders/access";
 import { HOLD_MS } from "@/features/reservations/service";
 import type { Paystack } from "@/lib/paystack";
 
@@ -42,7 +41,7 @@ const buyer = { buyerName: "Tunde Bakare", buyerEmail: "tunde@example.com", buye
 function checkout(reservationId: string, paystack: Paystack, extra: { promoCode?: string; buyerEmail?: string } = {}) {
   return startCheckout(
     db,
-    { paystack, convertHold: async () => {}, secret: SECRET, appUrl: "https://cronticket.test" },
+    { paystack, convertHold: async () => {}, orderPaid: () => {}, secret: SECRET, appUrl: "https://cronticket.test" },
     { reservationId, ...buyer, ...extra, userId: null },
     now,
   );
@@ -91,9 +90,7 @@ describe("startCheckout", () => {
     // Paystack appends `?trxref=…&reference=…` to this itself.
     expect(sent.callbackUrl).toBe("https://cronticket.test/checkout/result");
     expect(redirectUrl).toBe(`https://checkout.paystack.com/${payment.reference}`);
-    expect(order.accessKeyHash).toBe(
-      createHash("sha256").update(orderAccessKey(order.reference, SECRET)).digest("hex"),
-    );
+    expect(order.accessKeyHash).toBe(hashAccessKey(orderAccessKey(order.reference, SECRET)));
   });
 
   it("reuses the order on a second attempt and opens a new payment", async () => {

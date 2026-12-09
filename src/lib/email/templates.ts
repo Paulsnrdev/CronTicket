@@ -1,6 +1,12 @@
 // Transactional email content. Plain HTML with inline styles, which every mail client renders.
 
-export type EmailMessage = { to: string; subject: string; html: string; text: string };
+export type EmailMessage = {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  attachments?: { filename: string; content: Buffer }[];
+};
 
 const escapeHtml = (value: string) =>
   value
@@ -11,7 +17,7 @@ const escapeHtml = (value: string) =>
     .replaceAll("'", "&#39;");
 
 function layout(heading: string, paragraphs: string[], action?: { label: string; url: string }) {
-  const body = paragraphs.map((p) => `<p style="margin:0 0 16px">${escapeHtml(p)}</p>`).join("");
+  const body = paragraphs.map((p) => `<p style="margin:0 0 16px">${escapeHtml(p).replaceAll("\n", "<br>")}</p>`).join("");
   const button = action
     ? `<p style="margin:24px 0"><a href="${escapeHtml(action.url)}" style="background:#2563eb;color:#ffffff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block">${escapeHtml(action.label)}</a></p>
        <p style="margin:0 0 16px;font-size:13px;color:#64748b">If the button doesn't work, paste this link into your browser:<br>${escapeHtml(action.url)}</p>`
@@ -67,6 +73,44 @@ export function newsletterConfirmMessage(to: string, url: string): EmailMessage 
     subject: "Confirm your newsletter subscription",
     html: layout("Confirm your subscription", lines, { label: "Yes, subscribe me", url }),
     text: text(lines, url),
+  };
+}
+
+export type OrderConfirmation = {
+  to: string;
+  buyerName: string;
+  eventTitle: string;
+  when: string;
+  where: string;
+  // "2 × Regular"
+  ticketLines: string[];
+  reference: string;
+  total: string;
+  // Online events only: shown to ticket holders and nowhere public.
+  onlineUrl: string | null;
+  minAge: number | null;
+  refundPolicy: string;
+  orderUrl: string;
+  pdf: { filename: string; content: Buffer };
+};
+
+export function orderConfirmationMessage(order: OrderConfirmation): EmailMessage {
+  const lines = [
+    `Hi ${order.buyerName},`,
+    `${order.eventTitle}\n${order.when}\n${order.where}`,
+    `${order.ticketLines.join(", ")} · Order ${order.reference} · ${order.total}`,
+    "Your tickets are attached as a PDF. You can also open them any time from the button below. Show the QR code at the entrance: each one admits one person, once, so don't share it.",
+    ...(order.onlineUrl ? [`Join online: ${order.onlineUrl}`] : []),
+    ...(order.minAge ? [`${order.minAge}+ only. You may be asked for ID at the door.`] : []),
+    `Refund policy: ${order.refundPolicy}`,
+    "Keep this email: the button works without an account. Anyone with it can see these tickets.",
+  ];
+  return {
+    to: order.to,
+    subject: `Your tickets for ${order.eventTitle}`,
+    html: layout("You're going!", lines, { label: "View your tickets", url: order.orderUrl }),
+    text: text(lines, order.orderUrl),
+    attachments: [order.pdf],
   };
 }
 

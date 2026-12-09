@@ -1,5 +1,3 @@
-import { createHash, createHmac } from "node:crypto";
-
 import { and, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
@@ -9,9 +7,9 @@ import { HOLD_GRACE_MS } from "@/features/reservations/service";
 import { randomCode } from "@/lib/codes";
 import { AppError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { hashAccessKey, orderAccessKey } from "@/features/orders/access";
 import { issueFreeOrder, type FulfilmentDeps } from "@/features/payments/fulfilment";
 import type { HoldItem } from "@/features/reservations/inventory";
-import type { Paystack } from "@/lib/paystack";
 
 import { applyPromo, priceOrder, type FeeBearer, type OrderPrice } from "./pricing";
 import type { CheckoutInput } from "./schemas";
@@ -58,18 +56,10 @@ export async function quoteCheckout(
   return { price, commissionBps: fees.commissionBps, promoCodeId, promoError };
 }
 
-// The secret half of a guest's order link. Derived rather than stored, so the confirmation email
-// can rebuild it at any time; only its hash is kept on the order.
-export function orderAccessKey(reference: string, secret: string): string {
-  return createHmac("sha256", secret).update(`order-access:${reference}`).digest("base64url");
-}
-
-const hashKey = (key: string) => createHash("sha256").update(key).digest("hex");
-
-type Deps = { paystack: Paystack; convertHold: FulfilmentDeps["convertHold"]; secret: string; appUrl: string };
+type Deps = Pick<FulfilmentDeps, "paystack" | "convertHold" | "orderPaid"> & { secret: string; appUrl: string };
 
 type Prepared =
-  | { kind: "free"; orderReference: string; eventId: string; holdId: string; items: HoldItem[] }
+  | { kind: "free"; orderId: string; orderReference: string; eventId: string; holdId: string; items: HoldItem[] }
   | { kind: "paid"; orderReference: string; paymentReference: string; totalMinor: number; currency: string };
 
 // Turns a hold into a pending order and a Paystack payment, and returns where to send the buyer:
@@ -157,7 +147,7 @@ export async function startCheckout(
           reservationId: reservation.id,
           currency: event.currency,
           commissionRateBps: quote.commissionBps,
-          accessKeyHash: hashKey(orderAccessKey(reference, deps.secret)),
+          accessKeyHash: hashAccessKey(orderAccessKey(reference, deps.secret)),
         })
         .returning({ id: orders.id, reference: orders.reference });
     }
@@ -176,7 +166,7 @@ export async function startCheckout(
     if (price.totalMinor === 0) {
       const items = await issueFreeOrder(tx, order.id, now);
       if (!items) throw new AppError("CONFLICT", "These tickets have just sold out.");
-      return { kind: "free", orderReference: order.reference, eventId: reservation.eventId, holdId: reservation.id, items };
+      return { kind: "free", orderId: order.id, orderReference: order.reference, eventId: reservation.eventId, holdId: reservation.id, items };
     }
 
     const [payment] = await tx
@@ -202,6 +192,7 @@ export async function startCheckout(
     await deps.convertHold(prepared.eventId, prepared.holdId, prepared.items).catch((error: unknown) =>
       logger.error("Couldn't convert a free order's hold in Redis", { order: prepared.orderReference, error: String(error) }),
     );
+    deps.orderPaid(prepared.orderId);
     resultUrl.searchParams.set("order", prepared.orderReference);
     return { redirectUrl: resultUrl.toString() };
   }

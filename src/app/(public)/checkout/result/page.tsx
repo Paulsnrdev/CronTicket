@@ -8,10 +8,12 @@ import { Suspense, type ReactNode } from "react";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
+import { orderPath } from "@/features/orders/access";
 import { paymentDeps } from "@/features/payments/deps";
 import { fulfilPayment, type FulfilmentOutcome } from "@/features/payments/fulfilment";
 import { orderForResult } from "@/features/payments/queries";
 import { readHoldCookie } from "@/features/reservations/hold-cookie";
+import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { formatMoney } from "@/lib/money";
 
@@ -55,7 +57,10 @@ async function Result({ searchParams }: Pick<PageProps<"/checkout/result">, "sea
   const order = await orderForResult(db, reference ? { paymentReference: reference } : { orderReference: orderReference ?? "" });
   if (!order || (outcome === "paid" && order.status !== "paid")) notFound();
 
-  const retry = order.status === "pending" && (await readHoldCookie()) === order.reservationId;
+  // The browser that made the hold is the buyer's: it can retry, and open the tickets straight away.
+  // Anyone else with this URL only sees the masked email.
+  const isBuyer = (await readHoldCookie()) === order.reservationId;
+  const retry = order.status === "pending" && isBuyer;
   const total = formatMoney(order.totalMinor, order.currency);
   const orderLine = (
     <p className="text-sm text-muted-foreground">
@@ -69,12 +74,19 @@ async function Result({ searchParams }: Pick<PageProps<"/checkout/result">, "sea
         <Status icon={<CircleCheckIcon className="size-10 text-primary" aria-hidden />} title="You're going!">
           {orderLine}
           <p>
-            {order.ticketCount} {order.ticketCount === 1 ? "ticket is" : "tickets are"} booked in the name and email you gave
-            ({order.maskedEmail}). Keep your order reference.
+            {order.ticketCount} {order.ticketCount === 1 ? "ticket is" : "tickets are"} booked. We&apos;ve emailed{" "}
+            {order.ticketCount === 1 ? "it" : "them"} to {order.maskedEmail}, with a link to open them any time.
           </p>
-          <Button asChild variant="outline">
-            <Link href={`/events/${order.eventSlug}`}>Back to the event</Link>
-          </Button>
+          <div className="flex flex-wrap justify-center gap-3">
+            {isBuyer && (
+              <Button asChild>
+                <Link href={orderPath(order.reference, env().BETTER_AUTH_SECRET)}>View your tickets</Link>
+              </Button>
+            )}
+            <Button asChild variant="outline">
+              <Link href={`/events/${order.eventSlug}`}>Back to the event</Link>
+            </Button>
+          </div>
         </Status>
       );
     case "pending":

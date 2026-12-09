@@ -94,7 +94,6 @@ CronTicket/
 │  │  ├─ cloudinary.ts
 │  │  ├─ email/                   # sendEmail() + React Email templates
 │  │  ├─ ticket-token.ts          # sign / verify QR tokens
-│  │  ├─ pdf/                     # ticket PDF rendering
 │  │  ├─ money.ts  dates.ts  slug.ts  result.ts  errors.ts  logger.ts
 │  └─ server/
 │     ├─ auth.ts                  # Better Auth config
@@ -333,7 +332,7 @@ Every route handler returns the same JSON envelope: `{ data, meta: { requestId }
 | `POST` | `/api/v1/scan` | Scanner | Validate a QR token or manual code and check in |
 | `GET` | `/api/v1/scan/:eventId/stats` | Scanner | Checked-in vs total, polled |
 | `GET` | `/api/v1/tickets/:id/pdf` | Attendee, guest link | Ticket PDF, rendered on demand |
-| `GET` | `/api/v1/orders/:reference/tickets.pdf` | Attendee, guest link | All tickets in an order |
+| `GET` | `/api/v1/orders/:reference/tickets.pdf` | Guest link (`?key=`) | All valid tickets in an order, one A5 page each. Rate limited per IP |
 | `GET` | `/api/v1/organizer/events/:id/attendees.csv` | Organizer | CSV export |
 | `GET` | `/api/v1/orders/:reference/status` | Embed iframe | Poll payment result |
 | `POST` | `/api/v1/uploads/sign` | Organizer, attendee | Signed Cloudinary upload params |
@@ -392,7 +391,7 @@ sequenceDiagram
    4. Insert tickets with a unique `(order_item_id, seq)`.
    5. Insert ledger entries (see the example below).
    6. Mark the reservation `converted`.
-3. After commit: convert the Redis hold (§7), then enqueue the confirmation email (with PDFs attached), the in-app notification and the organizer notification.
+3. After commit: convert the Redis hold (§7), then send the confirmation email (with the PDF attached) after the response. In-app and organizer notifications come with their phases.
 
 **Other outcomes**
 
@@ -478,7 +477,8 @@ Manual code =  8 characters, Crockford base32 (no 0/O, 1/I/L), unique, shown und
 - **Signed, not stored:** the QR can be re-rendered at any time for the dashboard, PDF and email. A database leak does not let anyone forge tickets, because forging needs the secret.
 - **Transfers and cancellations** bump `token_version`, so every old QR and PDF stops working immediately.
 - `CT1` versions the format, so the signing secret can be rotated later.
-- QR images are drawn with the `qrcode` package. PDFs are rendered on demand with `@react-pdf/renderer`, so none are stored.
+- QR images are drawn with the `qrcode` package, as one SVG path (`lib/qr.ts`) that the page and the PDF both draw: black on white in every theme. PDFs are rendered on demand with `@react-pdf/renderer` (`features/orders/ticket-pdf.tsx`), so none are stored. The PDF uses the built-in Helvetica, which only has Windows-1252 glyphs, so dynamic text is filtered (emoji dropped) and it shows no prices (no ₦ glyph).
+- `TICKET_SIGNING_SECRET` is its own secret, not reused from auth. Changing it voids every issued ticket.
 
 ### Verification (`POST /api/v1/scan`)
 
@@ -542,11 +542,12 @@ Test mode is fine for all of them.
 - **One hold per browser**, kept in an httpOnly `ct_hold` cookie. The checkout page and the release action only act on that id, so a shared checkout link opens nothing. Starting a new hold releases the previous one.
 - **The ticket form uses − / + steppers** that only move through a tier's allowed quantities (0, then `min_per_order` to the per-order maximum or what's left), posting to a server action. The server drops anything that isn't a positive whole number and checks the limits again.
 - **The public area has its own `not-found.tsx`**, without the header and footer: `notFound()` from a public page renders inside the public layout, and the root 404 page (for unmatched URLs) brings its own header.
-- **Refund policy, fee bearer and age limit** are event columns, set to defaults (`no_refunds`, `buyer`, none) until the Phase 6 wizard lets organizers choose. Wording lives in `features/checkout/refund-policy.ts` and is reused on the event page, checkout, `/refund-policy` and (step 5) the confirmation. Refund *requests* under the 7-day policy have no flow yet (Phase 5/6). The `/refund-policy` text is plain-language and should be checked by a lawyer before launch.
+- **Refund policy, fee bearer and age limit** are event columns, set to defaults (`no_refunds`, `buyer`, none) until the Phase 6 wizard lets organizers choose. Wording lives in `features/checkout/refund-policy.ts` and is reused on the event page, checkout, `/refund-policy` the order page, the ticket PDF and the confirmation email. Refund *requests* under the 7-day policy have no flow yet (Phase 5/6). The `/refund-policy` text is plain-language and should be checked by a lawyer before launch.
 - **Paystack's `callback_url` has no query string**: Paystack appends `?trxref=…&reference=…` itself, so a reference of ours arrived twice and the result page rejected it.
 - **Presale codes** are hashed with scrypt and matched case-insensitively. Reserving is rate limited per IP and per IP + event, which also limits code guessing.
 - **Checkout** (`features/checkout`): Paystack's hosted page by redirect (no Paystack script on our pages). The order, its items and a pending payment are written before the redirect; starting again on the same hold reuses the order and opens a new payment, leaving earlier attempts pending in case one was paid. A promo use is claimed with the order (conditional update against `max_uses`) and returned if the code is dropped. Applying a promo code is a GET (`?promo=`), so the server re-prices the page. The buyer fee schedule lives in `platform_settings.paystack_fee`.
-- **Guest order links** carry `HMAC(BETTER_AUTH_SECRET, "order-access:" + reference)`: derived, so the confirmation email can rebuild it; only its SHA-256 is stored.
+- **Guest order links** (`/orders/<reference>?key=…`) carry `HMAC(BETTER_AUTH_SECRET, "order-access:" + reference)`: derived, so the confirmation email can rebuild it; only its SHA-256 is stored and it is compared in constant time. A wrong key is a plain 404. The page sends no Referer and is `noindex`. The result page links to it only for the browser holding the hold cookie; anyone else with the payment URL sees a masked email.
+- **Confirmation email** (`features/orders/confirmation.ts`): fulfilment calls `orderPaid(orderId)` whenever an order is known to be paid (webhook, result page, free checkout), and the email is sent with `after()`, so neither the buyer nor Paystack waits for the PDF. The order is claimed by setting `confirmation_sent_at` while it is null, so it goes once; a failed send clears it, and the next confirmation of the payment (a result-page visit) tries again. Not yet retried by a cron: an order paid only by webhook whose email failed stays unsent until a cron resends paid orders with no `confirmation_sent_at` (Phase 10); the buyer can still open the tickets from the result page.
 - **Fulfilment** (`features/payments/fulfilment.ts`): one function, `fulfilPayment`, serves the webhook and the return page. It never trusts the caller: it verifies the reference with Paystack, checks amount and currency (a mismatch marks the order `needs_review`), then in one transaction moves the payment to success and, if the order is still pending or expired, takes stock with a conditional `sold_count` update and issues the tickets. Running it twice is harmless; the second run finds the payment already settled.
 - **The webhook fulfils inline**, not through a QStash job: fulfilment is a few queries plus one Paystack call, well inside the webhook timeout, and Paystack already retries failed deliveries. Each event is recorded by key, and marked processed only after it succeeds, so a retry after a crash runs again.
 - **Late or duplicate payments are refunded automatically.** If the order expired and the stock is gone, or the order was already paid by another attempt, the payment is kept as a refund row and refunded through Paystack after commit. `refund.processed` / `refund.failed` webhooks settle the row.

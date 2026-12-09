@@ -17,6 +17,8 @@ const schema = z
     UPSTASH_REDIS_REST_URL: z.url(),
     UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
     BETTER_AUTH_SECRET: z.string().min(32, "Use at least 32 random characters"),
+    // Signs ticket QR codes (lib/ticket-token.ts). Changing it voids every ticket already issued.
+    TICKET_SIGNING_SECRET: z.string().min(32, "Use at least 32 random characters"),
     // Paystack → Settings → API Keys & Webhooks. Test keys (sk_test_) everywhere except production.
     PAYSTACK_SECRET_KEY: z.string().regex(/^sk_(test|live)_\w+$/, "Expected a Paystack secret key (sk_test_…)"),
     // Upstash console → QStash. Required in production; in development jobs are skipped without them.

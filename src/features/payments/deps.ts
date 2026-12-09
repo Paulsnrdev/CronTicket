@@ -1,18 +1,36 @@
 import "server-only";
 
+import { after } from "next/server";
+
+import { getDb } from "@/db";
+import { sendOrderConfirmation } from "@/features/orders/confirmation";
+import { renderTicketsPdf } from "@/features/orders/ticket-pdf";
 import { convertHold, releaseHold } from "@/features/reservations/inventory";
+import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { createPaystack } from "@/lib/paystack";
 import { getRedis } from "@/lib/redis";
 
 // The real services behind fulfilment; tests pass fakes instead.
 export function paymentDeps() {
+  const { PAYSTACK_SECRET_KEY, NEXT_PUBLIC_APP_URL, BETTER_AUTH_SECRET, TICKET_SIGNING_SECRET } = env();
   return {
-    paystack: createPaystack(env().PAYSTACK_SECRET_KEY),
+    paystack: createPaystack(PAYSTACK_SECRET_KEY),
     convertHold: (eventId: string, holdId: string, items: { tierId: string; quantity: number }[]) =>
       convertHold(getRedis(), eventId, holdId, items),
     releaseHold: async (eventId: string, holdId: string) => {
       await releaseHold(getRedis(), eventId, holdId);
     },
+    // After the response, so rendering the PDF and calling Resend never delay the buyer's page or
+    // Paystack's webhook.
+    orderPaid: (orderId: string) =>
+      after(() =>
+        sendOrderConfirmation(
+          getDb(),
+          { send: sendEmail, renderPdf: renderTicketsPdf, appUrl: NEXT_PUBLIC_APP_URL, orderSecret: BETTER_AUTH_SECRET, ticketSecret: TICKET_SIGNING_SECRET },
+          orderId,
+          new Date(),
+        ),
+      ),
   };
 }

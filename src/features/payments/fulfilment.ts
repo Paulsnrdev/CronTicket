@@ -15,6 +15,10 @@ export type FulfilmentDeps = {
   paystack: Paystack;
   // Drops the Redis hold once its tickets are sold (features/reservations/inventory.ts).
   convertHold: (eventId: string, holdId: string, items: HoldItem[]) => Promise<void>;
+  // Called whenever an order is known to be paid, possibly more than once: it sends the
+  // confirmation email after the response, and the send itself happens only once
+  // (features/orders/confirmation.ts).
+  orderPaid: (orderId: string) => void;
 };
 
 // What happened to a payment, for the result page and the webhook:
@@ -89,7 +93,7 @@ export async function issueFreeOrder(tx: Db, orderId: string, now: Date): Promis
 export async function fulfilPayment(db: Db, deps: FulfilmentDeps, reference: string, now: Date): Promise<FulfilmentOutcome> {
   const [payment] = await db.select().from(payments).where(eq(payments.reference, reference));
   if (!payment) return "not_found";
-  if (payment.status === "success") return outcomeOfSettled(db, payment.id);
+  if (payment.status === "success") return outcomeOfSettled(db, deps, payment);
   // Only attempts Paystack never saw (initialize failed) are marked failed by us.
   if (payment.status === "failed") return "failed";
 
@@ -155,7 +159,7 @@ export async function fulfilPayment(db: Db, deps: FulfilmentDeps, reference: str
   });
 
   // Another run settled this payment first.
-  if (result.outcome === null) return outcomeOfSettled(db, payment.id);
+  if (result.outcome === null) return outcomeOfSettled(db, deps, payment);
 
   if (result.outcome === "paid") {
     const { eventId, holdId, items } = result.convert;
@@ -163,6 +167,7 @@ export async function fulfilPayment(db: Db, deps: FulfilmentDeps, reference: str
     await deps.convertHold(eventId, holdId, items).catch((error: unknown) =>
       logger.error("Couldn't convert a paid hold in Redis", { reference, error: String(error) }),
     );
+    deps.orderPaid(payment.orderId);
     return "paid";
   }
 
@@ -181,7 +186,11 @@ async function startRefund(db: Db, paystack: Paystack, refundId: string, referen
   }
 }
 
-async function outcomeOfSettled(db: Db, paymentId: string): Promise<FulfilmentOutcome> {
-  const [refund] = await db.select({ id: refunds.id }).from(refunds).where(eq(refunds.paymentId, paymentId));
-  return refund ? "refunding" : "paid";
+// A payment settled by an earlier run. Re-announcing a paid order gives an email that failed to
+// send another chance; it's never sent twice.
+async function outcomeOfSettled(db: Db, deps: FulfilmentDeps, payment: { id: string; orderId: string }): Promise<FulfilmentOutcome> {
+  const [refund] = await db.select({ id: refunds.id }).from(refunds).where(eq(refunds.paymentId, payment.id));
+  if (refund) return "refunding";
+  deps.orderPaid(payment.orderId);
+  return "paid";
 }

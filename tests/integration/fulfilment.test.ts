@@ -43,14 +43,17 @@ function services() {
   const paystack = fakePaystack();
   const converted: string[] = [];
   const released: string[] = [];
+  const paid: string[] = [];
   return {
     paystack,
     converted,
     released,
+    paid,
     deps: {
       paystack,
       convertHold: async (_eventId: string, holdId: string) => void converted.push(holdId),
       releaseHold: async (_eventId: string, holdId: string) => void released.push(holdId),
+      orderPaid: (orderId: string) => void paid.push(orderId),
     },
   };
 }
@@ -129,6 +132,7 @@ describe("fulfilPayment", () => {
     ]);
     expect(held.status).toBe("converted");
     expect(s.converted).toEqual([reservation.id]);
+    expect(s.paid).toEqual([order.id]);
   });
 
   it("credits the organizer less the commission when the event absorbs it", async () => {
@@ -177,6 +181,7 @@ describe("fulfilPayment", () => {
 
     expect((await orderOf(order.id)).status).toBe("pending");
     expect(await ticketsOf(order.id)).toHaveLength(0);
+    expect(s.paid).toEqual([]);
   });
 
   it("holds the order for review when Paystack's amount doesn't match", async () => {
@@ -305,5 +310,6 @@ describe("free orders", () => {
     expect(await ticketsOf(order.id)).toHaveLength(3);
     expect(await db.select().from(ledgerEntries).where(eq(ledgerEntries.orderId, order.id))).toHaveLength(0);
     expect(s.converted).toEqual([reservation.id]);
+    expect(s.paid).toEqual([order.id]);
   });
 });
