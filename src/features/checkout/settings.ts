@@ -11,8 +11,8 @@ const { platformSettings } = schema;
 
 type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
-// 5% + ₦100 per paid ticket.
-const DEFAULT_COMMISSION_BPS = 500;
+// 4.5% + ₦100 per paid ticket.
+const DEFAULT_COMMISSION_BPS = 450;
 const DEFAULT_COMMISSION_FLAT_MINOR = 10_000;
 
 const commissionSchema = z.int().min(0).max(5_000);

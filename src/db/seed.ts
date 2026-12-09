@@ -427,7 +427,7 @@ export async function seed(db: SeedDb, now = new Date()) {
   await db
     .insert(platformSettings)
     .values([
-      { key: "commission_rate_bps", value: 500 },
+      { key: "commission_rate_bps", value: 450 },
       { key: "commission_flat_minor", value: 10_000 },
       { key: "settlement_days", value: 1 },
       { key: "supported_currencies", value: ["NGN"] },

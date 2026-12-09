@@ -16,7 +16,7 @@ Source of requirements: [`prompt.txt`](../prompt.txt). Engineering standards: [`
 | 4 | Scanner Staff | **Event-scoped assignment**, not a global role | Scanner rights must be per event. A global `SCANNER` role could scan any event. |
 | 5 | Recurring events | A **series of individual events**: "repeat weekly × 8" creates 8 linked event pages. *Decided.* | Each date gets its own inventory, attendees and payouts. A single event with many occurrences doubles the inventory complexity. |
 | 6 | Currency | **NGN only in v1**. Every amount still stores its `currency` | Paystack's USD/GHS support depends on the merchant account, and Paystack does not support GBP. Enable others once confirmed. |
-| 7 | Fees | **Commission 5% + ₦100 per paid ticket unit; the organizer chooses per event who pays it** (added at checkout, or taken from their share). The buyer always pays Paystack's processing fee, at cost. Free tickets carry no fees. The admin sets both commission numbers. *Decided 2026-12-09* (replaces "buyer always pays"). | Matches the Nigerian market (Jetron: 5% + ₦100, organizer's choice). Charging processing at cost keeps us cheaper than competitors that pad it. |
+| 7 | Fees | **Commission 4.5% + ₦100 per paid ticket unit; the organizer chooses per event who pays it** (added at checkout, or taken from their share). The buyer always pays Paystack's processing fee, at cost. Free tickets carry no fees. The admin sets both commission numbers. *Decided 2026-12-09; rate lowered from 5% the same day* (replaces "buyer always pays"). | Matches the Nigerian market and slightly undercuts it (Jetron: 5% + ₦100, organizer's choice). Charging processing at cost keeps us cheaper than competitors that pad it. |
 | 8 | Settlement | Organizers **request a payout any time** for their available balance and are **paid the next business day**. A sale becomes available the next business day after payment, once Paystack has settled it to us. *Decided 2026-12-09* (replaces "1 day after the event"). | Organizers want their money before the event. The risk (a cancellation after the money has left) is covered in Phase 6/8: payouts only for verified organizers, admin approval of each payout, and a negative balance recovered from future sales. |
 | 8a | Refund policy | **The organizer picks one per event**: "No refunds" (unless cancelled) or "Refunds up to 7 days before the event". Fees are never refunded; a cancelled event always refunds the ticket price. The policy is shown before payment and snapshotted onto the order. *Decided 2026-12-09.* | Buyers see the rule before paying; an organizer can't change it for tickets already sold. |
 | 9 | SMS / WhatsApp / Push | **Deferred** until after Phase 10. Email + in-app ship first. *Approved.* | The provider is undecided (Termii is a common Nigerian choice for SMS + WhatsApp). The notification service has a channel interface, so adding one is additive. |
@@ -407,7 +407,7 @@ sequenceDiagram
 
 **Fees** (`features/checkout/pricing.ts`): commission = `commission_rate_bps` of the ticket amount after discount + `commission_flat_minor` per paid unit (both in `platform_settings`). If the event's `fee_bearer` is `buyer`, it's added at checkout as the "service fee"; if `organizer`, it's taken from the organizer's share, capped at that share. The buyer always pays a "payment processing" fee: Paystack's charge on the whole amount, grossed up so it's exactly covered. Platform revenue is `orders.commission_minor`; the organizer's ledger is credited subtotal − discount − (absorbed commission).
 
-**Organizer ledger example** (₦10,000 ticket, the buyer pays the commission; with an absorbed commission the sale would be +940,000):
+**Organizer ledger example** (₦10,000 ticket, the buyer pays the commission; with an absorbed commission the sale would be +945,000):
 
 | type | bucket | amount (kobo) |
 |---|---|---|
@@ -560,4 +560,4 @@ Test mode is fine for all of them.
 
 ## 10. Open questions
 
-None. Decided on 2026-12-09: commission 5% + ₦100 per paid unit, the organizer chooses who pays it; payouts on request, next business day; per-event refund policy. Decided on 2026-12-01: QStash is approved; table tiers issue separate tickets; SMS, WhatsApp and push are deferred; recurring events become a series of linked event pages.
+None. Decided on 2026-12-09: commission 4.5% + ₦100 per paid unit, the organizer chooses who pays it; payouts on request, next business day; per-event refund policy. Decided on 2026-12-01: QStash is approved; table tiers issue separate tickets; SMS, WhatsApp and push are deferred; recurring events become a series of linked event pages.
