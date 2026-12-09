@@ -1,5 +1,6 @@
-import { TicketIcon } from "lucide-react";
 import Link from "next/link";
+
+import { LogoMark } from "@/components/shared/logo-mark";
 
 const COLUMNS = [
   {
@@ -41,7 +42,7 @@ export function SiteFooter() {
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-3">
         <div className="flex flex-col gap-3">
           <Link href="/" className="flex items-center gap-2 font-heading text-lg font-bold">
-            <TicketIcon className="size-5 text-primary" aria-hidden />
+            <LogoMark />
             CronTicket
           </Link>
           <p className="max-w-xs text-sm text-muted-foreground">
