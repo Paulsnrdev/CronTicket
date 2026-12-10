@@ -94,6 +94,7 @@ CronTicket/
 │  │  ├─ cloudinary.ts
 │  │  ├─ email/                   # sendEmail() + React Email templates
 │  │  ├─ ticket-token.ts          # sign / verify QR tokens
+│  │  ├─ qr.ts                    # QR code as one SVG path, for the page and the PDF
 │  │  ├─ money.ts  dates.ts  slug.ts  result.ts  errors.ts  logger.ts
 │  └─ server/
 │     ├─ auth.ts                  # Better Auth config
@@ -524,7 +525,7 @@ Test mode is fine for all of them.
 - **Phase 1 (to run against real services):** Supabase project, Upstash Redis.
 - **Phase 2:** Google OAuth client, Resend (plus a verified sending domain before launch). The first deploy (Phase 3) runs without Resend: production starts without the key, logs the subject of each unsent email and never its links, so sign-up verification and password reset don't work there until the key is added. Restore the startup check in `lib/env.ts` once it is.
 - **Phase 3:** optional Google Maps **Embed** API key (`GOOGLE_MAPS_EMBED_API_KEY`) for the venue map; without it event pages show a "Get directions" link only. Cloudinary moves to Phase 6, when banners and logos are uploaded.
-- **Phase 4:** Paystack test keys, Upstash QStash.
+- **Phase 4:** Paystack test keys (plus the webhook URL `/api/webhooks/paystack`, events `charge.success` and refunds), Upstash QStash (token and both signing keys), and `TICKET_SIGNING_SECRET`, which is generated rather than issued: a separate random value per environment, never changed once tickets exist.
 
 ---
 
@@ -556,6 +557,13 @@ Test mode is fine for all of them.
 - **The result page calls `connection()` first.** It reads the clock and calls Paystack; without it, Cache Components prerenders the page and both are blocked, so it always showed "pending".
 - **Paystack keys:** the app refuses a live secret key (`sk_live_`) outside production.
 - **Testing:** the hold scripts need a real Redis, so `tests/integration/reservations.test.ts` runs against the Upstash database in `.env.local` (throwaway keys, deleted afterwards). CI has no secrets and skips it. From the dev machine the connection to Upstash in Ireland occasionally drops a request ("fetch failed"); rerun before suspecting the code.
+- **Exit criteria, where they're tested:** 200 simultaneous buyers for the last 50 tickets → exactly 50 holds (`reservations.test.ts`); one set of tickets however many times a payment is confirmed, by webhook and result page at once (`fulfilment.test.ts`); late payments: tickets issued if stock remains, a full refund if not (`fulfilment.test.ts`).
+- **Demo data:** the seed gives Afrobeats Under the Stars a presale tier (code `AFROINSIDER`), the promo code `LAGOS10` and the 7-day refund policy; Detty December has the organizer absorbing fees and an 18+ limit; Sunday Praise Concert is free. The seed skips events that already exist, so a database seeded before a change needs the new rows added by hand.
+- **Not built yet:**
+  - refund requests under the 7-day policy (Phase 5/6);
+  - in-app and organizer notifications for a sale (with their phases);
+  - the single-ticket PDF `/api/v1/tickets/:id/pdf` for signed-in attendees (Phase 5);
+  - a cron that resends confirmations left unsent and reconciles inventory (Phase 10).
 
 ---
 
