@@ -4,6 +4,7 @@ const MESSAGES: Record<string, string> = {
   BANNED_USER: "This account has been suspended. Contact support if you think this is a mistake.",
   PASSWORD_TOO_SHORT: "Use at least 8 characters.",
   PASSWORD_TOO_LONG: "Use 128 characters or fewer.",
+  INVALID_PASSWORD: "Your current password is incorrect.",
   // Also arrive as ?error= on the verify-email and reset-password redirects.
   INVALID_TOKEN: "This link is invalid or has already been used. Request a new one.",
   TOKEN_EXPIRED: "This link has expired. Request a new one.",

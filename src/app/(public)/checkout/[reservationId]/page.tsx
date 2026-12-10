@@ -8,6 +8,7 @@ import { PageSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getDb } from "@/db";
+import { getSavedPhone } from "@/features/account/queries";
 import { CheckoutForm } from "@/features/checkout/components/checkout-form";
 import { REFUND_POLICIES } from "@/features/checkout/refund-policy";
 import { promoCodeSchema } from "@/features/checkout/schemas";
@@ -59,6 +60,7 @@ async function Checkout({ params, searchParams }: PageProps<"/checkout/[reservat
   const promo = promoCodeSchema.safeParse((await searchParams).promo);
   const promoCode = promo.success && promo.data ? promo.data : undefined;
   const [quote, user] = await Promise.all([quoteCheckout(db, reservation, promoCode, now), getCurrentUser()]);
+  const phone = user ? await getSavedPhone(db, user.id) : null;
   const appliedCode = quote.promoCodeId ? promoCode : undefined;
   const total = formatMoney(quote.price.totalMinor, reservation.currency);
 
@@ -77,7 +79,7 @@ async function Checkout({ params, searchParams }: PageProps<"/checkout/[reservat
               promoCode={appliedCode ?? null}
               payLabel={quote.price.totalMinor === 0 ? "Get free tickets" : `Pay ${total}`}
               free={quote.price.totalMinor === 0}
-              defaults={{ buyerName: user?.name ?? "", buyerEmail: user?.email ?? "" }}
+              defaults={{ buyerName: user?.name ?? "", buyerEmail: user?.email ?? "", buyerPhone: phone ?? "" }}
             />
           </section>
         </div>

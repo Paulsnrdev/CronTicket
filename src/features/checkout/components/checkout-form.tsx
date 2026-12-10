@@ -15,7 +15,7 @@ type Props = {
   promoCode: string | null;
   payLabel: string;
   free: boolean;
-  defaults: { buyerName: string; buyerEmail: string };
+  defaults: { buyerName: string; buyerEmail: string; buyerPhone: string };
 };
 
 const FIELDS = [
@@ -49,7 +49,7 @@ export function CheckoutForm({ reservationId, promoCode, payLabel, free, default
               autoComplete={field.autoComplete}
               required
               maxLength={field.name === "buyerEmail" ? 254 : 100}
-              defaultValue={state?.values[field.name] ?? (field.name === "buyerPhone" ? "" : defaults[field.name])}
+              defaultValue={state?.values[field.name] ?? defaults[field.name]}
               aria-invalid={Boolean(message)}
               aria-describedby={describedBy}
               className="h-10"

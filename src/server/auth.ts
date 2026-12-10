@@ -113,6 +113,8 @@ export function createAuth(deps: AuthDeps) {
         "/sign-up/email": { window: 60, max: 5 },
         "/request-password-reset": { window: 300, max: 3 },
         "/send-verification-email": { window: 300, max: 3 },
+        // Checks the current password, so it's a guessing target for anyone holding a session.
+        "/change-password": { window: 60, max: 5 },
       },
       customStorage: deps.redis ? redisRateLimitStorage(deps.redis) : undefined,
     },
