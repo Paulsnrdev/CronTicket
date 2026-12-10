@@ -3,7 +3,7 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 import * as schema from "@/db/schema";
 import { AppError } from "@/lib/errors";
-import { slugify, slugSuffix } from "@/lib/slug";
+import { availableSlug } from "@/lib/slug";
 import type { Role } from "@/server/access";
 
 import type { OrganizerRegistrationInput } from "./schemas";
@@ -13,20 +13,6 @@ const { auditLogs, organizerProfiles, users } = schema;
 type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
 type Registrant = { id: string; emailVerified: boolean; role: Role };
-
-async function availableSlug(db: Db, name: string): Promise<string> {
-  const base = slugify(name) || "organizer";
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const candidate = attempt === 0 ? base : `${base}-${slugSuffix()}`;
-    const [taken] = await db
-      .select({ id: organizerProfiles.id })
-      .from(organizerProfiles)
-      .where(eq(organizerProfiles.slug, candidate))
-      .limit(1);
-    if (!taken) return candidate;
-  }
-  throw new AppError("CONFLICT", "Couldn't create a unique profile link. Try a different name.");
-}
 
 // Turns a verified attendee into an organizer: creates the profile and upgrades the role together.
 // The profile starts "unverified"; admins verify organizers before they can be paid out.
@@ -39,7 +25,10 @@ export async function registerOrganizer(db: Db, user: Registrant, input: Organiz
   }
 
   return db.transaction(async (tx) => {
-    const slug = await availableSlug(tx, input.displayName);
+    const slug = await availableSlug(input.displayName, "organizer", async (candidate) => {
+      const [taken] = await tx.select({ id: organizerProfiles.id }).from(organizerProfiles).where(eq(organizerProfiles.slug, candidate)).limit(1);
+      return Boolean(taken);
+    });
     const [profile] = await tx
       .insert(organizerProfiles)
       .values({

@@ -1,0 +1,55 @@
+import { ArrowLeftIcon } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { z } from "zod";
+
+import { PageSkeleton } from "@/components/shared/skeletons";
+import { getDb } from "@/db";
+import { getFeeSettings } from "@/features/checkout/settings";
+import { EventDetailsForm } from "@/features/events/components/event-details-form";
+import { getOrganizerEvent, listEventCategories, toDetailsInput } from "@/features/events/queries";
+import { EVENT_STATUS } from "@/features/events/status";
+import { requireOrganizer } from "@/features/organizers/queries";
+
+export const metadata: Metadata = { title: "Edit event" };
+
+export default function EditEventPage(props: PageProps<"/organizer/events/[eventId]/edit">) {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <EditEvent params={props.params} />
+    </Suspense>
+  );
+}
+
+async function EditEvent({ params }: Pick<PageProps<"/organizer/events/[eventId]/edit">, "params">) {
+  const { organizer } = await requireOrganizer();
+  const id = z.uuid().safeParse((await params).eventId);
+  if (!id.success) notFound();
+  const db = getDb();
+  const [event, categories, feeSettings] = await Promise.all([
+    getOrganizerEvent(db, organizer.id, id.data),
+    listEventCategories(db),
+    getFeeSettings(db),
+  ]);
+  if (!event) notFound();
+  const editable = event.status === "draft" || event.status === "rejected";
+
+  return (
+    <div className="flex max-w-3xl flex-col gap-6">
+      <Link href={`/organizer/events/${event.id}`} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeftIcon className="size-4" aria-hidden />
+        {event.title}
+      </Link>
+      <h1 className="text-3xl font-bold">Edit details</h1>
+      {editable ? (
+        <EventDetailsForm categories={categories} feeSettings={feeSettings} defaultValues={toDetailsInput(event)} eventId={event.id} />
+      ) : (
+        <p className="rounded-xl border p-6 text-muted-foreground">
+          {EVENT_STATUS[event.status].label}: this event can&apos;t be edited right now. {EVENT_STATUS[event.status].detail}
+        </p>
+      )}
+    </div>
+  );
+}

@@ -11,7 +11,7 @@ type FormFieldProps<T extends FieldValues> = {
   name: FieldPath<T>;
   label: string;
   description?: string;
-  type?: "text" | "email" | "password" | "tel";
+  type?: "text" | "email" | "password" | "tel" | "url" | "date" | "time";
   autoComplete?: string;
   multiline?: boolean;
 };

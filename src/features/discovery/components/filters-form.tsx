@@ -5,13 +5,10 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { POPULAR_CITIES, STATES } from "@/lib/nigeria";
 
 import { WHEN_OPTIONS, type EventFilters } from "../filters";
-
-// Native selects: they work before JavaScript loads and use the phone's own picker.
-const selectClass =
-  "h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30";
 
 type FiltersFormProps = {
   filters: EventFilters;
@@ -49,36 +46,36 @@ export function FiltersForm({ filters, categories, idPrefix }: FiltersFormProps)
       </Group>
 
       <Group label="State" htmlFor={id("state")}>
-        <select id={id("state")} name="state" defaultValue={filters.state ?? ""} className={selectClass}>
+        <NativeSelect id={id("state")} name="state" defaultValue={filters.state ?? ""}>
           <option value="">Any state</option>
           {STATES.map((state) => (
             <option key={state} value={state}>
               {state}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </Group>
 
       <Group label="Category" htmlFor={id("category")}>
-        <select id={id("category")} name="category" defaultValue={filters.category ?? ""} className={selectClass}>
+        <NativeSelect id={id("category")} name="category" defaultValue={filters.category ?? ""}>
           <option value="">All categories</option>
           {categories.map((category) => (
             <option key={category.slug} value={category.slug}>
               {category.name}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </Group>
 
       <Group label="When" htmlFor={id("when")}>
-        <select id={id("when")} name="when" defaultValue={filters.when ?? ""} className={selectClass}>
+        <NativeSelect id={id("when")} name="when" defaultValue={filters.when ?? ""}>
           <option value="">Any date</option>
           {Object.entries(WHEN_OPTIONS).map(([value, label]) => (
             <option key={value} value={value}>
               {label}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </Group>
 
       <Group label="Or a specific date" htmlFor={id("date")}>
