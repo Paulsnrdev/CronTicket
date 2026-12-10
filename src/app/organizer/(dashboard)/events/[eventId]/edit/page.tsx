@@ -10,6 +10,7 @@ import { getDb } from "@/db";
 import { getFeeSettings } from "@/features/checkout/settings";
 import { EventDetailsForm } from "@/features/events/components/event-details-form";
 import { getOrganizerEvent, listEventCategories, toDetailsInput } from "@/features/events/queries";
+import { soldUnits } from "@/features/events/service";
 import { EVENT_STATUS } from "@/features/events/status";
 import { requireOrganizer } from "@/features/organizers/queries";
 
@@ -34,7 +35,8 @@ async function EditEvent({ params }: Pick<PageProps<"/organizer/events/[eventId]
     getFeeSettings(db),
   ]);
   if (!event) notFound();
-  const editable = event.status === "draft" || event.status === "rejected";
+  const editable = event.status === "draft" || event.status === "rejected" || event.status === "published";
+  const locked = event.status === "published" && (await soldUnits(db, event.id)) > 0;
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
@@ -44,7 +46,7 @@ async function EditEvent({ params }: Pick<PageProps<"/organizer/events/[eventId]
       </Link>
       <h1 className="text-3xl font-bold">Edit details</h1>
       {editable ? (
-        <EventDetailsForm categories={categories} feeSettings={feeSettings} defaultValues={toDetailsInput(event)} eventId={event.id} />
+        <EventDetailsForm categories={categories} feeSettings={feeSettings} defaultValues={toDetailsInput(event)} eventId={event.id} locked={locked} />
       ) : (
         <p className="rounded-xl border p-6 text-muted-foreground">
           {EVENT_STATUS[event.status].label}: this event can&apos;t be edited right now. {EVENT_STATUS[event.status].detail}

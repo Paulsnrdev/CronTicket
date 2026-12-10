@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { events, orders, tickets, ticketTransfers, users } from "@/db/schema";
+import { events, orders, tickets, ticketTiers, ticketTransfers, users } from "@/db/schema";
 import { getOrderWithTickets } from "@/features/orders/queries";
 import { listTransferHistory } from "@/features/transfers/queries";
 import { acceptTransfer, cancelTransfer, startTransfer } from "@/features/transfers/service";
@@ -87,7 +87,7 @@ describe("ticket transfers", () => {
     expect(await errorCode(cancelTransfer(db, { userId: s.sender.id, transferId: (await db.select().from(ticketTransfers).where(eq(ticketTransfers.ticketId, s.ticket.id)))[0].id }))).toBe("CONFLICT");
   });
 
-  it("refuses unverified senders, sending to yourself, a second open transfer, and used tickets", async () => {
+  it("refuses unverified senders, sending to yourself, a second open transfer, used tickets and non-transferable types", async () => {
     const unverified = await setup({ senderVerified: false });
     expect(await errorCode(startTransfer(db, unverified.deps, { userId: unverified.sender.id, ticketId: unverified.ticket.id, toEmail: unverified.recipient.email }, now))).toBe("FORBIDDEN");
 
@@ -103,6 +103,11 @@ describe("ticket transfers", () => {
     const started = await setup();
     await db.update(events).set({ startsAt: new Date(now.getTime() - 1000) }).where(eq(events.id, started.event.id));
     expect(await errorCode(startTransfer(db, started.deps, { userId: started.sender.id, ticketId: started.ticket.id, toEmail: started.recipient.email }, now))).toBe("CONFLICT");
+
+    const locked = await setup();
+    await db.update(ticketTiers).set({ isTransferable: false }).where(eq(ticketTiers.id, locked.ticket.tierId));
+    expect(await errorCode(startTransfer(db, locked.deps, { userId: locked.sender.id, ticketId: locked.ticket.id, toEmail: locked.recipient.email }, now))).toBe("CONFLICT");
+    expect(locked.sent).toHaveLength(0);
 
     // Someone else's ticket looks like no ticket at all.
     expect(await errorCode(startTransfer(db, s.deps, { userId: s.recipient.id, ticketId: s.ticket.id, toEmail: "x@example.com" }, now))).toBe("NOT_FOUND");

@@ -7,10 +7,10 @@ import { useForm, useWatch, type UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
 
 import { FormAlert } from "@/components/shared/form-alert";
+import { RadioCards, SelectField } from "@/components/shared/form-controls";
 import { FormField } from "@/components/shared/form-field";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
-import { NativeSelect } from "@/components/ui/native-select";
+import { FieldGroup } from "@/components/ui/field";
 import { REFUND_POLICIES } from "@/features/checkout/refund-policy";
 import type { FeeSettings } from "@/features/checkout/settings";
 import { EVENT_TIMEZONES } from "@/lib/dates";
@@ -52,11 +52,13 @@ type Props = {
   defaultValues: EventDetailsInput;
   // Editing an existing event; without it the form creates a draft.
   eventId?: string;
+  // A live event with sales: the date, place and policies are shown but can't change.
+  locked?: boolean;
 };
 
 // The event wizard's first four steps. Each "Next" checks only that step's fields; saving checks
 // everything again on the server. Editing opens with every step reachable.
-export function EventDetailsForm({ categories, feeSettings, defaultValues, eventId }: Props) {
+export function EventDetailsForm({ categories, feeSettings, defaultValues, eventId, locked = false }: Props) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [reached, setReached] = useState(eventId ? DETAILS_STEPS.length - 1 : 0);
@@ -124,9 +126,9 @@ export function EventDetailsForm({ categories, feeSettings, defaultValues, event
       <div className="rounded-xl border p-4 sm:p-6">
         <h2 className="mb-6 text-xl font-semibold">{DETAILS_STEPS[step].title}</h2>
         {step === 0 && <BasicsStep form={form} categories={categories} />}
-        {step === 1 && <DateStep form={form} />}
-        {step === 2 && <LocationStep form={form} />}
-        {step === 3 && <PoliciesStep form={form} feeSettings={feeSettings} />}
+        {step === 1 && (locked ? <LockedDate values={defaultValues} /> : <DateStep form={form} />)}
+        {step === 2 && <LocationStep form={form} locked={locked} />}
+        {step === 3 && (locked ? <LockedPolicies values={defaultValues} /> : <PoliciesStep form={form} feeSettings={feeSettings} />)}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -208,11 +210,18 @@ function DateStep({ form }: { form: Form }) {
   );
 }
 
-function LocationStep({ form }: { form: Form }) {
+function LocationStep({ form, locked }: { form: Form; locked: boolean }) {
   const format = useWatch({ control: form.control, name: "format" });
+  const values = form.getValues();
   return (
     <FieldGroup>
-      <RadioCards
+      {locked && (
+        <Fixed>
+          {format === "online" ? "Online event." : `In person, in ${values.city}, ${values.state}.`} The venue name, address,
+          map pin and joining link can still be corrected.
+        </Fixed>
+      )}
+      {!locked && <RadioCards
         form={form}
         name="format"
         legend="Where is it?"
@@ -220,12 +229,12 @@ function LocationStep({ form }: { form: Form }) {
           { value: "physical", title: "In person", detail: "At a venue." },
           { value: "online", title: "Online", detail: "A livestream or video call." },
         ]}
-      />
+      />}
       {format === "physical" ? (
         <>
           <FormField control={form.control} name="venueName" label="Venue name" />
           <FormField control={form.control} name="address" label="Street address" autoComplete="street-address" />
-          <div className="grid gap-4 sm:grid-cols-2">
+          {!locked && <div className="grid gap-4 sm:grid-cols-2">
             <FormField control={form.control} name="city" label="City" autoComplete="address-level2" />
             <SelectField form={form} name="state" label="State">
               <option value="">Choose a state</option>
@@ -235,7 +244,7 @@ function LocationStep({ form }: { form: Form }) {
                 </option>
               ))}
             </SelectField>
-          </div>
+          </div>}
           <FormField
             control={form.control}
             name="mapLink"
@@ -289,49 +298,30 @@ function PoliciesStep({ form, feeSettings }: { form: Form; feeSettings: FeeSetti
   );
 }
 
-function SelectField({ form, name, label, hint, children }: { form: Form; name: FieldName; label: string; hint?: string; children: ReactNode }) {
-  const error = form.formState.errors[name]?.message;
-  const describedBy = error ? `${name}-error` : hint ? `${name}-hint` : undefined;
+function Fixed({ children }: { children: ReactNode }) {
   return (
-    <Field data-invalid={Boolean(error)}>
-      <FieldLabel htmlFor={name}>{label}</FieldLabel>
-      <NativeSelect id={name} aria-invalid={Boolean(error)} aria-describedby={describedBy} {...form.register(name)}>
-        {children}
-      </NativeSelect>
-      {hint && !error && <FieldDescription id={`${name}-hint`}>{hint}</FieldDescription>}
-      {error && <FieldError id={`${name}-error`}>{error}</FieldError>}
-    </Field>
+    <div className="rounded-lg bg-muted/50 p-4 text-sm">
+      <p className="font-medium">Fixed: tickets have sold</p>
+      <p className="mt-1 text-muted-foreground">{children}</p>
+    </div>
   );
 }
 
-function RadioCards({
-  form,
-  name,
-  legend,
-  options,
-}: {
-  form: Form;
-  name: FieldName;
-  legend: string;
-  options: { value: string; title: string; detail: string }[];
-}) {
+function LockedDate({ values }: { values: EventDetailsInput }) {
+  const zone = EVENT_TIMEZONES.find((z) => z.value === values.timezone)?.label ?? values.timezone;
   return (
-    <FieldSet>
-      <FieldLegend variant="label">{legend}</FieldLegend>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {options.map((option) => (
-          <label
-            key={option.value}
-            className="flex cursor-pointer gap-3 rounded-lg border p-3 text-sm has-checked:border-primary has-checked:bg-primary/5"
-          >
-            <input type="radio" value={option.value} {...form.register(name)} className="mt-0.5 size-4 shrink-0 accent-primary" />
-            <span className="flex flex-col gap-0.5">
-              <span className="font-medium">{option.title}</span>
-              <span className="text-muted-foreground">{option.detail}</span>
-            </span>
-          </label>
-        ))}
-      </div>
-    </FieldSet>
+    <Fixed>
+      Starts {values.startDate} at {values.startTime}, ends {values.endDate} at {values.endTime} ({zone}). To move the event,
+      contact support: buyers have to be told.
+    </Fixed>
+  );
+}
+
+function LockedPolicies({ values }: { values: EventDetailsInput }) {
+  return (
+    <Fixed>
+      {values.feeBearer === "buyer" ? "Buyers pay the CronTicket fee." : "You pay the CronTicket fee."}{" "}
+      {REFUND_POLICIES[values.refundPolicy].title}. {values.minAge ? `${values.minAge}+ only.` : "No age limit."}
+    </Fixed>
   );
 }

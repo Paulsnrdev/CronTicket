@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { bookingReservations, events, orders, ticketTiers } from "@/db/schema";
-import { availableUnits, reserveHold } from "@/features/reservations/inventory";
+import { adjustAvailable, availableUnits, reserveHold } from "@/features/reservations/inventory";
 import { hashPresaleCode } from "@/features/reservations/presale";
 import { HOLD_MS, releaseReservation, reserveTickets } from "@/features/reservations/service";
 
@@ -104,6 +104,19 @@ describe.skipIf(!url || !token)("ticket reservations (Upstash Redis)", () => {
     await reserve(ids, 5);
 
     expect(await errorCode(reserve(ids, 1))).toBe("CONFLICT");
+  });
+
+  it("moves the counter when an organizer changes the quantity, but never below what's held", async () => {
+    const ids = await publishedTier(5);
+    expect(await adjustAvailable(redis, ids.eventId, ids.tierId, 3)).toBe("absent");
+    await reserve(ids, 4);
+
+    expect(await adjustAvailable(redis, ids.eventId, ids.tierId, 10)).toBe("ok");
+    expect(await left(ids)).toBe(11);
+    expect(await adjustAvailable(redis, ids.eventId, ids.tierId, -12)).toBe("short");
+    expect(await left(ids)).toBe(11);
+    expect(await adjustAvailable(redis, ids.eventId, ids.tierId, -11)).toBe("ok");
+    expect(await left(ids)).toBe(0);
   });
 
   it("gives stock back once when released", async () => {

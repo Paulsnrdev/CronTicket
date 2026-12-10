@@ -139,3 +139,22 @@ export async function availableUnits(
   return available;
 }
 
+
+// An organizer changing a live tier's quantity: moves the counter by the difference, refusing
+// to take it below zero (that stock is already in someone's cart). ARGV: prefix, tierId, delta.
+const ADJUST = `
+local avail = ARGV[1] .. 'avail:' .. ARGV[2]
+local left = redis.call('GET', avail)
+if not left then return 'absent' end
+if tonumber(left) + tonumber(ARGV[3]) < 0 then return 'short' end
+redis.call('INCRBY', avail, ARGV[3])
+return 'ok'
+`;
+
+// "absent": no counter yet, so the next reservation builds it from Postgres and nothing needs
+// moving; "short": the change would take away stock that's currently held.
+export type AdjustResult = "ok" | "short" | "absent";
+
+export async function adjustAvailable(redis: Redis, eventId: string, tierId: string, delta: number): Promise<AdjustResult> {
+  return redis.eval<string[], AdjustResult>(ADJUST, [], [prefix(eventId), tierId, String(delta)]);
+}

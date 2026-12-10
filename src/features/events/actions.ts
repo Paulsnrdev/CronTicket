@@ -1,25 +1,16 @@
 "use server";
 
+import { refresh, updateTag } from "next/cache";
 import { z } from "zod";
 
 import { getDb } from "@/db";
-import { getOrganizerProfileForUser } from "@/features/organizers/queries";
+import { EVENTS_TAG, eventTag } from "@/features/discovery/queries";
+import { currentOrganizer } from "@/features/organizers/current";
 import { rateLimit } from "@/lib/rate-limit";
 import { fail, ok, toResult, type Result } from "@/lib/result";
-import { getCurrentUser } from "@/server/session";
 
 import { eventDetailsSchema } from "./schemas";
-import { createEventDraft, updateEventDetails } from "./service";
-
-// The organizer acting, from the session: the event's owner is never taken from the request.
-async function currentOrganizer() {
-  const user = await getCurrentUser();
-  if (!user) return fail("UNAUTHENTICATED", "Sign in to continue.");
-  if (user.role !== "organizer") return fail("FORBIDDEN", "Only organizers can manage events.");
-  const profile = await getOrganizerProfileForUser(user.id);
-  if (!profile) return fail("FORBIDDEN", "Only organizers can manage events.");
-  return { user, organizerId: profile.id };
-}
+import { copyEventWeekly, createEventDraft, submitEventForReview, updateEventDetails, withdrawEventFromReview } from "./service";
 
 function parseDetails(raw: unknown) {
   const parsed = eventDetailsSchema.safeParse(raw);
@@ -53,8 +44,61 @@ export async function updateEventDetailsAction(eventId: unknown, raw: unknown): 
   if (details.failure) return details.failure;
 
   try {
-    await updateEventDetails(getDb(), organizer.organizerId, id.data, details.data, new Date());
+    const { slug, live } = await updateEventDetails(getDb(), organizer.organizerId, id.data, details.data, new Date());
+    // A live event's page is cached: show the change on the next visit.
+    if (live) {
+      updateTag(EVENTS_TAG);
+      updateTag(eventTag(slug));
+    }
     return ok(null);
+  } catch (error) {
+    return toResult(error);
+  }
+}
+
+export async function submitEventForReviewAction(eventId: string): Promise<Result<null>> {
+  const organizer = await currentOrganizer();
+  if ("ok" in organizer) return organizer;
+  const id = z.uuid().safeParse(eventId);
+  if (!id.success) return fail("NOT_FOUND", "Event not found.");
+
+  try {
+    await submitEventForReview(getDb(), organizer.user.id, organizer.organizerId, id.data, new Date());
+  } catch (error) {
+    return toResult(error);
+  }
+  refresh();
+  return ok(null);
+}
+
+export async function withdrawEventFromReviewAction(eventId: string): Promise<Result<null>> {
+  const organizer = await currentOrganizer();
+  if ("ok" in organizer) return organizer;
+  const id = z.uuid().safeParse(eventId);
+  if (!id.success) return fail("NOT_FOUND", "Event not found.");
+
+  try {
+    await withdrawEventFromReview(getDb(), organizer.user.id, organizer.organizerId, id.data);
+  } catch (error) {
+    return toResult(error);
+  }
+  refresh();
+  return ok(null);
+}
+
+export async function copyEventWeeklyAction(eventId: string, weeks: number): Promise<Result<{ created: number }>> {
+  const organizer = await currentOrganizer();
+  if ("ok" in organizer) return organizer;
+  const id = z.uuid().safeParse(eventId);
+  if (!id.success) return fail("NOT_FOUND", "Event not found.");
+  if (!(await rateLimit("event-copy", organizer.user.id, 20, "1 h"))) {
+    return fail("RATE_LIMITED", "You've copied a lot of events in the last hour. Try again later.");
+  }
+
+  try {
+    const created = await copyEventWeekly(getDb(), organizer.organizerId, id.data, weeks);
+    refresh();
+    return ok({ created });
   } catch (error) {
     return toResult(error);
   }

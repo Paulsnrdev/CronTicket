@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 import * as schema from "@/db/schema";
@@ -47,6 +47,15 @@ export async function getOrganizerEvent(db: Db, organizerId: string, eventId: st
     .from(events)
     .where(and(eq(events.id, eventId), eq(events.organizerId, organizerId)));
   return event ?? null;
+}
+
+// The other dates of a weekly series, soonest first.
+export async function listSeriesEvents(db: Db, organizerId: string, seriesId: string, exceptId: string) {
+  return db
+    .select({ id: events.id, status: events.status, startsAt: events.startsAt, endsAt: events.endsAt, timezone: events.timezone })
+    .from(events)
+    .where(and(eq(events.organizerId, organizerId), eq(events.seriesId, seriesId), ne(events.id, exceptId)))
+    .orderBy(asc(events.startsAt));
 }
 
 type EventRow = NonNullable<Awaited<ReturnType<typeof getOrganizerEvent>>>;

@@ -6,8 +6,9 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
-type FormFieldProps<T extends FieldValues> = {
-  control: Control<T>;
+// U is what the schema turns the values into (e.g. "5000" → 500000 kobo), when that differs.
+type FormFieldProps<T extends FieldValues, U extends FieldValues = T> = {
+  control: Control<T, unknown, U>;
   name: FieldPath<T>;
   label: string;
   description?: string;
@@ -17,7 +18,7 @@ type FormFieldProps<T extends FieldValues> = {
 };
 
 // A labelled input wired to React Hook Form, with its validation message announced to screen readers.
-export function FormField<T extends FieldValues>({
+export function FormField<T extends FieldValues, U extends FieldValues = T>({
   control,
   name,
   label,
@@ -25,7 +26,7 @@ export function FormField<T extends FieldValues>({
   type = "text",
   autoComplete,
   multiline = false,
-}: FormFieldProps<T>) {
+}: FormFieldProps<T, U>) {
   return (
     <Controller
       control={control}

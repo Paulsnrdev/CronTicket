@@ -1,12 +1,19 @@
 import { randomUUID } from "node:crypto";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { categories, events } from "@/db/schema";
-import { getOrganizerEvent, listOrganizerEvents, toDetailsInput } from "@/features/events/queries";
+import { auditLogs, categories, events, ticketTiers } from "@/db/schema";
+import { getEventPreview } from "@/features/discovery/data";
+import { getOrganizerEvent, listOrganizerEvents, listSeriesEvents, toDetailsInput } from "@/features/events/queries";
 import { eventDetailsSchema, type EventDetailsInput } from "@/features/events/schemas";
-import { createEventDraft, updateEventDetails } from "@/features/events/service";
+import {
+  copyEventWeekly,
+  createEventDraft,
+  submitEventForReview,
+  updateEventDetails,
+  withdrawEventFromReview,
+} from "@/features/events/service";
 
 import { createOrganizer } from "../helpers/factories";
 import { createTestDb, type TestDb } from "../helpers/test-db";
@@ -142,5 +149,125 @@ describe("editing", () => {
     const listed = await listOrganizerEvents(db, owner.id);
     expect(listed).toHaveLength(1);
     expect(listed[0]).toMatchObject({ status: "draft", sold: 0, capacity: 0 });
+  });
+});
+
+// An event with one ticket type, as the organizer would set it up.
+async function eventWithTier(visibility: "public" | "hidden" = "public", overrides: Partial<EventDetailsInput> = {}) {
+  const organizer = await createOrganizer(db);
+  const { id } = await createEventDraft(db, organizer.id, parse(overrides), now);
+  const [tier] = await db
+    .insert(ticketTiers)
+    .values({
+      eventId: id,
+      name: "Regular",
+      priceMinor: 500_000,
+      quantity: 100,
+      visibility,
+      salesStartAt: new Date("2027-01-01T08:00:00Z"),
+      salesEndAt: new Date("2027-02-20T17:00:00Z"),
+    })
+    .returning();
+  return { organizer, id, tier };
+}
+
+const auditActions = async (eventId: string) =>
+  (await db.select({ action: auditLogs.action }).from(auditLogs).where(and(eq(auditLogs.targetType, "event"), eq(auditLogs.targetId, eventId)))).map(
+    (row) => row.action,
+  );
+
+describe("submitting for review", () => {
+  it("needs a ticket type buyers can see, then waits for an admin; withdrawing makes it a draft again", async () => {
+    const hidden = await eventWithTier("hidden");
+    expect(await errorCode(submitEventForReview(db, hidden.organizer.userId, hidden.organizer.id, hidden.id, now))).toBe("CONFLICT");
+
+    const { organizer, id } = await eventWithTier();
+    const other = await createOrganizer(db);
+    expect(await errorCode(submitEventForReview(db, other.userId, other.id, id, now))).toBe("NOT_FOUND");
+
+    await submitEventForReview(db, organizer.userId, organizer.id, id, now);
+    expect((await getOrganizerEvent(db, organizer.id, id))?.status).toBe("pending_review");
+    expect(await errorCode(submitEventForReview(db, organizer.userId, organizer.id, id, now))).toBe("CONFLICT");
+
+    await withdrawEventFromReview(db, organizer.userId, organizer.id, id);
+    expect((await getOrganizerEvent(db, organizer.id, id))?.status).toBe("draft");
+    expect(await errorCode(withdrawEventFromReview(db, organizer.userId, organizer.id, id))).toBe("CONFLICT");
+    expect(await auditActions(id)).toEqual(["event.submitted", "event.withdrawn"]);
+  });
+
+  it("refuses an event whose date has passed", async () => {
+    const { organizer, id } = await eventWithTier();
+    const later = new Date("2027-02-21T00:00:00Z");
+    expect(await errorCode(submitEventForReview(db, organizer.userId, organizer.id, id, later))).toBe("CONFLICT");
+  });
+});
+
+describe("editing a live event", () => {
+  it("keeps the date, place and policies fixed once tickets have sold, but not the wording", async () => {
+    const { organizer, id, tier } = await eventWithTier();
+    await db.update(events).set({ status: "published" }).where(eq(events.id, id));
+
+    // Before any sales, everything can still change.
+    expect(await updateEventDetails(db, organizer.id, id, parse({ startTime: "18:00" }), now)).toMatchObject({ live: true });
+
+    await db.update(ticketTiers).set({ soldCount: 3 }).where(eq(ticketTiers.id, tier.id));
+    const refused = await updateEventDetails(db, organizer.id, id, parse({ startTime: "20:00", refundPolicy: "no_refunds", city: "Abuja", state: "FCT" }), now).then(
+      () => null,
+      (error: { fields?: Record<string, string[]> }) => Object.keys(error.fields ?? {}).sort(),
+    );
+    expect(refused).toEqual(["city", "refundPolicy", "startDate", "startTime", "state"]);
+
+    await updateEventDetails(db, organizer.id, id, parse({ startTime: "18:00", title: "Lagos Jazz Evening: Encore", venueName: "Muri Okunola Park, Gate B" }), now);
+    expect(await getOrganizerEvent(db, organizer.id, id)).toMatchObject({ title: "Lagos Jazz Evening: Encore", startsAt: new Date("2027-02-20T17:00:00Z") });
+  });
+});
+
+describe("repeating weekly", () => {
+  it("copies the event and its ticket types as drafts, a week apart, with nothing sold", async () => {
+    const { organizer, id, tier } = await eventWithTier();
+    await db.update(ticketTiers).set({ soldCount: 7 }).where(eq(ticketTiers.id, tier.id));
+    await db.update(events).set({ status: "published" }).where(eq(events.id, id));
+
+    expect(await copyEventWeekly(db, organizer.id, id, 2)).toBe(2);
+    const source = await getOrganizerEvent(db, organizer.id, id);
+    const copies = await listSeriesEvents(db, organizer.id, source!.seriesId!, id);
+    expect(copies.map((c) => [c.status, c.startsAt.toISOString()])).toEqual([
+      ["draft", "2027-02-27T18:00:00.000Z"],
+      ["draft", "2027-03-06T18:00:00.000Z"],
+    ]);
+    const [copiedTier] = await db.select().from(ticketTiers).where(eq(ticketTiers.eventId, copies[0].id));
+    expect(copiedTier).toMatchObject({
+      name: "Regular",
+      priceMinor: 500_000,
+      soldCount: 0,
+      salesStartAt: new Date("2027-01-08T08:00:00Z"),
+      salesEndAt: new Date("2027-02-27T17:00:00Z"),
+    });
+
+    // Running it again only fills the weeks that are missing.
+    expect(await copyEventWeekly(db, organizer.id, id, 3)).toBe(1);
+    expect(await listSeriesEvents(db, organizer.id, source!.seriesId!, id)).toHaveLength(3);
+    expect(await errorCode(copyEventWeekly(db, organizer.id, id, 13))).toBe("VALIDATION_ERROR");
+    const other = await createOrganizer(db);
+    expect(await errorCode(copyEventWeekly(db, other.id, id, 1))).toBe("NOT_FOUND");
+  });
+
+  it("keeps the local start time across a clock change", async () => {
+    const { organizer, id } = await eventWithTier("public", { timezone: "Europe/London", startDate: "2027-03-20", endDate: "2027-03-20" });
+    await copyEventWeekly(db, organizer.id, id, 1);
+    const source = await getOrganizerEvent(db, organizer.id, id);
+    const [copy] = await listSeriesEvents(db, organizer.id, source!.seriesId!, id);
+    // 7pm GMT, then 7pm BST after the clocks go forward on 28 March.
+    expect(source!.startsAt.toISOString()).toBe("2027-03-20T19:00:00.000Z");
+    expect(copy.startsAt.toISOString()).toBe("2027-03-27T19:00:00.000Z");
+  });
+});
+
+describe("the preview", () => {
+  it("shows the organizer their own unpublished event and nobody else", async () => {
+    const { organizer, id } = await eventWithTier();
+    const other = await createOrganizer(db);
+    expect((await getEventPreview(db, organizer.id, id, now))?.title).toBe("Lagos Jazz Evening");
+    expect(await getEventPreview(db, other.id, id, now)).toBeNull();
   });
 });

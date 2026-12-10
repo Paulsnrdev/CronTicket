@@ -39,8 +39,9 @@ const range = (from: number, to: number) => Array.from({ length: to - from + 1 }
 // The ticket list beside (desktop) or below (mobile) the event details. The event page is cached,
 // so live availability streams in behind its own boundary; until it arrives the list shows the
 // cached counts with the form disabled.
-export function TicketPanel({ event }: { event: PublicEvent }) {
-  const closed = event.badges.includes("cancelled") || event.badges.includes("ended");
+// A preview (the organizer's draft) lists the tickets without live stock or a way to buy.
+export function TicketPanel({ event, preview = false }: { event: PublicEvent; preview?: boolean }) {
+  const closed = preview || event.badges.includes("cancelled") || event.badges.includes("ended");
 
   return (
     <section id="tickets" aria-labelledby="tickets-heading" className="scroll-mt-20 rounded-xl bg-card p-5 ring-1 ring-foreground/10">

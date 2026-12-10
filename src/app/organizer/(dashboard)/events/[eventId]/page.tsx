@@ -1,19 +1,24 @@
-import { ArrowLeftIcon, PencilIcon } from "lucide-react";
+import { ArrowLeftIcon, EyeIcon, PencilIcon, TicketIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
+import { ActionButton } from "@/components/shared/action-button";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { REFUND_POLICIES } from "@/features/checkout/refund-policy";
+import { submitEventForReviewAction, withdrawEventFromReviewAction } from "@/features/events/actions";
+import { RepeatWeekly } from "@/features/events/components/repeat-weekly";
 import { EventStatusBadge } from "@/features/events/components/status-badge";
-import { getOrganizerEvent } from "@/features/events/queries";
+import { getOrganizerEvent, listSeriesEvents } from "@/features/events/queries";
 import { EVENT_STATUS } from "@/features/events/status";
 import { requireOrganizer } from "@/features/organizers/queries";
+import { listEventTiers } from "@/features/ticket-tiers/queries";
 import { EVENT_TIMEZONES, formatEventRange } from "@/lib/dates";
+import { formatMoney } from "@/lib/money";
 
 export const metadata: Metadata = { title: "Event" };
 
@@ -29,9 +34,12 @@ async function Event({ params }: Pick<PageProps<"/organizer/events/[eventId]">, 
   const { organizer } = await requireOrganizer();
   const id = z.uuid().safeParse((await params).eventId);
   if (!id.success) notFound();
-  const event = await getOrganizerEvent(getDb(), organizer.id, id.data);
+  const db = getDb();
+  const [event, tiers] = await Promise.all([getOrganizerEvent(db, organizer.id, id.data), listEventTiers(db, organizer.id, id.data)]);
   if (!event) notFound();
-  const editable = event.status === "draft" || event.status === "rejected";
+  const series = event.seriesId ? await listSeriesEvents(db, organizer.id, event.seriesId, event.id) : [];
+  const editable = event.status === "draft" || event.status === "rejected" || event.status === "published";
+  const canSubmit = event.status === "draft" || event.status === "rejected";
   const timezone = EVENT_TIMEZONES.find((zone) => zone.value === event.timezone)?.label ?? event.timezone;
 
   return (
@@ -44,6 +52,32 @@ async function Event({ params }: Pick<PageProps<"/organizer/events/[eventId]">, 
         <EventStatusBadge status={event.status} />
         <h1 className="text-3xl font-bold">{event.title}</h1>
         <p className="text-sm text-muted-foreground">{EVENT_STATUS[event.status].detail}</p>
+      </div>
+
+      <div className="flex flex-wrap items-start gap-3">
+        <Button asChild variant="outline">
+          <Link href={`/organizer/events/${event.id}/preview`}>
+            <EyeIcon aria-hidden />
+            Preview
+          </Link>
+        </Button>
+        {canSubmit && (
+          <ActionButton
+            action={submitEventForReviewAction.bind(null, event.id)}
+            label="Submit for review"
+            pendingLabel="Submitting…"
+            success="Submitted. We'll email you once it's reviewed."
+          />
+        )}
+        {event.status === "pending_review" && (
+          <ActionButton
+            action={withdrawEventFromReviewAction.bind(null, event.id)}
+            label="Withdraw to edit"
+            pendingLabel="Withdrawing…"
+            confirm="Withdraw this event from review? You'll need to submit it again."
+            variant="outline"
+          />
+        )}
       </div>
 
       <section className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6">
@@ -79,10 +113,63 @@ async function Event({ params }: Pick<PageProps<"/organizer/events/[eventId]">, 
         </dl>
       </section>
 
-      <section className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground sm:p-6">
-        <h2 className="mb-1 text-base font-semibold text-foreground">Tickets</h2>
-        Ticket setup, preview and submitting for review come next.
+      <section className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6">
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="text-xl font-semibold">Tickets</h2>
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/organizer/events/${event.id}/tickets`}>
+              <TicketIcon aria-hidden />
+              {editable ? "Manage" : "View"}
+            </Link>
+          </Button>
+        </div>
+        {tiers.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No ticket types yet. Add at least one before you submit.</p>
+        ) : (
+          <ul className="flex flex-col gap-2 text-sm">
+            {tiers.map((tier) => (
+              <li key={tier.id} className="flex flex-wrap justify-between gap-x-4">
+                <span className="font-medium">
+                  {tier.name} · {tier.priceMinor === 0 ? "Free" : formatMoney(tier.priceMinor)}
+                </span>
+                <span className="text-muted-foreground">
+                  {tier.soldCount.toLocaleString("en-NG")} / {tier.quantity.toLocaleString("en-NG")} sold
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
+
+      {event.status !== "cancelled" && (
+        <section className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6">
+          <div>
+            <h2 className="text-xl font-semibold">Repeat weekly</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Copies this event and its ticket types to the same day and time in later weeks. Each copy is a draft you submit on its own.
+            </p>
+          </div>
+          <RepeatWeekly eventId={event.id} />
+          {series.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold">Other dates</h3>
+              <ul className="flex flex-col divide-y rounded-lg border text-sm">
+                {series.map((date) => (
+                  <li key={date.id}>
+                    <Link
+                      href={`/organizer/events/${date.id}`}
+                      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 hover:bg-muted"
+                    >
+                      {formatEventRange(date.startsAt, date.endsAt, date.timezone)}
+                      <EventStatusBadge status={date.status} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

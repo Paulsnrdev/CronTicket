@@ -178,7 +178,16 @@ export type TierDetail = TierForSummary & {
 };
 
 // Published or cancelled (ticket holders still need the page). Anything else is not public.
-export async function getPublicEvent(db: Db, slug: string, now: Date) {
+export function getPublicEvent(db: Db, slug: string, now: Date) {
+  return loadEvent(db, and(eq(events.slug, slug), inArray(events.status, ["published", "cancelled"])), now);
+}
+
+// An organizer's own event as the public page would show it, whatever its status.
+export function getEventPreview(db: Db, organizerId: string, eventId: string, now: Date) {
+  return loadEvent(db, and(eq(events.id, eventId), eq(events.organizerId, organizerId)), now);
+}
+
+async function loadEvent(db: Db, which: SQL | undefined, now: Date) {
   const [row] = await db
     .select({
       ...cardColumns,
@@ -200,7 +209,7 @@ export async function getPublicEvent(db: Db, slug: string, now: Date) {
     .from(events)
     .innerJoin(categories, eq(categories.id, events.categoryId))
     .innerJoin(organizerProfiles, eq(organizerProfiles.id, events.organizerId))
-    .where(and(eq(events.slug, slug), inArray(events.status, ["published", "cancelled"])))
+    .where(which)
     .limit(1);
   if (!row) return null;
 

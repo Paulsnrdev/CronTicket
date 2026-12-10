@@ -11,7 +11,7 @@ import { formatDate, formatEventRange, formatTime } from "@/lib/dates";
 import { ticketTransferMessage, type EmailMessage } from "@/lib/email/templates";
 import { AppError } from "@/lib/errors";
 
-const { events, orderItems, tickets, ticketTransfers, users } = schema;
+const { events, orderItems, tickets, ticketTiers, ticketTransfers, users } = schema;
 
 type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
@@ -41,11 +41,13 @@ export async function startTransfer(
       status: tickets.status,
       checkedInAt: tickets.checkedInAt,
       tierName: orderItems.tierName,
+      transferable: ticketTiers.isTransferable,
       event: { title: events.title, startsAt: events.startsAt, endsAt: events.endsAt, timezone: events.timezone },
     })
     .from(tickets)
     .innerJoin(events, eq(events.id, tickets.eventId))
     .innerJoin(orderItems, eq(orderItems.id, tickets.orderItemId))
+    .innerJoin(ticketTiers, eq(ticketTiers.id, orderItems.tierId))
     .where(and(eq(tickets.id, input.ticketId), eq(tickets.ownerUserId, sender.id)));
   if (!ticket) throw new AppError("NOT_FOUND", "Ticket not found.");
   assertTransferable(ticket, now);
@@ -100,7 +102,8 @@ export async function startTransfer(
   }
 }
 
-function assertTransferable(ticket: { status: string; checkedInAt: Date | null; event: { startsAt: Date } }, now: Date) {
+function assertTransferable(ticket: { status: string; checkedInAt: Date | null; transferable: boolean; event: { startsAt: Date } }, now: Date) {
+  if (!ticket.transferable) throw new AppError("CONFLICT", "The organizer has made this ticket type non-transferable.");
   if (ticket.status !== "valid") throw new AppError("CONFLICT", "This ticket is no longer valid, so it can't be transferred.");
   if (ticket.checkedInAt) throw new AppError("CONFLICT", "This ticket has already been used.");
   if (ticket.event.startsAt <= now) throw new AppError("CONFLICT", "Tickets can't be transferred once the event has started.");
