@@ -11,6 +11,7 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 import { getDb } from "@/db";
 import * as schema from "@/db/schema";
+import { attachGuestPurchases } from "@/features/tickets/claim";
 import { sendEmail } from "@/lib/email";
 import {
   existingAccountMessage,
@@ -19,6 +20,7 @@ import {
   type EmailMessage,
 } from "@/lib/email/templates";
 import { env } from "@/lib/env";
+import { logger } from "@/lib/logger";
 import { getRedis } from "@/lib/redis";
 
 // Roles live on users.role. Only admins get admin-plugin powers, and impersonation is
@@ -63,6 +65,12 @@ type AuthDeps = {
 };
 
 export function createAuth(deps: AuthDeps) {
+  // Never blocks a sign-in: the purchases attach on the next one instead.
+  const attachPurchases = (userId: string) =>
+    attachGuestPurchases(deps.db, userId).catch((error: unknown) =>
+      logger.error("Couldn't attach guest purchases to an account", { userId, error: String(error) }),
+    );
+
   const options = {
     appName: "CronTicket",
     baseURL: deps.baseURL,
@@ -89,7 +97,11 @@ export function createAuth(deps: AuthDeps) {
       expiresIn: 24 * 60 * 60,
       sendVerificationEmail: ({ user, url }) =>
         deps.sendEmail(verifyEmailMessage(user.email, user.name, url)),
+      afterEmailVerification: (user) => attachPurchases(user.id),
     },
+    // Tickets bought as a guest join the account on its next sign-in (or verification) with that
+    // verified email.
+    databaseHooks: { session: { create: { after: (session) => attachPurchases(session.userId) } } },
     socialProviders: deps.google ? { google: deps.google } : {},
     account: { accountLinking: { enabled: true, trustedProviders: ["google"] } },
     rateLimit: {

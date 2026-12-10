@@ -10,7 +10,8 @@ import { formatMoney } from "@/lib/money";
 import { signTicketToken } from "@/lib/ticket-token";
 
 import { orderLink } from "./access";
-import { getOrderWithTickets, type OrderWithTickets } from "./queries";
+import { getOrderWithTickets } from "./queries";
+import type { TicketsDocument } from "./ticket-pdf";
 
 const { orders } = schema;
 
@@ -18,7 +19,7 @@ type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
 export type ConfirmationDeps = {
   send: (message: EmailMessage) => Promise<void>;
-  renderPdf: (order: OrderWithTickets, tokenFor: (ticket: OrderWithTickets["tickets"][number]) => string) => Promise<Buffer>;
+  renderPdf: (order: TicketsDocument, tokenFor: (ticket: TicketsDocument["tickets"][number]) => string) => Promise<Buffer>;
   appUrl: string;
   // Derives the order link's key (BETTER_AUTH_SECRET).
   orderSecret: string;

@@ -2,11 +2,28 @@ import "server-only";
 
 import { Document, Page, Path, Rect, renderToBuffer, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
 
-import { REFUND_POLICIES } from "@/features/checkout/refund-policy";
+import { REFUND_POLICIES, type RefundPolicy } from "@/features/checkout/refund-policy";
 import { formatEventRange } from "@/lib/dates";
 import { QR_QUIET_ZONE, qrPath } from "@/lib/qr";
 
-import type { OrderWithTickets } from "./queries";
+// What a ticket PDF needs: a whole order (the order page, the email) or one ticket (an account).
+export type TicketsDocument = {
+  reference: string;
+  refundPolicy: RefundPolicy;
+  event: {
+    title: string;
+    startsAt: Date;
+    endsAt: Date;
+    timezone: string;
+    format: "physical" | "online";
+    venueName: string | null;
+    address: string | null;
+    city: string | null;
+    minAge: number | null;
+  };
+  tickets: { id: string; code: string; tokenVersion: number; tierName: string; holderName: string; status: "valid" | "cancelled" | "refunded" }[];
+};
+type DocumentTicket = TicketsDocument["tickets"][number];
 
 // The light theme's tokens (app/globals.css); a PDF can't read CSS variables.
 const INK = "#0f172a";
@@ -33,7 +50,7 @@ const styles = StyleSheet.create({
 const WIN_ANSI = /[^\x20-\x7e\xa0-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/g;
 const pdfText = (text: string) => text.replace(/\s/g, " ").replace(WIN_ANSI, "").trim();
 
-function TicketPage({ order, ticket, index, token }: { order: OrderWithTickets; ticket: OrderWithTickets["tickets"][number]; index: number; token: string }) {
+function TicketPage({ order, ticket, index, token }: { order: TicketsDocument; ticket: DocumentTicket; index: number; token: string }) {
   const { event } = order;
   const { size, path } = qrPath(token);
   const box = size + QR_QUIET_ZONE * 2;
@@ -65,12 +82,14 @@ function TicketPage({ order, ticket, index, token }: { order: OrderWithTickets; 
           <Text style={styles.label}>Order</Text>
           <Text style={styles.value}>{order.reference}</Text>
         </View>
-        <View>
-          <Text style={styles.label}>Ticket</Text>
-          <Text style={styles.value}>
-            {index + 1} of {order.tickets.length}
-          </Text>
-        </View>
+        {order.tickets.length > 1 && (
+          <View>
+            <Text style={styles.label}>Ticket</Text>
+            <Text style={styles.value}>
+              {index + 1} of {order.tickets.length}
+            </Text>
+          </View>
+        )}
       </View>
 
       <View style={styles.notes}>
@@ -85,7 +104,7 @@ function TicketPage({ order, ticket, index, token }: { order: OrderWithTickets; 
 }
 
 // One page per valid ticket. Rendered on demand, never stored.
-export async function renderTicketsPdf(order: OrderWithTickets, tokenFor: (ticket: OrderWithTickets["tickets"][number]) => string) {
+export async function renderTicketsPdf(order: TicketsDocument, tokenFor: (ticket: DocumentTicket) => string) {
   const valid = order.tickets.filter((ticket) => ticket.status === "valid");
   return renderToBuffer(
     <Document title={pdfText(`${order.event.title} tickets (${order.reference})`)} author="CronTicket">
