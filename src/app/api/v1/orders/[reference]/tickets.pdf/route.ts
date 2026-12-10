@@ -20,12 +20,14 @@ export const GET = withErrorHandling(async (request, { params }: RouteContext<"/
 
   const order = await getGuestOrder(getDb(), link.data.reference, link.data.key);
   if (!order) throw new AppError("NOT_FOUND", "Order not found.");
-  if (order.status !== "paid" || !order.tickets.some((ticket) => ticket.status === "valid")) {
+  // Tickets given to someone else belong in their account, not in this PDF.
+  const held = order.tickets.filter((ticket) => ticket.status === "valid" && !ticket.transferred);
+  if (order.status !== "paid" || held.length === 0) {
     throw new AppError("CONFLICT", "This order has no valid tickets.");
   }
 
   const secret = env().TICKET_SIGNING_SECRET;
-  const pdf = await renderTicketsPdf(order, (ticket) => signTicketToken(ticket.id, ticket.tokenVersion, secret));
+  const pdf = await renderTicketsPdf({ ...order, tickets: held }, (ticket) => signTicketToken(ticket.id, ticket.tokenVersion, secret));
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",

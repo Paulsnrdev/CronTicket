@@ -99,13 +99,15 @@ function Tickets({ order, pdfUrl }: { order: OrderWithTickets; pdfUrl: string })
         <h2 id="tickets-heading" className="text-xl font-bold">
           {order.tickets.length === 1 ? "Your ticket" : `Your ${order.tickets.length} tickets`}
         </h2>
-        <Button asChild variant="outline">
-          {/* A plain link: the browser downloads the file, no client JavaScript needed. */}
-          <a href={pdfUrl} download>
-            <DownloadIcon aria-hidden />
-            Download PDF
-          </a>
-        </Button>
+        {order.tickets.some((ticket) => ticket.status === "valid" && !ticket.transferred) && (
+          <Button asChild variant="outline">
+            {/* A plain link: the browser downloads the file, no client JavaScript needed. */}
+            <a href={pdfUrl} download>
+              <DownloadIcon aria-hidden />
+              Download PDF
+            </a>
+          </Button>
+        )}
       </div>
       <p className="text-sm text-muted-foreground">
         Show the QR code at the entrance, with your screen brightness up. Each one admits one person, once.
@@ -120,7 +122,8 @@ function Tickets({ order, pdfUrl }: { order: OrderWithTickets; pdfUrl: string })
       )}
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {order.tickets.map((ticket, index) => {
-          const usable = ticket.status === "valid";
+          // A ticket given away shows neither its QR nor its code: they're the new owner's.
+          const usable = ticket.status === "valid" && !ticket.transferred;
           return (
             <li key={ticket.id} className="flex flex-col items-center gap-3 rounded-xl bg-card p-5 ring-1 ring-foreground/10">
               {usable ? (
@@ -132,14 +135,14 @@ function Tickets({ order, pdfUrl }: { order: OrderWithTickets; pdfUrl: string })
                 </div>
               ) : (
                 <p className="flex aspect-square w-full max-w-56 items-center justify-center rounded-md bg-muted text-sm font-semibold">
-                  {ticket.status === "refunded" ? "Refunded" : "Cancelled"}
+                  {ticket.transferred ? "Transferred" : ticket.status === "refunded" ? "Refunded" : "Cancelled"}
                 </p>
               )}
-              <p className="font-mono text-xl font-bold tracking-widest">{ticket.code}</p>
+              {usable && <p className="font-mono text-xl font-bold tracking-widest">{ticket.code}</p>}
               <div className="text-center text-sm">
                 <p className="font-semibold">{ticket.tierName}</p>
                 <p className="text-muted-foreground">
-                  {ticket.holderName} · Ticket {index + 1} of {order.tickets.length}
+                  {ticket.transferred ? "Given to someone else" : ticket.holderName} · Ticket {index + 1} of {order.tickets.length}
                 </p>
                 {ticket.checkedInAt && <p className="text-muted-foreground">Checked in</p>}
               </div>

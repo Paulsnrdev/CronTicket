@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, DownloadIcon, IdCardIcon, VideoIcon } from "lucide-react";
+import { ArrowLeftIcon, CircleCheckIcon, DownloadIcon, IdCardIcon, VideoIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,29 +10,37 @@ import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { REFUND_POLICIES } from "@/features/checkout/refund-policy";
 import { TicketQr } from "@/features/orders/components/ticket-qr";
-import { getMyTicket } from "@/features/tickets/queries";
+import { ResendVerification } from "@/features/auth/components/resend-verification";
+import { getMyTicket, type MyTicket } from "@/features/tickets/queries";
 import { ticketStatusLabel } from "@/features/tickets/status";
-import { formatEventRange } from "@/lib/dates";
+import { CancelTransferButton } from "@/features/transfers/components/transfer-buttons";
+import { TransferForm } from "@/features/transfers/components/transfer-form";
+import { getOpenTransfer } from "@/features/transfers/queries";
+import { formatDate, formatEventRange, formatTime } from "@/lib/dates";
 import { env } from "@/lib/env";
 import { signTicketToken } from "@/lib/ticket-token";
-import { requireArea } from "@/server/session";
+import { requireArea, type CurrentUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Your ticket" };
 
 export default function TicketPage(props: PageProps<"/account/tickets/[ticketId]">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <Ticket params={props.params} />
+      <Ticket params={props.params} searchParams={props.searchParams} />
     </Suspense>
   );
 }
 
-async function Ticket({ params }: Pick<PageProps<"/account/tickets/[ticketId]">, "params">) {
+async function Ticket({ params, searchParams }: PageProps<"/account/tickets/[ticketId]">) {
   const user = await requireArea("account");
   const id = z.uuid().safeParse((await params).ticketId);
   if (!id.success) notFound();
-  const ticket = await getMyTicket(getDb(), user.id, id.data);
+  const db = getDb();
+  const ticket = await getMyTicket(db, user.id, id.data);
   if (!ticket) notFound();
+  const now = new Date();
+  const openTransfer = await getOpenTransfer(db, user.id, ticket.id, now);
+  const received = (await searchParams).received === "1";
 
   const { event } = ticket;
   const status = ticketStatusLabel(ticket);
@@ -45,6 +53,12 @@ async function Ticket({ params }: Pick<PageProps<"/account/tickets/[ticketId]">,
         <ArrowLeftIcon className="size-4" aria-hidden />
         My tickets
       </Link>
+      {received && (
+        <p role="status" className="flex items-center gap-2 rounded-lg bg-muted p-3 text-sm font-medium">
+          <CircleCheckIcon className="size-4 text-primary" aria-hidden />
+          This ticket is now yours, in your name.
+        </p>
+      )}
 
       <div className="grid gap-8 md:grid-cols-[minmax(0,20rem)_1fr]">
         <section aria-label="Ticket" className="flex flex-col items-center gap-3 rounded-xl bg-card p-6 ring-1 ring-foreground/10">
@@ -110,8 +124,60 @@ async function Ticket({ params }: Pick<PageProps<"/account/tickets/[ticketId]">,
               </Link>
             </p>
           </div>
+
+          <Transfer ticket={ticket} user={user} openTransfer={openTransfer} now={now} />
         </div>
       </div>
     </div>
+  );
+}
+
+// Giving the ticket to someone else. The rules are enforced again by the server; this only
+// decides what to show.
+function Transfer({
+  ticket,
+  user,
+  openTransfer,
+  now,
+}: {
+  ticket: MyTicket;
+  user: CurrentUser;
+  openTransfer: Awaited<ReturnType<typeof getOpenTransfer>>;
+  now: Date;
+}) {
+  const closed =
+    ticket.status !== "valid"
+      ? null
+      : ticket.checkedInAt
+        ? "This ticket has been used, so it can't be transferred."
+        : ticket.event.startsAt <= now
+          ? "Transfers close when the event starts."
+          : undefined;
+  if (closed === null) return null;
+
+  return (
+    <section aria-labelledby="transfer-heading" className="flex flex-col gap-3 rounded-xl bg-card p-5 ring-1 ring-foreground/10">
+      <h2 id="transfer-heading" className="text-lg font-bold">
+        Give this ticket to someone
+      </h2>
+      {closed ? (
+        <p className="text-sm text-muted-foreground">{closed}</p>
+      ) : !user.emailVerified ? (
+        <div className="flex flex-col items-start gap-3 text-sm">
+          <p className="text-muted-foreground">Confirm your email address first, so we know transfers really come from you.</p>
+          <ResendVerification email={user.email} />
+        </div>
+      ) : openTransfer ? (
+        <div className="flex flex-col gap-3 text-sm">
+          <p>
+            Sent to <span className="font-semibold">{openTransfer.toEmail}</span>. It&apos;s yours until they accept; the link
+            expires {formatDate(openTransfer.expiresAt, ticket.event.timezone)} at {formatTime(openTransfer.expiresAt, ticket.event.timezone)}.
+          </p>
+          <CancelTransferButton transferId={openTransfer.id} />
+        </div>
+      ) : (
+        <TransferForm ticketId={ticket.id} />
+      )}
+    </section>
   );
 }

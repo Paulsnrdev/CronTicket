@@ -114,6 +114,29 @@ export function orderConfirmationMessage(order: OrderConfirmation): EmailMessage
   };
 }
 
+export function ticketTransferMessage(transfer: {
+  to: string;
+  senderName: string;
+  eventTitle: string;
+  when: string;
+  tierName: string;
+  url: string;
+}): EmailMessage {
+  const lines = [
+    `${transfer.senderName} sent you a ticket on CronTicket.`,
+    `${transfer.eventTitle}\n${transfer.when}\n${transfer.tierName}`,
+    "To accept it, open the link and sign in with this email address (or create a free account with it). The link works for 72 hours, or until the event starts.",
+    "Once you accept, the ticket and its QR code are yours, and the copy the sender had stops working.",
+    "Not expecting this? Ignore this email and nothing happens.",
+  ];
+  return {
+    to: transfer.to,
+    subject: `${transfer.senderName} sent you a ticket for ${transfer.eventTitle}`,
+    html: layout("You've been sent a ticket", lines, { label: "Accept the ticket", url: transfer.url }),
+    text: text(lines, transfer.url),
+  };
+}
+
 // Sent instead of an error when someone registers with an email that already has an
 // account, so the sign-up form never reveals which emails are registered.
 export function existingAccountMessage(to: string, name: string, loginUrl: string): EmailMessage {

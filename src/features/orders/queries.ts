@@ -17,6 +17,7 @@ export async function getOrderWithTickets(db: Db, orderId: string) {
   const [order] = await db
     .select({
       id: orders.id,
+      userId: orders.userId,
       reference: orders.reference,
       status: orders.status,
       buyerName: orders.buyerName,
@@ -59,13 +60,22 @@ export async function getOrderWithTickets(db: Db, orderId: string) {
       holderName: tickets.holderName,
       status: tickets.status,
       checkedInAt: tickets.checkedInAt,
+      ownerUserId: tickets.ownerUserId,
     })
     .from(tickets)
     .innerJoin(orderItems, eq(orderItems.id, tickets.orderItemId))
     .where(eq(orderItems.orderId, orderId))
     .orderBy(asc(orderItems.tierName), asc(tickets.seq));
 
-  return { ...order, tickets: rows };
+  // A ticket given to someone else is theirs now: the order link must not show its QR. Only tickets
+  // of an order attached to an account can be transferred, so a guest order has none.
+  return {
+    ...order,
+    tickets: rows.map(({ ownerUserId, ...ticket }) => ({
+      ...ticket,
+      transferred: order.userId !== null && ownerUserId !== order.userId,
+    })),
+  };
 }
 
 // A guest's order, by the reference and key in their order link. A wrong key looks exactly like a
