@@ -3,16 +3,18 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { UnreadCount } from "@/features/notifications/components/unread-count";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
   { href: "/account", label: "Overview" },
   { href: "/account/tickets", label: "Tickets" },
   { href: "/account/orders", label: "Orders" },
+  { href: "/account/notifications", label: "Notifications" },
   { href: "/account/settings", label: "Settings" },
 ];
 
-export function AccountNav() {
+export function AccountNav({ unread }: { unread: number }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Account" className="-mx-4 mb-8 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0">
@@ -30,6 +32,7 @@ export function AccountNav() {
                 )}
               >
                 {label}
+                {href === "/account/notifications" && unread > 0 && <UnreadCount count={unread} />}
               </Link>
             </li>
           );

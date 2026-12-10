@@ -4,9 +4,10 @@ import { and, eq, isNull, lte, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 import * as schema from "@/db/schema";
+import { notify } from "@/features/notifications/service";
 import { maskEmail } from "@/features/payments/queries";
 import { randomCode } from "@/lib/codes";
-import { formatEventRange } from "@/lib/dates";
+import { formatDate, formatEventRange, formatTime } from "@/lib/dates";
 import { ticketTransferMessage, type EmailMessage } from "@/lib/email/templates";
 import { AppError } from "@/lib/errors";
 
@@ -81,6 +82,22 @@ export async function startTransfer(
     await db.delete(ticketTransfers).where(eq(ticketTransfers.id, transfer.id));
     throw error;
   }
+
+  // Only a verified account: anyone can sign up with an address, and this names the sender and event.
+  // No link, because the accept link's token is only ever stored hashed; the email carries it.
+  const [recipient] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.email, toEmail), eq(users.emailVerified, true)));
+  if (recipient) {
+    const { timezone } = ticket.event;
+    await notify(db, recipient.id, {
+      type: "transfer_received",
+      title: `${sender.name} sent you a ticket`,
+      body: `${ticket.tierName} for ${ticket.event.title}. Open the email we sent to ${toEmail} to accept it by ${formatDate(expiresAt, timezone)}, ${formatTime(expiresAt, timezone)}.`,
+      link: null,
+    });
+  }
 }
 
 function assertTransferable(ticket: { status: string; checkedInAt: Date | null; event: { startsAt: Date } }, now: Date) {
@@ -128,7 +145,7 @@ export async function acceptTransfer(db: Db, input: { userId: string; token: str
 
   // Dead ends that must be recorded (expired, no longer transferable) are returned rather than
   // thrown, so the transaction commits the status before the error reaches the user.
-  const outcome = await db.transaction(async (tx): Promise<{ ticketId: string } | { failed: string }> => {
+  const outcome = await db.transaction(async (tx): Promise<{ ticketId: string; senderId: string } | { failed: string }> => {
     const [transfer] = await tx
       .select()
       .from(ticketTransfers)
@@ -148,7 +165,8 @@ export async function acceptTransfer(db: Db, input: { userId: string; token: str
 
     // Only if the sender still owns a usable ticket: these conditions are the guard against two
     // owners, whatever else happened since the transfer was sent.
-    const [moved] = transfer.fromUserId
+    const senderId = transfer.fromUserId;
+    const [moved] = senderId
       ? await tx
           .update(tickets)
           .set({
@@ -161,14 +179,14 @@ export async function acceptTransfer(db: Db, input: { userId: string; token: str
           .where(
             and(
               eq(tickets.id, transfer.ticketId),
-              eq(tickets.ownerUserId, transfer.fromUserId),
+              eq(tickets.ownerUserId, senderId),
               eq(tickets.status, "valid"),
               isNull(tickets.checkedInAt),
             ),
           )
           .returning({ id: tickets.id })
       : [];
-    if (!moved) {
+    if (!moved || !senderId) {
       await tx.update(ticketTransfers).set({ status: "cancelled" }).where(eq(ticketTransfers.id, transfer.id));
       return { failed: "This ticket can no longer be transferred." };
     }
@@ -177,9 +195,26 @@ export async function acceptTransfer(db: Db, input: { userId: string; token: str
       .update(ticketTransfers)
       .set({ status: "accepted", toUserId: recipient.id, acceptedAt: now })
       .where(eq(ticketTransfers.id, transfer.id));
-    return { ticketId: moved.id };
+    return { ticketId: moved.id, senderId };
   });
 
   if ("failed" in outcome) throw new AppError("CONFLICT", outcome.failed);
+  await notifySenderOfAccept(db, outcome, recipient.name);
   return { ticketId: outcome.ticketId };
+}
+
+async function notifySenderOfAccept(db: Db, accepted: { ticketId: string; senderId: string }, recipientName: string) {
+  const [ticket] = await db
+    .select({ tierName: orderItems.tierName, eventTitle: events.title })
+    .from(tickets)
+    .innerJoin(events, eq(events.id, tickets.eventId))
+    .innerJoin(orderItems, eq(orderItems.id, tickets.orderItemId))
+    .where(eq(tickets.id, accepted.ticketId));
+  if (!ticket) return;
+  await notify(db, accepted.senderId, {
+    type: "transfer_accepted",
+    title: `${recipientName} accepted your ticket`,
+    body: `${ticket.tierName} for ${ticket.eventTitle} is now theirs. Your copy of it no longer works.`,
+    link: "/account/tickets?view=transfers",
+  });
 }

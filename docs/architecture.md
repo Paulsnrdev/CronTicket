@@ -349,6 +349,8 @@ Every route handler returns the same JSON envelope: `{ data, meta: { requestId }
 - **ticket-tiers:** `createTier`, `updateTier`, `deleteTier` (only while nothing is sold)
 - **promo-codes:** `createPromoCode`, `updatePromoCode`, `deactivatePromoCode`
 - **tickets / transfers:** `startTransfer`, `acceptTransfer`, `cancelTransfer`, `issueComplimentaryTickets`
+- **account:** `updateProfile`, `updatePreferences` (password changes and signing out other devices go straight to Better Auth from the browser)
+- **notifications:** `markAllRead`, `openNotification`
 - **organizers:** `registerOrganizer`, `submitVerification`, `addPayoutAccount` (resolves the account with Paystack), `inviteScanner`
 - **payouts:** `requestPayout`. Admin: `approvePayout`, `rejectPayout`
 - **refunds:** admin `refundOrder` (full or partial)
@@ -561,9 +563,24 @@ Test mode is fine for all of them.
 - **Demo data:** the seed gives Afrobeats Under the Stars a presale tier (code `AFROINSIDER`), the promo code `LAGOS10` and the 7-day refund policy; Detty December has the organizer absorbing fees and an 18+ limit; Sunday Praise Concert is free. The seed skips events that already exist, so a database seeded before a change needs the new rows added by hand.
 - **Not built yet:**
   - refund requests under the 7-day policy (Phase 5/6);
-  - in-app and organizer notifications for a sale (with their phases);
-  - the single-ticket PDF `/api/v1/tickets/:id/pdf` for signed-in attendees (Phase 5);
+  - organizer notifications for a sale (Phase 6);
   - a cron that resends confirmations left unsent and reconciles inventory (Phase 10).
+
+### Phase 5 notes
+
+- **Guest purchases join an account** (`features/tickets/claim.ts`): orders and tickets bought with an email are attached to the account with that email, but only once the email is verified, so nobody can claim someone else's tickets by signing up with their address. It runs on every sign-in and right after verification.
+- **My tickets** (`/account/tickets`): upcoming, past and a transfer history, grouped by event. Each ticket has its own page with the QR code, the manual code and a single-ticket PDF (`/api/v1/tickets/:id/pdf`, owner only, 30 per 10 minutes).
+- **Orders** (`/account/orders`): paid, refunded and under-review orders with their payments and refunds. The service fee and Paystack processing are shown as separate lines, here and on the guest order page.
+- **Transfers** (`features/transfers`): the sender needs a verified email; only a valid, unused ticket can be sent, before the event starts, to someone else, one open transfer per ticket (a partial unique index). The link expires after 72 hours or when the event starts, whichever is first, and only its SHA-256 is stored. Accepting needs a signed-in, verified account with exactly the address it was sent to. The ticket moves only if the sender still owns it unused; its token version goes up and it gets a new manual code, so the sender's QR code, PDF and code all stop working. The buyer's order page and order PDF leave out tickets they gave away. Sending is rate limited to 10 an hour (each one emails an address the user typed), accepting to 20 per 10 minutes.
+- **Settings** (`/account/settings`): name and phone (the phone prefills checkout), password change (signs out every other device; `/change-password` is limited to 5 a minute because it checks the current password), notification switches, and the devices currently signed in with "sign out of other devices". Accounts with only Google sign-in set a password through the reset email, which creates one.
+- **In-app notifications** (`features/notifications`): written after the work they report has committed, never throwing, and only if the user's in-app switch is on. Sent for: tickets ready (signed-in buyers, once, after the confirmation email has gone), a ticket sent to a verified account (no link: the accept token only lives in the email), and a transfer accepted (to the sender). The unread count shows in the header and the account nav. Opening a notification is a form post that marks it read and redirects only to a same-site path.
+- **Exit criterion, where it's tested:** a transfer voids the old QR code and manual code (`transfers.test.ts`).
+- **Not built yet:**
+  - the emails the preferences control: event reminders (the `event-reminders` cron, Phase 10) and news and offers (needs the unsubscribe route first, see Phase 3);
+  - refund requests under the 7-day policy (Phase 6, with the organizer's side);
+  - "Recommended events" from purchase history;
+  - changing the account email;
+  - a list of tickets waiting for you to accept: the emailed link is the only way in.
 
 ---
 

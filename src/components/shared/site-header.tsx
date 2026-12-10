@@ -5,6 +5,8 @@ import { LogoMark } from "@/components/shared/logo-mark";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { UnreadCount } from "@/features/notifications/components/unread-count";
+import { getUnreadCount } from "@/features/notifications/unread";
 import { getCurrentUser } from "@/server/session";
 
 // Reads the session, so it streams in while the rest of the header renders instantly.
@@ -24,6 +26,8 @@ async function AuthNav() {
     );
   }
 
+  const unread = await getUnreadCount(user.id);
+
   return (
     <>
       {user.role === "organizer" && (
@@ -37,7 +41,10 @@ async function AuthNav() {
         </Button>
       )}
       <Button variant="outline" asChild>
-        <Link href="/account">My account</Link>
+        <Link href={unread > 0 ? "/account/notifications" : "/account"}>
+          My account
+          {unread > 0 && <UnreadCount count={unread} />}
+        </Link>
       </Button>
     </>
   );

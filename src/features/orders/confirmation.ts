@@ -3,6 +3,7 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 import * as schema from "@/db/schema";
 import { REFUND_POLICIES } from "@/features/checkout/refund-policy";
+import { notify } from "@/features/notifications/service";
 import { formatEventRange } from "@/lib/dates";
 import { orderConfirmationMessage, type EmailMessage } from "@/lib/email/templates";
 import { logger } from "@/lib/logger";
@@ -29,6 +30,7 @@ export type ConfirmationDeps = {
 // Emails the buyer their tickets, once. Fulfilment may announce a paid order several times (webhook,
 // result page, retries), so the order is claimed first; if sending fails the claim is released and
 // the next announcement tries again. Never throws: a payment is complete whether or not this works.
+// A buyer who was signed in also gets an in-app notification, once the email has gone.
 export async function sendOrderConfirmation(db: Db, deps: ConfirmationDeps, orderId: string, now: Date): Promise<void> {
   const [claimed] = await db
     .update(orders)
@@ -64,6 +66,15 @@ export async function sendOrderConfirmation(db: Db, deps: ConfirmationDeps, orde
         pdf: { filename: `CronTicket-${order.reference}.pdf`, content: pdf },
       }),
     );
+    if (order.userId) {
+      const count = order.tickets.length;
+      await notify(db, order.userId, {
+        type: "order_paid",
+        title: `Your tickets for ${event.title} are ready`,
+        body: `${count} ${count === 1 ? "ticket" : "tickets"} · order ${order.reference}. We've also emailed them to you.`,
+        link: "/account/tickets",
+      });
+    }
   } catch (error) {
     logger.error("Order confirmation not sent; will retry when the order is next confirmed", { orderId, error: String(error) });
     await db

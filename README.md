@@ -6,7 +6,7 @@ Event discovery and ticketing for Nigeria and West Africa. **Discover. Book. Att
 - Product spec: [`prompt.txt`](prompt.txt)
 - Engineering rules: [`CLAUDE.md`](CLAUDE.md) and [`.claude/handbook/`](.claude/handbook)
 
-**Status:** Phase 4 (ticketing and payments) of 10 complete.
+**Status:** Phase 5 (attendee dashboard) of 10 complete.
 
 ## Stack
 
