@@ -21,6 +21,10 @@ export const formatShortDate = (date: Date, timeZone: string) =>
 export const formatLongDate = (date: Date, timeZone: string) =>
   formatter(timeZone, { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(date);
 
+// "14 Mar 2027"
+export const formatDate = (date: Date, timeZone: string) =>
+  formatter(timeZone, { day: "numeric", month: "short", year: "numeric" }).format(date);
+
 // "7:00 pm"
 export const formatTime = (date: Date, timeZone: string) =>
   formatter(timeZone, { hour: "numeric", minute: "2-digit" }).format(date);

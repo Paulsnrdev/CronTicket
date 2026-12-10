@@ -1,11 +1,11 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 import * as schema from "@/db/schema";
 
 import { accessKeyMatches } from "./access";
 
-const { events, orderItems, orders, tickets } = schema;
+const { events, orderItems, orders, payments, refunds, tickets } = schema;
 
 type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
@@ -77,4 +77,46 @@ export async function getGuestOrder(db: Db, reference: string, key: string): Pro
     .where(eq(orders.reference, reference));
   if (!order || !accessKeyMatches(key, order.accessKeyHash)) return null;
   return getOrderWithTickets(db, order.id);
+}
+
+// The signed-in user's order and payment history, newest first. Checkouts that were never paid
+// (still pending, or expired) are left out: nothing happened to the buyer's money.
+export async function listMyOrders(db: Db, userId: string) {
+  const rows = await db
+    .select({
+      id: orders.id,
+      reference: orders.reference,
+      status: orders.status,
+      createdAt: orders.createdAt,
+      currency: orders.currency,
+      subtotalMinor: orders.subtotalMinor,
+      discountMinor: orders.discountMinor,
+      buyerFeeMinor: orders.buyerFeeMinor,
+      commissionMinor: orders.commissionMinor,
+      feeBearer: orders.feeBearer,
+      totalMinor: orders.totalMinor,
+      event: { title: events.title, slug: events.slug, startsAt: events.startsAt, timezone: events.timezone },
+    })
+    .from(orders)
+    .innerJoin(events, eq(events.id, orders.eventId))
+    .where(and(eq(orders.userId, userId), inArray(orders.status, ["paid", "refunded", "partially_refunded", "needs_review"])))
+    .orderBy(desc(orders.createdAt));
+  if (rows.length === 0) return [];
+
+  const ids = rows.map((row) => row.id);
+  const [paid, refunded] = await Promise.all([
+    db
+      .select({ orderId: payments.orderId, amountMinor: payments.amountMinor, channel: payments.channel, paidAt: payments.paidAt })
+      .from(payments)
+      .where(and(inArray(payments.orderId, ids), eq(payments.status, "success"))),
+    db
+      .select({ orderId: refunds.orderId, amountMinor: refunds.amountMinor, status: refunds.status, createdAt: refunds.createdAt })
+      .from(refunds)
+      .where(inArray(refunds.orderId, ids)),
+  ]);
+  return rows.map((row) => ({
+    ...row,
+    payments: paid.filter((payment) => payment.orderId === row.id),
+    refunds: refunded.filter((refund) => refund.orderId === row.id),
+  }));
 }

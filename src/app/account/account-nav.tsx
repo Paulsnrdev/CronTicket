@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 const LINKS = [
   { href: "/account", label: "Overview" },
   { href: "/account/tickets", label: "Tickets" },
+  { href: "/account/orders", label: "Orders" },
 ];
 
 export function AccountNav() {

@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { events, orders, tickets, users } from "@/db/schema";
+import { events, orders, payments, tickets, users } from "@/db/schema";
+import { listMyOrders } from "@/features/orders/queries";
 import { attachGuestPurchases } from "@/features/tickets/claim";
 import { getMyTicket, listMyTickets } from "@/features/tickets/queries";
 
@@ -58,6 +59,34 @@ describe("attachGuestPurchases", () => {
     await attachGuestPurchases(db, user.id);
 
     expect((await ticketRow(ticket.id)).ownerUserId).toBe(owner.id);
+  });
+});
+
+describe("listMyOrders", () => {
+  it("lists the user's completed orders, newest first, with their payments", async () => {
+    const user = await createUser(db);
+    const older = await createTicket(db);
+    const newer = await createTicket(db);
+    const abandoned = await createTicket(db);
+    const someoneElses = await createTicket(db);
+    await db.update(orders).set({ userId: user.id, createdAt: new Date("2026-11-01T10:00:00Z") }).where(eq(orders.id, older.order.id));
+    await db.update(orders).set({ userId: user.id, createdAt: new Date("2026-12-01T10:00:00Z") }).where(eq(orders.id, newer.order.id));
+    await db.update(orders).set({ userId: user.id, status: "expired" }).where(eq(orders.id, abandoned.order.id));
+    await db.insert(payments).values({
+      orderId: newer.order.id,
+      reference: `${newer.order.reference}-PAY1`,
+      amountMinor: newer.order.totalMinor,
+      currency: "NGN",
+      status: "success",
+      channel: "card",
+      paidAt: new Date("2026-12-01T10:05:00Z"),
+    });
+
+    const listed = await listMyOrders(db, user.id);
+
+    expect(listed.map((o) => o.id)).toEqual([newer.order.id, older.order.id]);
+    expect(listed[0].payments).toMatchObject([{ amountMinor: newer.order.totalMinor, channel: "card" }]);
+    expect(listed.some((o) => o.id === someoneElses.order.id)).toBe(false);
   });
 });
 

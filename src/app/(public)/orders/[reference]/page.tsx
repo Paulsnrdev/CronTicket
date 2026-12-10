@@ -8,12 +8,12 @@ import { PageSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { REFUND_POLICIES } from "@/features/checkout/refund-policy";
+import { OrderAmounts } from "@/features/orders/components/order-amounts";
 import { TicketQr } from "@/features/orders/components/ticket-qr";
 import { getGuestOrder, type OrderWithTickets } from "@/features/orders/queries";
 import { orderLinkSchema } from "@/features/orders/schemas";
 import { formatEventRange } from "@/lib/dates";
 import { env } from "@/lib/env";
-import { formatMoney } from "@/lib/money";
 import { signTicketToken } from "@/lib/ticket-token";
 
 // The key in the URL works like a password: keep the page out of search engines, and send no
@@ -183,35 +183,13 @@ function NotIssued({ status }: { status: OrderWithTickets["status"] }) {
 }
 
 function Summary({ order }: { order: OrderWithTickets }) {
-  const money = (minor: number) => formatMoney(minor, order.currency);
-  const serviceFee = order.feeBearer === "buyer" ? order.commissionMinor : 0;
-  const processing = order.buyerFeeMinor - serviceFee;
-
   return (
     <section aria-labelledby="summary-heading" className="flex flex-col gap-3 rounded-xl bg-card p-5 text-sm ring-1 ring-foreground/10">
       <h2 id="summary-heading" className="text-lg font-bold">
         Payment
       </h2>
-      <dl className="flex flex-col gap-2">
-        <Row label="Tickets" value={money(order.subtotalMinor)} />
-        {order.discountMinor > 0 && <Row label="Discount" value={`−${money(order.discountMinor)}`} />}
-        {serviceFee > 0 && <Row label="Service fee" value={money(serviceFee)} />}
-        {processing > 0 && <Row label="Payment processing" value={money(processing)} />}
-        <div className="flex justify-between border-t pt-2 text-base font-bold">
-          <dt>Total</dt>
-          <dd>{order.totalMinor === 0 ? "Free" : money(order.totalMinor)}</dd>
-        </div>
-      </dl>
+      <OrderAmounts order={order} />
       <p className="text-muted-foreground">Booked by {order.buyerName}</p>
     </section>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between">
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
   );
 }
