@@ -1,5 +1,5 @@
 import { getDb } from "@/db";
-import { paymentDeps } from "@/features/payments/deps";
+import { paymentDeps, payoutDeps } from "@/features/payments/deps";
 import { handlePaystackEvent, paystackEventSchema } from "@/features/payments/webhook";
 import { jsonOk, withErrorHandling } from "@/lib/api-response";
 import { env } from "@/lib/env";
@@ -21,6 +21,6 @@ export const POST = withErrorHandling(async (request, _context, requestId) => {
   const parsed = paystackEventSchema.safeParse(JSON.parse(rawBody));
   if (!parsed.success) throw new AppError("VALIDATION_ERROR", "Unrecognised event.");
 
-  await handlePaystackEvent(getDb(), paymentDeps(), parsed.data, new Date());
+  await handlePaystackEvent(getDb(), { ...paymentDeps(), payouts: payoutDeps() }, parsed.data, new Date());
   return jsonOk({ received: true }, requestId);
 });

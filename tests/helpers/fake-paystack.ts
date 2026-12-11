@@ -1,5 +1,5 @@
 import { AppError } from "@/lib/errors";
-import type { InitializeInput, Paystack, VerifiedTransaction } from "@/lib/paystack";
+import type { InitializeInput, Paystack, PaystackTransfers, VerifiedTransaction } from "@/lib/paystack";
 
 // Stands in for Paystack: records what would have been sent, and answers `verify` with whatever
 // the test sets for that reference. Nothing in the test suite reaches the real API.
@@ -38,5 +38,28 @@ export function fakePaystack() {
       fake.transactions.set(reference, { status: "success", amountMinor, feesMinor: fees, paidAt: new Date() });
     },
   } satisfies Paystack & Record<string, unknown>;
+  return fake;
+}
+
+// Paystack transfers: `send` answers with `sendStatus` (or throws when `failSend` is set), and
+// `verify` with whatever the test set for that reference, failing for one Paystack never saw.
+export function fakeTransfers() {
+  const fake = {
+    sent: [] as { reference: string; amountMinor: number; recipientCode: string }[],
+    sendStatus: "success" as string,
+    failSend: false,
+    statuses: new Map<string, { status: string; message?: string }>(),
+
+    async send(input: { reference: string; amountMinor: number; recipientCode: string; reason: string }): Promise<{ transferCode: string; status: string }> {
+      if (fake.failSend) throw new AppError("UPSTREAM", "Paystack unreachable");
+      fake.sent.push({ reference: input.reference, amountMinor: input.amountMinor, recipientCode: input.recipientCode });
+      return { transferCode: `TRF_${input.reference.slice(-6)}`, status: fake.sendStatus };
+    },
+    async verify(reference: string): Promise<{ transferCode: string; status: string; message: string | null }> {
+      const answer = fake.statuses.get(reference);
+      if (!answer) throw new AppError("UPSTREAM", "Transfer not found");
+      return { transferCode: `TRF_${reference.slice(-6)}`, status: answer.status, message: answer.message ?? null };
+    },
+  } satisfies PaystackTransfers & Record<string, unknown>;
   return fake;
 }

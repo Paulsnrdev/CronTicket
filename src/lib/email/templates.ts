@@ -227,3 +227,32 @@ export function eventDecisionMessage(decision: {
     text: text(lines, decision.url),
   };
 }
+
+type PayoutOutcome = "paid" | "failed" | "rejected";
+
+const PAYOUT_OUTCOME: Record<PayoutOutcome, { subject: string; heading: string; body: string }> = {
+  paid: { subject: "is on its way", heading: "Your payout has been sent", body: "We've sent it to your bank. Most banks show it within minutes; some take until the next business day." },
+  failed: { subject: "didn't go through", heading: "Your payout didn't go through", body: "The bank transfer failed, so the money is back in your available balance. Check the account details, then request it again." },
+  rejected: { subject: "wasn't approved", heading: "Your payout wasn't approved", body: "The money is back in your available balance." },
+};
+
+export function payoutUpdateMessage(payout: {
+  to: string;
+  name: string;
+  reference: string;
+  amount: string;
+  account: string;
+  outcome: PayoutOutcome;
+  reason: string | null;
+  url: string;
+}): EmailMessage {
+  const copy = PAYOUT_OUTCOME[payout.outcome];
+  const lines = [`Hi ${payout.name},`, `Payout ${payout.reference}: ${payout.amount} to ${payout.account}.`, copy.body];
+  if (payout.reason) lines.push(`Reason: ${payout.reason}`);
+  return {
+    to: payout.to,
+    subject: `Your ${payout.amount} payout ${copy.subject}`,
+    html: layout(copy.heading, lines, { label: "Open your wallet", url: payout.url }),
+    text: text(lines, payout.url),
+  };
+}

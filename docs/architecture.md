@@ -357,7 +357,7 @@ Every route handler returns the same JSON envelope: `{ data, meta: { requestId }
 - **account:** `updateProfile`, `updatePreferences` (password changes and signing out other devices go straight to Better Auth from the browser)
 - **notifications:** `markAllRead`, `openNotification`
 - **organizers:** `registerOrganizer`, `submitVerification`, `addPayoutAccount` (resolves the account with Paystack), `inviteScanner`
-- **payouts:** `requestPayout`. Admin: `approvePayout`, `rejectPayout`
+- **payouts:** `requestPayout`. Admin: `approvePayout`, `rejectPayout`, `sendPayout`, `checkPayout`
 - **refunds:** admin `refundOrder` (full or partial)
 - **admin:** `reviewEvent`, `reviewOrganizer`, `setUserStatus`, `setUserRole`, `updatePlatformSettings`, `featureEvent`
 
@@ -410,7 +410,7 @@ sequenceDiagram
 | Late payment (hold already expired) | `fulfilOrder` tries to take stock again. If stock is there, it fulfils normally. If not, the order goes to `needs_review`, a **full refund is triggered automatically**, and the buyer is emailed. |
 | Duplicate webhook | Stopped at `webhook_events` (unique key) and at the `pending → success` guard. |
 | Refund | Admin action → Paystack Refund API → `refunds` row `pending` → `refund.processed` webhook → mark tickets `refunded`, add negative ledger entries, email the buyer. |
-| Payout | Organizer requests up to the available balance → admin approves → Paystack Transfer → `transfer.success` / `transfer.failed` / `transfer.reversed` webhook updates the payout and ledger. |
+| Payout | Organizer requests up to the available balance → admin approves → an admin sends it (Paystack Transfer) → `transfer.success` / `transfer.failed` / `transfer.reversed` webhook, re-verified with Paystack, updates the payout and ledger. |
 
 **Fees** (`features/checkout/pricing.ts`): commission = `commission_rate_bps` of the ticket amount after discount + `commission_flat_minor` per paid unit (both in `platform_settings`). If the event's `fee_bearer` is `buyer`, it's added at checkout as the "service fee"; if `organizer`, it's taken from the organizer's share, capped at that share. The buyer always pays a "payment processing" fee: Paystack's charge on the whole amount, grossed up so it's exactly covered. Platform revenue is `orders.commission_minor`; the organizer's ledger is credited subtotal − discount − (absorbed commission).
 
@@ -627,6 +627,15 @@ Test mode is fine for all of them.
   - Rejecting and suspending need a note, stored in `events.review_note`, emailed to the organizer and shown on their event page; going live clears it. The email is sent after the change commits and a failure is only logged.
   - Suspending is also how an inappropriate event is removed: it leaves the public site and stops selling (both already require `published`), and tickets already sold stay valid. Admins don't edit listings; they reject or suspend with a note and the organizer changes it.
   - Featuring (live events only) puts an event in the homepage's Featured row. Each change refreshes the cached listings, the event page and the organizer's page.
+- **Payouts** (`features/admin/payouts.ts`, `/ocean/payouts`):
+  - The default view is the work to do (waiting for approval, approved, sending), oldest first.
+  - **Approve** (requested → approved) is refused if the organizer is no longer verified. **Send** (approved only) claims the payout as `processing`, then calls Paystack `POST /transfer` from the Paystack balance. **Reject** (requested or approved, with a note) returns the money. Each writes an audit row.
+  - The transfer reference is `ct-payout-<payout id>`, because Paystack accepts only lowercase letters, digits, `-` and `_`; the `PO-…` reference stays what organizers see. The same payout always sends the same reference, so Paystack refuses to pay it twice.
+  - If the send fails on our side, Paystack is asked whether it has the transfer anyway (a timeout after it was accepted); if not, the payout goes back to approved and can be sent again.
+  - Paystack's answer decides the outcome: `success` → paid; `failed`, `abandoned`, `rejected`, `blocked` or `reversed` (even after paid) → failed; `pending` or `otp` → stays sending. A failed or rejected payout writes `payout_reversal` entries (paid_out −X, available +X); the ledger's unique key allows only one per payout.
+  - `transfer.success`, `transfer.failed` and `transfer.reversed` webhooks only carry the reference: the status is always re-read from `GET /transfer/verify/:reference`. A payout still sending can also be checked by hand ("Check with Paystack").
+  - The organizer is emailed and notified in-app when a payout is paid, fails or is rejected. If that message fails, the error is only logged; the payout change stands.
+  - **Transfer OTP must be off** in the Paystack dashboard (Settings → Preferences): with it on, every transfer waits for a code sent to the business phone and the payout sits in "sending" with a note saying so.
 
 ---
 

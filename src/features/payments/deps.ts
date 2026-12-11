@@ -3,12 +3,13 @@ import "server-only";
 import { after } from "next/server";
 
 import { getDb } from "@/db";
+import type { PayoutDeps } from "@/features/admin/payouts";
 import { sendOrderConfirmation } from "@/features/orders/confirmation";
 import { renderTicketsPdf } from "@/features/orders/ticket-pdf";
 import { convertHold, releaseHold } from "@/features/reservations/inventory";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
-import { createPaystack } from "@/lib/paystack";
+import { createPaystack, createPaystackTransfers } from "@/lib/paystack";
 import { getRedis } from "@/lib/redis";
 
 // The real services behind fulfilment; tests pass fakes instead.
@@ -33,4 +34,9 @@ export function paymentDeps() {
         ),
       ),
   };
+}
+
+export function payoutDeps(): PayoutDeps {
+  const { PAYSTACK_SECRET_KEY, NEXT_PUBLIC_APP_URL } = env();
+  return { transfers: createPaystackTransfers(PAYSTACK_SECRET_KEY), send: sendEmail, appUrl: NEXT_PUBLIC_APP_URL };
 }

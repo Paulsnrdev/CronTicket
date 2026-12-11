@@ -175,3 +175,42 @@ export function createPaystackBanks(secretKey: string): PaystackBanks {
     },
   };
 }
+
+// Transfers out of the CronTicket Paystack balance, for organizer payouts.
+export type TransferStatus = "pending" | "success" | "failed" | "otp" | "abandoned" | "reversed" | "blocked" | "rejected" | "received";
+
+export type PaystackTransfers = {
+  // Starts a transfer. The reference makes it idempotent: Paystack won't send the same one twice.
+  send(input: { reference: string; amountMinor: number; recipientCode: string; reason: string }): Promise<{ transferCode: string; status: string }>;
+  // Paystack's own record of a transfer, the only status the app acts on.
+  verify(reference: string): Promise<{ transferCode: string; status: string; message: string | null }>;
+};
+
+const transferResponse = envelope(z.object({ transfer_code: z.string(), status: z.string() }));
+const transferVerifyResponse = envelope(
+  z.object({ transfer_code: z.string(), status: z.string(), gateway_response: z.string().nullish(), failures: z.unknown().nullish() }),
+);
+
+export function createPaystackTransfers(secretKey: string): PaystackTransfers {
+  return {
+    async send(input) {
+      const { data } = await call(secretKey, "/transfer", transferResponse, {
+        method: "POST",
+        body: JSON.stringify({
+          source: "balance",
+          amount: input.amountMinor,
+          recipient: input.recipientCode,
+          reference: input.reference,
+          reason: input.reason,
+          currency: "NGN",
+        }),
+      });
+      return { transferCode: data.transfer_code, status: data.status };
+    },
+
+    async verify(reference) {
+      const { data } = await call(secretKey, `/transfer/verify/${encodeURIComponent(reference)}`, transferVerifyResponse);
+      return { transferCode: data.transfer_code, status: data.status, message: data.gateway_response ?? null };
+    },
+  };
+}

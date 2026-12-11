@@ -46,3 +46,25 @@ export function readEventFilters(params: Record<string, string | string[] | unde
     page: Number.isInteger(page) && page > 1 && page < 10_000 ? page : 1,
   };
 }
+
+// Rejecting a payout: the organizer reads the reason, and the money goes back to their balance.
+export const payoutRejectSchema = z.object({
+  reason: z.string().trim().min(10, "Tell the organizer why, in a sentence or two.").max(500),
+});
+
+export const PAYOUT_VIEWS = {
+  open: { label: "To do", statuses: ["requested", "approved", "processing"] },
+  paid: { label: "Paid", statuses: ["paid"] },
+  failed: { label: "Failed", statuses: ["failed"] },
+  rejected: { label: "Rejected", statuses: ["rejected"] },
+  cancelled: { label: "Cancelled by organizer", statuses: ["cancelled"] },
+  all: { label: "All", statuses: null },
+} as const;
+
+export type PayoutView = keyof typeof PAYOUT_VIEWS;
+
+// The payouts list's view, from the query string. With none given, the work still to do.
+export function readPayoutView(params: Record<string, string | string[] | undefined>): PayoutView {
+  const raw = Array.isArray(params.view) ? params.view[0] : params.view;
+  return raw && raw in PAYOUT_VIEWS ? (raw as PayoutView) : "open";
+}

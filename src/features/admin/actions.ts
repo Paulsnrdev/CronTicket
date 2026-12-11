@@ -5,13 +5,16 @@ import { z } from "zod";
 
 import { getDb } from "@/db";
 import { EVENTS_TAG, eventTag, organizerTag } from "@/features/discovery/queries";
+import { payoutDeps } from "@/features/payments/deps";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
+import { AppError } from "@/lib/errors";
 import { fail, ok, toResult, type Result } from "@/lib/result";
 
 import { currentAdmin } from "./current";
 import { decideEvent, setFeatured } from "./events";
-import { eventDecisionSchema, suspendSchema } from "./schemas";
+import { approvePayout, rejectPayout, sendPayout, settleTransfer, transferReference } from "./payouts";
+import { eventDecisionSchema, payoutRejectSchema, suspendSchema } from "./schemas";
 import { reactivateUser, setAdmin, suspendUser } from "./users";
 
 async function run(task: (actorId: string) => Promise<void>): Promise<Result<null>> {
@@ -73,5 +76,40 @@ export async function setFeaturedAction(rawEventId: string, featured: boolean): 
     const { slug } = await setFeatured(getDb(), actorId, id.data, featured);
     updateTag(EVENTS_TAG);
     updateTag(eventTag(slug));
+  });
+}
+
+const payoutId = (raw: unknown) => z.uuid().safeParse(raw);
+
+export async function approvePayoutAction(rawPayoutId: string): Promise<Result<null>> {
+  const id = payoutId(rawPayoutId);
+  if (!id.success) return fail("NOT_FOUND", "Payout not found.");
+  return run((actorId) => approvePayout(getDb(), actorId, id.data, new Date()));
+}
+
+export async function rejectPayoutAction(rawPayoutId: unknown, raw: unknown): Promise<Result<null>> {
+  const id = payoutId(rawPayoutId);
+  if (!id.success) return fail("NOT_FOUND", "Payout not found.");
+  const input = payoutRejectSchema.safeParse(raw);
+  if (!input.success) return fail("VALIDATION_ERROR", "Tell the organizer why.", z.flattenError(input.error).fieldErrors);
+  return run((actorId) => rejectPayout(getDb(), payoutDeps(), actorId, id.data, input.data.reason, new Date()));
+}
+
+export async function sendPayoutAction(rawPayoutId: string): Promise<Result<null>> {
+  const id = payoutId(rawPayoutId);
+  if (!id.success) return fail("NOT_FOUND", "Payout not found.");
+  return run(async (actorId) => {
+    const status = await sendPayout(getDb(), payoutDeps(), actorId, id.data, new Date());
+    // Shown under the button: the row leaves the queue on the next load.
+    if (status === "failed") throw new AppError("UPSTREAM", "Paystack refused the transfer. The money is back in the organizer's balance and they've been told.");
+  });
+}
+
+// Asks Paystack about a transfer still marked as sending, in case its webhook was missed.
+export async function checkPayoutAction(rawPayoutId: string): Promise<Result<null>> {
+  const id = payoutId(rawPayoutId);
+  if (!id.success) return fail("NOT_FOUND", "Payout not found.");
+  return run(async () => {
+    await settleTransfer(getDb(), payoutDeps(), transferReference(id.data), new Date());
   });
 }

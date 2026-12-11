@@ -22,7 +22,7 @@ import { handlePaystackEvent } from "@/features/payments/webhook";
 import { HOLD_MS } from "@/features/reservations/service";
 
 import { createEvent, createTier } from "../helpers/factories";
-import { fakePaystack } from "../helpers/fake-paystack";
+import { fakePaystack, fakeTransfers } from "../helpers/fake-paystack";
 import { createTestDb, type TestDb } from "../helpers/test-db";
 
 let db: TestDb;
@@ -54,6 +54,7 @@ function services() {
       convertHold: async (_eventId: string, holdId: string) => void converted.push(holdId),
       releaseHold: async (_eventId: string, holdId: string) => void released.push(holdId),
       orderPaid: (orderId: string) => void paid.push(orderId),
+      payouts: { transfers: fakeTransfers(), send: async () => {}, appUrl: "https://cronticket.test" },
     },
   };
 }

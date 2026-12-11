@@ -8,6 +8,7 @@ export function AdminNav() {
         { href: "/ocean", label: "Overview" },
         { href: "/ocean/users", label: "Users" },
         { href: "/ocean/events", label: "Events" },
+        { href: "/ocean/payouts", label: "Payouts" },
       ]}
     />
   );
