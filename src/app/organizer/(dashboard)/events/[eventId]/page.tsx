@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, EyeIcon, PencilIcon, TicketIcon } from "lucide-react";
+import { ArrowLeftIcon, EyeIcon, PencilIcon, TagIcon, TicketIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -16,6 +16,7 @@ import { EventStatusBadge } from "@/features/events/components/status-badge";
 import { getOrganizerEvent, listSeriesEvents } from "@/features/events/queries";
 import { EVENT_STATUS } from "@/features/events/status";
 import { requireOrganizer } from "@/features/organizers/queries";
+import { listEventPromoCodes } from "@/features/promo-codes/queries";
 import { listEventTiers } from "@/features/ticket-tiers/queries";
 import { EVENT_TIMEZONES, formatEventRange } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
@@ -35,8 +36,13 @@ async function Event({ params }: Pick<PageProps<"/organizer/events/[eventId]">, 
   const id = z.uuid().safeParse((await params).eventId);
   if (!id.success) notFound();
   const db = getDb();
-  const [event, tiers] = await Promise.all([getOrganizerEvent(db, organizer.id, id.data), listEventTiers(db, organizer.id, id.data)]);
+  const [event, tiers, promos] = await Promise.all([
+    getOrganizerEvent(db, organizer.id, id.data),
+    listEventTiers(db, organizer.id, id.data),
+    listEventPromoCodes(db, organizer.id, id.data),
+  ]);
   if (!event) notFound();
+  const promoCount = promos.length;
   const series = event.seriesId ? await listSeriesEvents(db, organizer.id, event.seriesId, event.id) : [];
   const editable = event.status === "draft" || event.status === "rejected" || event.status === "published";
   const canSubmit = event.status === "draft" || event.status === "rejected";
@@ -139,6 +145,21 @@ async function Event({ params }: Pick<PageProps<"/organizer/events/[eventId]">, 
             ))}
           </ul>
         )}
+      </section>
+
+      <section className="flex items-center justify-between gap-4 rounded-xl border p-4 sm:p-6">
+        <div>
+          <h2 className="text-xl font-semibold">Promo codes</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {promoCount === 0 ? "Discounts for fans, partners or groups." : `${promoCount} ${promoCount === 1 ? "code" : "codes"}`}
+          </p>
+        </div>
+        <Button asChild variant="outline" size="sm">
+          <Link href={`/organizer/events/${event.id}/promo-codes`}>
+            <TagIcon aria-hidden />
+            Manage
+          </Link>
+        </Button>
       </section>
 
       {event.status !== "cancelled" && (

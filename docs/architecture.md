@@ -347,7 +347,7 @@ Every route handler returns the same JSON envelope: `{ data, meta: { requestId }
 - **checkout:** `applyPromoCode`, `startCheckout` (creates the order and payment, initializes Paystack), `unlockPresale`
 - **events:** `createEventDraft`, `updateEvent`, `submitEventForReview`, `cancelEvent`, `duplicateEvent`
 - **ticket-tiers:** `createTier`, `updateTier`, `deleteTier` (only while nothing is sold)
-- **promo-codes:** `createPromoCode`, `updatePromoCode`, `deactivatePromoCode`
+- **promo-codes:** `createPromoCode`, `updatePromoCode` (a used code keeps its name; the limit can't drop below its uses), `setPromoCodeActive` (codes are switched off, never deleted, as orders point at them)
 - **tickets / transfers:** `startTransfer`, `acceptTransfer`, `cancelTransfer`, `issueComplimentaryTickets`
 - **account:** `updateProfile`, `updatePreferences` (password changes and signing out other devices go straight to Better Auth from the browser)
 - **notifications:** `markAllRead`, `openNotification`

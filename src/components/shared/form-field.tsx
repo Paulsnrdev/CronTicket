@@ -15,6 +15,7 @@ type FormFieldProps<T extends FieldValues, U extends FieldValues = T> = {
   type?: "text" | "email" | "password" | "tel" | "url" | "date" | "time";
   autoComplete?: string;
   multiline?: boolean;
+  readOnly?: boolean;
 };
 
 // A labelled input wired to React Hook Form, with its validation message announced to screen readers.
@@ -26,6 +27,7 @@ export function FormField<T extends FieldValues, U extends FieldValues = T>({
   type = "text",
   autoComplete,
   multiline = false,
+  readOnly = false,
 }: FormFieldProps<T, U>) {
   return (
     <Controller
@@ -36,6 +38,7 @@ export function FormField<T extends FieldValues, U extends FieldValues = T>({
         const shared = {
           ...field,
           id: name,
+          readOnly,
           "aria-invalid": fieldState.invalid,
           "aria-describedby": describedBy,
         };
