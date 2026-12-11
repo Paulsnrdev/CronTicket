@@ -29,6 +29,13 @@
       "when": 1796827286642,
       "tag": "0003_fees_refunds_age",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796977385373,
+      "tag": "0004_complimentary_orders",
+      "breakpoints": true
     }
   ]
 }

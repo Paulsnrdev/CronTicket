@@ -131,7 +131,8 @@ export async function updateTier(db: Db, stock: StockDeps, organizerId: string, 
   return { eventSlug: event.slug, live };
 }
 
-async function heldUnits(db: Db, eventId: string, tierId: string): Promise<number> {
+// Units of a tier in active Postgres holds: the fallback when the Redis counter is missing.
+export async function heldUnits(db: Db, eventId: string, tierId: string): Promise<number> {
   const active = await db
     .select({ items: bookingReservations.items })
     .from(bookingReservations)

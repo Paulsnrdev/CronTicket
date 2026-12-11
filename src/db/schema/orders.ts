@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   char,
   check,
   index,
@@ -88,6 +89,8 @@ export const orders = pgTable(
     feeBearer: feeBearer().notNull().default("buyer"),
     refundPolicy: refundPolicy().notNull().default("no_refunds"),
     promoCodeId: uuid().references(() => promoCodes.id, { onDelete: "set null" }),
+    // Given by the organizer for free: no payment, no fees, nothing owed to them.
+    isComplimentary: boolean().notNull().default(false),
     status: orderStatus().notNull().default("pending"),
     // Hash of the secret in the guest order link.
     accessKeyHash: text().notNull(),

@@ -58,7 +58,11 @@ export async function sendOrderConfirmation(db: Db, deps: ConfirmationDeps, orde
         where: event.format === "online" ? "Online event" : [event.venueName, event.address, event.city].filter(Boolean).join(", "),
         ticketLines: [...counts].map(([tier, count]) => `${count} × ${tier}`),
         reference: order.reference,
-        total: order.totalMinor === 0 ? "Free" : `${formatMoney(order.totalMinor, order.currency)} paid`,
+        total: order.isComplimentary
+          ? "Complimentary, from the organizer"
+          : order.totalMinor === 0
+            ? "Free"
+            : `${formatMoney(order.totalMinor, order.currency)} paid`,
         onlineUrl: event.format === "online" ? event.onlineUrl : null,
         minAge: event.minAge,
         refundPolicy: `${policy.title}. ${policy.detail}`,

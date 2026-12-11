@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, EyeIcon, PencilIcon, TagIcon, TicketIcon } from "lucide-react";
+import { ArrowLeftIcon, EyeIcon, PencilIcon, TagIcon, TicketIcon, UsersIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -65,6 +65,12 @@ async function Event({ params }: Pick<PageProps<"/organizer/events/[eventId]">, 
           <Link href={`/organizer/events/${event.id}/preview`}>
             <EyeIcon aria-hidden />
             Preview
+          </Link>
+        </Button>
+        <Button asChild variant="outline">
+          <Link href={`/organizer/events/${event.id}/attendees`}>
+            <UsersIcon aria-hidden />
+            Attendees
           </Link>
         </Button>
         {canSubmit && (

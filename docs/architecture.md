@@ -227,7 +227,7 @@ Checks: `sold_count <= quantity`, `price_minor >= 0`, `min_per_order <= max_per_
 
 **booking_reservations**: `event_id`, `user_id` (nullable), `items jsonb` (`[{tierId, qty}]`), `status` enum `active | converted | expired | released`, `expires_at`. Index `(status, expires_at)`.
 
-**orders**: `reference` (unique, e.g. `CT-7K4M9X`), `event_id`, `user_id` (nullable for guests), `reservation_id` (unique), `buyer_name`, `buyer_email`, `buyer_phone`, `currency`, `subtotal_minor`, `discount_minor`, `buyer_fee_minor`, `total_minor` (a check constraint enforces subtotal − discount + fee), snapshots `commission_rate_bps`, `commission_minor` (the platform's take, whoever paid it), `fee_bearer` and `refund_policy`, `promo_code_id`, `status` enum `pending | paid | failed | expired | refunded | partially_refunded | needs_review`, `access_key_hash` (guest order link), `paid_at`, `confirmation_sent_at`.
+**orders**: `reference` (unique, e.g. `CT-7K4M9X`), `event_id`, `user_id` (nullable for guests), `reservation_id` (unique), `buyer_name`, `buyer_email`, `buyer_phone`, `currency`, `subtotal_minor`, `discount_minor`, `buyer_fee_minor`, `total_minor` (a check constraint enforces subtotal − discount + fee), snapshots `commission_rate_bps`, `commission_minor` (the platform's take, whoever paid it), `fee_bearer` and `refund_policy`, `promo_code_id`, `is_complimentary` (given free by the organizer: ₦0, no payment, no ledger entry), `status` enum `pending | paid | failed | expired | refunded | partially_refunded | needs_review`, `access_key_hash` (guest order link), `paid_at`, `confirmation_sent_at`.
 Indexes: `(event_id, status)`, `user_id`, `lower(buyer_email)`.
 
 **order_items** *(support)*: `order_id`, `tier_id`, `tier_name` (snapshot), `quantity`, `unit_price_minor`.
@@ -348,7 +348,8 @@ Every route handler returns the same JSON envelope: `{ data, meta: { requestId }
 - **events:** `createEventDraft`, `updateEvent`, `submitEventForReview`, `cancelEvent`, `duplicateEvent`
 - **ticket-tiers:** `createTier`, `updateTier`, `deleteTier` (only while nothing is sold)
 - **promo-codes:** `createPromoCode`, `updatePromoCode` (a used code keeps its name; the limit can't drop below its uses), `setPromoCodeActive` (codes are switched off, never deleted, as orders point at them)
-- **tickets / transfers:** `startTransfer`, `acceptTransfer`, `cancelTransfer`, `issueComplimentaryTickets`
+- **tickets / transfers:** `startTransfer`, `acceptTransfer`, `cancelTransfer`
+- **attendees:** `listAttendees`, `attendeeSummary`, CSV export (cells starting `= + - @` are prefixed with `'` so spreadsheets don't run them), `issueComplimentaryTickets` (takes stock like a sale: Redis counter first, then Postgres; audit-logged)
 - **account:** `updateProfile`, `updatePreferences` (password changes and signing out other devices go straight to Better Auth from the browser)
 - **notifications:** `markAllRead`, `openNotification`
 - **organizers:** `registerOrganizer`, `submitVerification`, `addPayoutAccount` (resolves the account with Paystack), `inviteScanner`

@@ -29,6 +29,7 @@ export async function getOrderWithTickets(db: Db, orderId: string) {
       commissionMinor: orders.commissionMinor,
       feeBearer: orders.feeBearer,
       totalMinor: orders.totalMinor,
+      isComplimentary: orders.isComplimentary,
       refundPolicy: orders.refundPolicy,
       paidAt: orders.paidAt,
       confirmationSentAt: orders.confirmationSentAt,
