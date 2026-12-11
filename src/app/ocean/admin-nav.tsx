@@ -1,0 +1,13 @@
+import { SectionNav } from "@/components/shared/section-nav";
+
+export function AdminNav() {
+  return (
+    <SectionNav
+      label="Admin"
+      links={[
+        { href: "/ocean", label: "Overview" },
+        { href: "/ocean/users", label: "Users" },
+      ]}
+    />
+  );
+}

@@ -315,7 +315,7 @@ Enforcement happens in layers:
 4. **Queries:** the owner key is part of every `WHERE`, never fetch-then-compare.
 5. **Database:** constraints and append-only triggers on money and check-ins.
 
-Admin accounts get TOTP MFA in Phase 8, since they approve payouts.
+Two-factor sign-in (TOTP) is optional for every account, admins included: decided 2026-12-11, against the original plan to require it for admins. With it off, an admin's password alone can approve and send payouts.
 
 ---
 
@@ -607,6 +607,20 @@ Test mode is fine for all of them.
 - **`/scan`** lists published events the user organizes or scans for, until a day after they end. The account menu shows "Scan tickets" to organizers and anyone on a door team; the organizer's event page has "Open scanner" once the event is published.
 - **Exit criteria, where they're tested:** duplicate scans, including three at once, admit once; another event's ticket is refused (`tests/integration/check-in.test.ts`). One-handed use on a mid-range Android: the layout was checked at 360 px in Chrome with a simulated camera; it still needs a real phone at a real door.
 - **Not built:** offline scanning (a v1 decision, see §8); a sound on result (vibration only).
+
+### Phase 8 notes
+
+- **Decisions** (2026-12-11):
+  - two-factor sign-in is optional, admins included;
+  - payouts take two steps, approve and then send, and a second admin can do the sending;
+  - an admin refund returns the ticket price only (the service and processing fees are kept) and takes the organizer's share back from their balance;
+  - buyers can request a refund under an event's 7-day policy, and admins approve or decline it.
+- **Users** (`features/admin/users.ts`, `/ocean/users`):
+  - search by name or email (LIKE wildcards are escaped), filter by role or suspension;
+  - **Suspending** sets `banned` and deletes every session; Better Auth's admin plugin refuses a banned user's sign-ins, by password or Google. Tickets, orders and events are untouched.
+  - **Admin access** can be granted to attendees only (organizer accounts keep their role, see §4) and is removed back to attendee. Either change signs the user out.
+  - An admin can't act on their own account, can't suspend another admin without removing their access first, and can't remove the last admin (the admin rows are locked while checking).
+  - Each action writes an audit row, shown on the user's page.
 
 ---
 
