@@ -85,6 +85,14 @@ async function Event({ params }: Pick<PageProps<"/organizer/events/[eventId]">, 
             Scanners
           </Link>
         </Button>
+        {event.status === "published" && (
+          <Button asChild variant="outline">
+            <Link href={`/scan/${event.id}`}>
+              <ScanLineIcon aria-hidden />
+              Open scanner
+            </Link>
+          </Button>
+        )}
         {canSubmit && (
           <ActionButton
             action={submitEventForReviewAction.bind(null, event.id)}

@@ -7,6 +7,12 @@ const { events, eventStaff, eventStaffInvites, users } = schema;
 
 type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
+// Whether the user is on any event's door team, to show them the way to the scanner.
+export async function isOnDoorTeam(db: Db, userId: string): Promise<boolean> {
+  const [row] = await db.select({ id: eventStaff.id }).from(eventStaff).where(eq(eventStaff.userId, userId)).limit(1);
+  return Boolean(row);
+}
+
 // The event's door team and open invitations, scoped to the organizer through the event.
 export async function listEventScanners(db: Db, organizerId: string, eventId: string) {
   const owned = and(eq(events.id, eventId), eq(events.organizerId, organizerId));

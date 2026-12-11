@@ -1,7 +1,7 @@
 import { SectionNav } from "@/components/shared/section-nav";
 import { UnreadCount } from "@/features/notifications/components/unread-count";
 
-export function AccountNav({ unread }: { unread: number }) {
+export function AccountNav({ unread, canScan }: { unread: number; canScan: boolean }) {
   return (
     <SectionNav
       label="My account"
@@ -11,6 +11,7 @@ export function AccountNav({ unread }: { unread: number }) {
         { href: "/account/orders", label: "Orders" },
         { href: "/account/notifications", label: "Notifications", extra: unread > 0 && <UnreadCount count={unread} /> },
         { href: "/account/settings", label: "Settings" },
+        ...(canScan ? [{ href: "/scan", label: "Scan tickets" }] : []),
       ]}
     />
   );
