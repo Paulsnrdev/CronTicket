@@ -7,6 +7,7 @@ export function AdminNav() {
       links={[
         { href: "/ocean", label: "Overview" },
         { href: "/ocean/users", label: "Users" },
+        { href: "/ocean/events", label: "Events" },
       ]}
     />
   );

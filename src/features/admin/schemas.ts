@@ -20,3 +20,29 @@ export function readUserFilters(params: Record<string, string | string[] | undef
     page: Number.isInteger(page) && page > 1 && page < 10_000 ? page : 1,
   };
 }
+
+const reason = z.string().trim().min(10, "Explain what needs to change, in a sentence or two.").max(1000);
+
+// What an admin decides about an event. Rejecting and suspending need a reason the organizer will read.
+export const eventDecisionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("approve") }),
+  z.object({ action: z.literal("reject"), reason }),
+  z.object({ action: z.literal("suspend"), reason }),
+  z.object({ action: z.literal("reinstate") }),
+]);
+
+export type EventDecisionInput = z.input<typeof eventDecisionSchema>;
+
+const STATUSES = ["draft", "pending_review", "published", "rejected", "suspended", "cancelled"] as const;
+
+// The events list's filters. With no status given, the review queue is shown.
+export function readEventFilters(params: Record<string, string | string[] | undefined>) {
+  const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
+  const status = one(params.status);
+  const page = Number(one(params.page));
+  return {
+    q: one(params.q).slice(0, 100),
+    status: status === "all" ? null : STATUSES.includes(status as (typeof STATUSES)[number]) ? (status as (typeof STATUSES)[number]) : ("pending_review" as const),
+    page: Number.isInteger(page) && page > 1 && page < 10_000 ? page : 1,
+  };
+}

@@ -198,3 +198,32 @@ export function scannerInviteMessage(invite: {
     text: text(lines, invite.url),
   };
 }
+
+type EventDecision = "approved" | "rejected" | "suspended" | "reinstated";
+
+const DECISION: Record<EventDecision, { subject: string; heading: string; body: string }> = {
+  approved: { subject: "is live", heading: "Your event is live", body: "We've approved it. It's now on CronTicket and tickets are on sale." },
+  rejected: { subject: "needs changes", heading: "Your event needs changes", body: "We couldn't approve it yet. Update it and submit it again." },
+  suspended: { subject: "has been suspended", heading: "Your event was suspended", body: "We've taken it off CronTicket and stopped sales. Tickets already sold stay valid." },
+  reinstated: { subject: "is live again", heading: "Your event is live again", body: "We've lifted the suspension. It's back on CronTicket and on sale." },
+};
+
+// A review decision on an event, to the organizer's contact email.
+export function eventDecisionMessage(decision: {
+  to: string;
+  organizerName: string;
+  eventTitle: string;
+  outcome: EventDecision;
+  reason: string | null;
+  url: string;
+}): EmailMessage {
+  const copy = DECISION[decision.outcome];
+  const lines = [`Hi ${decision.organizerName},`, `${decision.eventTitle}\n${copy.body}`];
+  if (decision.reason) lines.push(`Our note: ${decision.reason}`);
+  return {
+    to: decision.to,
+    subject: `${decision.eventTitle} ${copy.subject}`,
+    html: layout(copy.heading, lines, { label: "Open your event", url: decision.url }),
+    text: text(lines, decision.url),
+  };
+}

@@ -89,6 +89,8 @@ export const events = pgTable(
     // Minimum age to attend ("18+ only"); null when there's no limit.
     minAge: integer(),
     isFeatured: boolean().notNull().default(false),
+    // Why CronTicket rejected or suspended it, shown to the organizer. Cleared when it goes live.
+    reviewNote: text(),
     // The highest sales milestone (10, 25, 50, 100…) the organizer has been told about.
     salesMilestone: integer().notNull().default(0),
     publishedAt: timestamp({ withTimezone: true }),

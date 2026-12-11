@@ -621,6 +621,12 @@ Test mode is fine for all of them.
   - **Admin access** can be granted to attendees only (organizer accounts keep their role, see §4) and is removed back to attendee. Either change signs the user out.
   - An admin can't act on their own account, can't suspend another admin without removing their access first, and can't remove the last admin (the admin rows are locked while checking).
   - Each action writes an audit row, shown on the user's page.
+- **Event review** (`features/admin/events.ts`, `/ocean/events`):
+  - The queue lists events waiting for review, oldest submission first; the same page searches all events by title and status. Each event has a preview exactly as buyers will see it.
+  - Decisions move one status to the next, guarded in the update so two admins can't both decide: approve (waiting → live; `published_at` is set the first time only; refused once the start date has passed), reject (waiting → changes needed), suspend (live → suspended, also unfeatured), reinstate (suspended → live).
+  - Rejecting and suspending need a note, stored in `events.review_note`, emailed to the organizer and shown on their event page; going live clears it. The email is sent after the change commits and a failure is only logged.
+  - Suspending is also how an inappropriate event is removed: it leaves the public site and stops selling (both already require `published`), and tickets already sold stay valid. Admins don't edit listings; they reject or suspend with a note and the organizer changes it.
+  - Featuring (live events only) puts an event in the homepage's Featured row. Each change refreshes the cached listings, the event page and the organizer's page.
 
 ---
 

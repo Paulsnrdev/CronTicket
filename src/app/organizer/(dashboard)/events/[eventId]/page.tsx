@@ -58,6 +58,11 @@ async function Event({ params }: Pick<PageProps<"/organizer/events/[eventId]">, 
         <EventStatusBadge status={event.status} />
         <h1 className="text-3xl font-bold">{event.title}</h1>
         <p className="text-sm text-muted-foreground">{EVENT_STATUS[event.status].detail}</p>
+        {event.reviewNote && (event.status === "rejected" || event.status === "suspended") && (
+          <p role="note" className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm">
+            <span className="font-semibold">Note from CronTicket:</span> {event.reviewNote}
+          </p>
+        )}
       </div>
 
       <div className="flex flex-wrap items-start gap-3">
