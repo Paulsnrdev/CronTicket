@@ -176,3 +176,25 @@ export function payoutAccountAddedMessage(account: {
     text: text(lines, account.url),
   };
 }
+
+export function scannerInviteMessage(invite: {
+  to: string;
+  organizerName: string;
+  eventTitle: string;
+  when: string;
+  expires: string;
+  url: string;
+}): EmailMessage {
+  const lines = [
+    `${invite.organizerName} invited you to scan tickets at the door for:`,
+    `${invite.eventTitle}\n${invite.when}`,
+    `To accept, open the link and sign in with this email address (or create a free account with it). The invitation works until ${invite.expires}.`,
+    "Not expecting this? Ignore this email and nothing happens.",
+  ];
+  return {
+    to: invite.to,
+    subject: `Scan tickets for ${invite.eventTitle}`,
+    html: layout("You're invited to scan tickets", lines, { label: "Accept the invitation", url: invite.url }),
+    text: text(lines, invite.url),
+  };
+}

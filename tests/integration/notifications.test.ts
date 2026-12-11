@@ -107,6 +107,23 @@ describe("order notifications", () => {
     await sendOrderConfirmation(db, deps(mailbox().send), order.id, now);
     expect(await inbox(buyer.id)).toHaveLength(1);
   });
+  it("tells the organizer about each sale once, but not about complimentary tickets", async () => {
+    const { order, organizer, event } = await createTicket(db);
+    const mail = mailbox();
+
+    await sendOrderConfirmation(db, deps(mail.send), order.id, now);
+    await sendOrderConfirmation(db, deps(mail.send), order.id, now);
+
+    expect(await inbox(organizer.userId)).toMatchObject([
+      { title: `1 ticket sold for ${event.title}`, link: `/organizer/events/${event.id}/attendees` },
+    ]);
+    expect((await inbox(organizer.userId))[0].body).toBe(`₦10,000 · order ${order.reference}`);
+
+    const gift = await createTicket(db);
+    await db.update(orders).set({ isComplimentary: true }).where(eq(orders.id, gift.order.id));
+    await sendOrderConfirmation(db, deps(mail.send), gift.order.id, now);
+    expect(await inbox(gift.organizer.userId)).toEqual([]);
+  });
 });
 
 describe("notification inbox", () => {

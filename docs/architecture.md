@@ -256,6 +256,8 @@ Unique on `(type, bucket, order_id, refund_id, payout_id)`, nulls not distinct, 
 
 **event_staff** *(support)*: `event_id`, `user_id`, `role` (`scanner`), `invited_by`. Unique on `(event_id, user_id)`.
 
+**event_staff_invites** *(support)*: `event_id`, `email`, `token_hash` (unique, SHA-256 of the emailed token), `invited_by`, `expires_at`. Unique on `(event_id, email)`; inviting again replaces the token. Deleted when accepted, since the `event_staff` row is then the record.
+
 **audit_logs** *(support, append-only)*: `actor_id`, `action` (e.g. `payout.approved`), `target_type`, `target_id`, `metadata jsonb`, `ip`. Written for anything that changes money, roles, verification or event status.
 
 **platform_settings** *(support)*: `key` primary key, `value jsonb`. Holds the commission (`commission_rate_bps`, `commission_flat_minor`), Paystack's fee schedule (`paystack_fee`), settlement days and supported currencies.
@@ -567,7 +569,6 @@ Test mode is fine for all of them.
 - **Demo data:** the seed gives Afrobeats Under the Stars a presale tier (code `AFROINSIDER`), the promo code `LAGOS10` and the 7-day refund policy; Detty December has the organizer absorbing fees and an 18+ limit; Sunday Praise Concert is free. The seed skips events that already exist, so a database seeded before a change needs the new rows added by hand.
 - **Not built yet:**
   - refund requests under the 7-day policy (Phase 5/6);
-  - organizer notifications for a sale (Phase 6);
   - a cron that resends confirmations left unsent and reconciles inventory (Phase 10).
 
 ### Phase 5 notes
@@ -593,6 +594,8 @@ Test mode is fine for all of them.
 - **Payout requests** (`features/wallet/payouts.ts`): verified email, a verified organizer profile, the organizer's own account past its 24-hour wait, and an amount between ₦1,000 and the available balance. The request locks the organizer's profile row, so two requests at once can't both spend the same balance. It writes `payout` entries available −X and paid_out +X; the wallet shows paid-out entries of unfinished payouts as "on its way". Cancelling is allowed only while the payout is `requested` and writes `payout_reversal` entries back to available. Approval and the Paystack transfer are Phase 8.
 - **Payout accounts** (`features/wallet/accounts.ts`): the bank list comes from Paystack (`GET /bank`, banks that support transfers, cached for a day). Paystack resolves the account name, the organizer confirms it, then a transfer recipient is created; only the bank, the name, the last 4 digits and the recipient code are stored. At most 5 accounts; one linked to another organizer profile is refused; an account a payout was sent to can't be removed. Account numbers are never logged: the Paystack client logs paths without their query string.
 - **Exit criterion, where it's tested:** ledger balances match hand-calculated fixtures across sales, a weekend release, a request, a cancellation and two requests at once (`tests/integration/wallet.test.ts`).
+- **Scanner invites** (`features/scanner/staff.ts`, page `/organizer/events/:id/scanners`): the organizer invites by email, since door staff often have no account yet, so inviting never reveals whether an email is registered. The link (`/scanner-invites/:token`) works for 7 days or until the event ends, whichever is sooner, and only for a signed-in, verified account with the invited address; accepting adds an `event_staff` row. Up to 50 scanners and open invitations per event. Inviting, accepting, withdrawing and removing are audited. Scanners get no organizer pages: their only right is scanning that event (Phase 7). The organizer can always scan their own events.
+- **Sale notifications:** the organizer gets an in-app notification for each paid order, linking to the event's attendees. It's sent with the buyer's confirmation (so once per order, after the email has gone) and not for complimentary tickets. No email per sale: a busy event would flood the inbox. Sales milestones, low stock, payout updates and approval emails are later phases.
 - **Until Phase 8 no payout can be requested in practice**, because no organizer can be verified yet: verification needs document uploads (Cloudinary) and the admin review.
 
 ---

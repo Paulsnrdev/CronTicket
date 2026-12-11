@@ -205,6 +205,24 @@ export const eventStaff = pgTable(
   ],
 );
 
+// An emailed invitation to scan tickets for an event. Accepting it adds an event_staff row and
+// deletes the invite; only the token's SHA-256 is stored, so the link works only from the email.
+export const eventStaffInvites = pgTable(
+  "event_staff_invites",
+  {
+    id: id(),
+    eventId: uuid()
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    email: text().notNull(),
+    tokenHash: text().notNull().unique(),
+    invitedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique("event_staff_invites_event_email_unique").on(t.eventId, t.email)],
+);
+
 // Page views are counted in Redis and flushed here nightly.
 export const eventDailyStats = pgTable(
   "event_daily_stats",

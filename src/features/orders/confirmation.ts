@@ -14,7 +14,7 @@ import { orderLink } from "./access";
 import { getOrderWithTickets } from "./queries";
 import type { TicketsDocument } from "./ticket-pdf";
 
-const { orders } = schema;
+const { events, orders, organizerProfiles } = schema;
 
 type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
@@ -79,6 +79,7 @@ export async function sendOrderConfirmation(db: Db, deps: ConfirmationDeps, orde
         link: "/account/tickets",
       });
     }
+    if (!order.isComplimentary) await notifyOrganizerOfSale(db, orderId, order);
   } catch (error) {
     logger.error("Order confirmation not sent; will retry when the order is next confirmed", { orderId, error: String(error) });
     await db
@@ -87,4 +88,28 @@ export async function sendOrderConfirmation(db: Db, deps: ConfirmationDeps, orde
       .where(eq(orders.id, orderId))
       .catch((releaseError: unknown) => logger.error("Couldn't release a confirmation claim", { orderId, error: String(releaseError) }));
   }
+}
+
+// Tells the organizer about a sale, once: it rides on the confirmation claim above, after the buyer's
+// email has gone. Complimentary tickets are the organizer's own doing, so they're left out.
+async function notifyOrganizerOfSale(
+  db: Db,
+  orderId: string,
+  order: { reference: string; currency: string; subtotalMinor: number; discountMinor: number; tickets: unknown[]; event: { title: string } },
+) {
+  const [owner] = await db
+    .select({ userId: organizerProfiles.userId, eventId: events.id })
+    .from(orders)
+    .innerJoin(events, eq(events.id, orders.eventId))
+    .innerJoin(organizerProfiles, eq(organizerProfiles.id, events.organizerId))
+    .where(eq(orders.id, orderId));
+  if (!owner) return;
+  const count = order.tickets.length;
+  const value = order.subtotalMinor - order.discountMinor;
+  await notify(db, owner.userId, {
+    type: "ticket_sold",
+    title: `${count} ${count === 1 ? "ticket" : "tickets"} sold for ${order.event.title}`,
+    body: `${value === 0 ? "Free registration" : formatMoney(value, order.currency)} · order ${order.reference}`,
+    link: `/organizer/events/${owner.eventId}/attendees`,
+  });
 }
