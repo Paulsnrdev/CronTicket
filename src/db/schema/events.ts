@@ -89,6 +89,8 @@ export const events = pgTable(
     // Minimum age to attend ("18+ only"); null when there's no limit.
     minAge: integer(),
     isFeatured: boolean().notNull().default(false),
+    // The highest sales milestone (10, 25, 50, 100…) the organizer has been told about.
+    salesMilestone: integer().notNull().default(0),
     publishedAt: timestamp({ withTimezone: true }),
     search: tsvector().generatedAlwaysAs(
       sql`setweight(to_tsvector('english', coalesce(title, '')), 'A') || setweight(to_tsvector('english', coalesce(summary, '')), 'B') || setweight(to_tsvector('english', coalesce(venue_name, '') || ' ' || coalesce(city, '')), 'C')`,

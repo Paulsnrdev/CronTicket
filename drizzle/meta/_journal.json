@@ -57,6 +57,13 @@
       "when": 1796987472179,
       "tag": "0007_scanner_invites_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796989808191,
+      "tag": "0008_sales_milestone",
+      "breakpoints": true
     }
   ]
 }

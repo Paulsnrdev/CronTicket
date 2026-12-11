@@ -107,17 +107,45 @@ describe("order notifications", () => {
     await sendOrderConfirmation(db, deps(mailbox().send), order.id, now);
     expect(await inbox(buyer.id)).toHaveLength(1);
   });
-  it("tells the organizer about each sale once, but not about complimentary tickets", async () => {
-    const { order, organizer, event } = await createTicket(db);
+  it("tells the organizer only when sales pass a milestone, once each, without counting complimentary tickets", async () => {
+    const { order, organizer, event, item, tier } = await createTicket(db);
+    let seq = 1;
     const mail = mailbox();
+    // Adds tickets to the event under the factory's order, as if more were sold.
+    const sellMore = async (count: number) => {
+      await db.insert(tickets).values(
+        Array.from({ length: count }, () => ({
+          orderItemId: item.id,
+          eventId: event.id,
+          tierId: tier.id,
+          seq: ++seq,
+          holderName: "Ada Obi",
+          holderEmail: "ada@example.com",
+          code: randomUUID().slice(0, 8).toUpperCase(),
+        })),
+      );
+    };
+    const confirm = async () => {
+      await db.update(orders).set({ confirmationSentAt: null }).where(eq(orders.id, order.id));
+      await sendOrderConfirmation(db, deps(mail.send), order.id, now);
+    };
 
-    await sendOrderConfirmation(db, deps(mail.send), order.id, now);
-    await sendOrderConfirmation(db, deps(mail.send), order.id, now);
+    await confirm();
+    expect(await inbox(organizer.userId)).toEqual([]);
 
+    await sellMore(9); // 10 sold
+    await confirm();
+    await confirm();
     expect(await inbox(organizer.userId)).toMatchObject([
-      { title: `1 ticket sold for ${event.title}`, link: `/organizer/events/${event.id}/attendees` },
+      { title: `10 tickets sold for ${event.title}`, link: `/organizer/events/${event.id}/attendees` },
     ]);
-    expect((await inbox(organizer.userId))[0].body).toBe(`₦10,000 · order ${order.reference}`);
+
+    await sellMore(40); // 50 sold: past 25 and 50 at once, announced as 50
+    await confirm();
+    expect((await inbox(organizer.userId)).map((n) => n.title)).toEqual([
+      `50 tickets sold for ${event.title}`,
+      `10 tickets sold for ${event.title}`,
+    ]);
 
     const gift = await createTicket(db);
     await db.update(orders).set({ isComplimentary: true }).where(eq(orders.id, gift.order.id));

@@ -1,0 +1,1 @@
+ALTER TABLE "events" ADD COLUMN "sales_milestone" integer DEFAULT 0 NOT NULL;
