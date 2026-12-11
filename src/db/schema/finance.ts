@@ -24,6 +24,8 @@ export const payoutStatus = pgEnum("payout_status", [
   "paid",
   "failed",
   "rejected",
+  // Withdrawn by the organizer before an admin acted on it.
+  "cancelled",
 ]);
 
 export const payouts = pgTable(

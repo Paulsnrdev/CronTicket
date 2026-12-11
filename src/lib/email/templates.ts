@@ -152,3 +152,27 @@ export function existingAccountMessage(to: string, name: string, loginUrl: strin
     text: text(lines, loginUrl),
   };
 }
+
+// Sent whenever a payout account is added, so a stranger with someone's login can't quietly
+// redirect their earnings. New accounts wait 24 hours before they can receive a payout.
+export function payoutAccountAddedMessage(account: {
+  to: string;
+  name: string;
+  bankName: string;
+  accountName: string;
+  last4: string;
+  url: string;
+}): EmailMessage {
+  const lines = [
+    `Hi ${account.name},`,
+    `A bank account was added to your CronTicket organizer profile for payouts:\n${account.accountName}\n${account.bankName}, ending ${account.last4}`,
+    "For your security, it can receive payouts 24 hours from now.",
+    "If you didn't add it, remove it from your wallet straight away and change your password, then contact us.",
+  ];
+  return {
+    to: account.to,
+    subject: "A payout account was added to your CronTicket profile",
+    html: layout("New payout account", lines, { label: "Review your payout accounts", url: account.url }),
+    text: text(lines, account.url),
+  };
+}

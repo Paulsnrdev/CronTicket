@@ -3,6 +3,7 @@
   "regions": ["dub1"],
   "crons": [
     { "path": "/api/health", "schedule": "0 6 * * *" },
-    { "path": "/api/cron/flush-views", "schedule": "30 23 * * *" }
+    { "path": "/api/cron/flush-views", "schedule": "30 23 * * *" },
+    { "path": "/api/cron/release-settlements", "schedule": "5 23 * * *" }
   ]
 }

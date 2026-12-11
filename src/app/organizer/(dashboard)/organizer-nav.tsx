@@ -7,6 +7,7 @@ export function OrganizerNav() {
       links={[
         { href: "/organizer", label: "Overview" },
         { href: "/organizer/events", label: "Events" },
+        { href: "/organizer/wallet", label: "Wallet" },
       ]}
     />
   );

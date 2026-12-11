@@ -65,34 +65,36 @@ const verifyResponse = envelope(
   }),
 );
 
-export function createPaystack(secretKey: string): Paystack {
-  async function call<T extends z.ZodType>(path: string, schema: T, init?: RequestInit): Promise<z.infer<T>> {
-    let response: Response;
-    try {
-      response = await fetch(`https://api.paystack.co${path}`, {
-        ...init,
-        headers: { Authorization: `Bearer ${secretKey}`, "Content-Type": "application/json" },
-        signal: AbortSignal.timeout(15_000),
-      });
-    } catch (error) {
-      logger.error("Paystack request failed", { path, error: String(error) });
-      throw new AppError("UPSTREAM", "We couldn't reach the payment provider. Please try again.");
-    }
-
-    const body: unknown = await response.json().catch(() => null);
-    const parsed = schema.safeParse(body);
-    if (!response.ok || !parsed.success) {
-      // Paystack's message says what was wrong with the request; never log the key or card data.
-      const message = (body as { message?: unknown } | null)?.message;
-      logger.error("Paystack returned an error", { path, status: response.status, message: String(message) });
-      throw new AppError("UPSTREAM", "The payment provider couldn't process this. Please try again.");
-    }
-    return parsed.data;
+async function call<T extends z.ZodType>(secretKey: string, path: string, schema: T, init?: RequestInit): Promise<z.infer<T>> {
+  // Query strings can carry account numbers, so only the path is ever logged.
+  const endpoint = path.split("?")[0];
+  let response: Response;
+  try {
+    response = await fetch(`https://api.paystack.co${path}`, {
+      ...init,
+      headers: { Authorization: `Bearer ${secretKey}`, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (error) {
+    logger.error("Paystack request failed", { path: endpoint, error: String(error) });
+    throw new AppError("UPSTREAM", "We couldn't reach the payment provider. Please try again.");
   }
 
+  const body: unknown = await response.json().catch(() => null);
+  const parsed = schema.safeParse(body);
+  if (!response.ok || !parsed.success) {
+    // Paystack's message says what was wrong with the request; never log the key or card data.
+    const message = (body as { message?: unknown } | null)?.message;
+    logger.error("Paystack returned an error", { path: endpoint, status: response.status, message: String(message) });
+    throw new AppError("UPSTREAM", "The payment provider couldn't process this. Please try again.");
+  }
+  return parsed.data;
+}
+
+export function createPaystack(secretKey: string): Paystack {
   return {
     async initialize(input) {
-      const { data } = await call("/transaction/initialize", initializeResponse, {
+      const { data } = await call(secretKey, "/transaction/initialize", initializeResponse, {
         method: "POST",
         body: JSON.stringify({
           email: input.email,
@@ -107,7 +109,7 @@ export function createPaystack(secretKey: string): Paystack {
     },
 
     async verify(reference) {
-      const { data } = await call(`/transaction/verify/${encodeURIComponent(reference)}`, verifyResponse);
+      const { data } = await call(secretKey, `/transaction/verify/${encodeURIComponent(reference)}`, verifyResponse);
       return {
         id: data.id,
         reference: data.reference,
@@ -121,11 +123,55 @@ export function createPaystack(secretKey: string): Paystack {
     },
 
     async refund(reference) {
-      const { data } = await call("/refund", refundResponse, {
+      const { data } = await call(secretKey, "/refund", refundResponse, {
         method: "POST",
         body: JSON.stringify({ transaction: reference }),
       });
       return { providerRefundId: data.id == null ? null : String(data.id) };
+    },
+  };
+}
+
+// Bank accounts for organizer payouts. Separate from checkout's client so its fakes stay small.
+export type Bank = { name: string; code: string };
+
+export type PaystackBanks = {
+  // Nigerian banks that can receive transfers.
+  listBanks(): Promise<Bank[]>;
+  // The name the bank holds for the account; throws if the bank doesn't recognise it.
+  resolveAccount(accountNumber: string, bankCode: string): Promise<{ accountName: string }>;
+  // Paystack returns the existing recipient for an account it already knows, so retrying is safe.
+  createRecipient(input: { name: string; accountNumber: string; bankCode: string }): Promise<{ recipientCode: string }>;
+};
+
+const banksResponse = envelope(
+  z.array(z.object({ name: z.string(), code: z.string(), active: z.boolean().nullish(), supports_transfer: z.boolean().nullish(), is_deleted: z.boolean().nullish() })),
+);
+const resolveResponse = envelope(z.object({ account_name: z.string().min(1) }));
+const recipientResponse = envelope(z.object({ recipient_code: z.string().min(1) }));
+
+export function createPaystackBanks(secretKey: string): PaystackBanks {
+  return {
+    async listBanks() {
+      const { data } = await call(secretKey, "/bank?country=nigeria&currency=NGN&type=nuban&perPage=200", banksResponse);
+      return data
+        .filter((bank) => bank.active !== false && bank.supports_transfer !== false && bank.is_deleted !== true)
+        .map((bank) => ({ name: bank.name, code: bank.code }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    },
+
+    async resolveAccount(accountNumber, bankCode) {
+      const query = new URLSearchParams({ account_number: accountNumber, bank_code: bankCode });
+      const { data } = await call(secretKey, `/bank/resolve?${query}`, resolveResponse);
+      return { accountName: data.account_name };
+    },
+
+    async createRecipient(input) {
+      const { data } = await call(secretKey, "/transferrecipient", recipientResponse, {
+        method: "POST",
+        body: JSON.stringify({ type: "nuban", name: input.name, account_number: input.accountNumber, bank_code: input.bankCode, currency: "NGN" }),
+      });
+      return { recipientCode: data.recipient_code };
     },
   };
 }

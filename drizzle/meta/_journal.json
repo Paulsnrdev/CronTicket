@@ -36,6 +36,13 @@
       "when": 1796977385373,
       "tag": "0004_complimentary_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796981874519,
+      "tag": "0005_payout_cancelled",
+      "breakpoints": true
     }
   ]
 }

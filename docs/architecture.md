@@ -244,9 +244,9 @@ Unique on `(order_item_id, seq)`, so re-running fulfilment cannot issue duplicat
 **webhook_events** *(support)*: `provider`, `event_key` (unique: `event` + `data.id` + `data.status`), `received_at`, `processed_at`. Paystack payloads carry no event id, so the key is derived. The real idempotency guard is the status transition in §6.
 
 **ledger_entries** (the spec's FinancialLedger and Transaction): `organizer_id`, `type` enum `sale | refund | chargeback | release | payout | payout_reversal`, `bucket` enum `pending | available | paid_out`, `amount_minor` (signed), `currency`, `order_id`, `refund_id`, `payout_id`, `created_at`.
-Unique on `(type, order_id, refund_id, payout_id)` for idempotency. Index `(organizer_id, bucket)`. A **Postgres trigger rejects UPDATE and DELETE**, so the ledger is append-only and corrections are new entries. Balances are `SUM(amount_minor) GROUP BY bucket`.
+Unique on `(type, bucket, order_id, refund_id, payout_id)`, nulls not distinct, for idempotency. Index `(organizer_id, bucket)`. A **Postgres trigger rejects UPDATE and DELETE**, so the ledger is append-only and corrections are new entries. Balances are `SUM(amount_minor) GROUP BY bucket`.
 
-**payouts**: `organizer_id`, `payout_account_id`, `amount_minor`, `currency`, `reference` (unique), `status` enum `requested | approved | processing | paid | failed | rejected`, `paystack_transfer_code`, `reviewed_by`, `failure_reason`, `paid_at`.
+**payouts**: `organizer_id`, `payout_account_id`, `amount_minor`, `currency`, `reference` (unique), `status` enum `requested | approved | processing | paid | failed | rejected | cancelled`, `paystack_transfer_code`, `reviewed_by`, `failure_reason`, `paid_at`.
 
 **refunds**: `order_id`, `payment_id`, `amount_minor`, `reason`, `status` enum `pending | processed | failed`, `provider_refund_id`, `initiated_by`. A refund is validated against the remaining refundable amount, never the original total.
 
@@ -531,6 +531,7 @@ Test mode is fine for all of them.
 - **Phase 2:** Google OAuth client, Resend (plus a verified sending domain before launch). The first deploy (Phase 3) runs without Resend: production starts without the key, logs the subject of each unsent email and never its links, so sign-up verification and password reset don't work there until the key is added. Restore the startup check in `lib/env.ts` once it is.
 - **Phase 3:** optional Google Maps **Embed** API key (`GOOGLE_MAPS_EMBED_API_KEY`) for the venue map; without it event pages show a "Get directions" link only. Cloudinary moves to Phase 6, when banners and logos are uploaded.
 - **Phase 4:** Paystack test keys (plus the webhook URL `/api/webhooks/paystack`, events `charge.success` and refunds), Upstash QStash (token and both signing keys), and `TICKET_SIGNING_SECRET`, which is generated rather than issued: a separate random value per environment, never changed once tickets exist.
+- **Phase 6:** `CRON_SECRET` in Vercel (Production). Without it the nightly crons are 404s: page views are never copied to Postgres and **sales never move from pending to available**, so no payout can be requested. Cloudinary (cloud name, API key, secret) for banners, logos and verification documents.
 
 ---
 
@@ -584,6 +585,15 @@ Test mode is fine for all of them.
   - "Recommended events" from purchase history;
   - changing the account email;
   - a list of tickets waiting for you to accept: the emailed link is the only way in.
+
+### Phase 6 notes
+
+- **Wallet decisions** (2026-12-11): the minimum payout is ₦1,000; CronTicket pays Paystack's transfer fee, so the organizer receives the full amount requested; business days are Monday to Friday, public holidays are not counted; a newly added bank account can receive a payout only 24 hours after it was added, and adding one emails the organizer.
+- **Settlement** (`features/wallet/settlement.ts`): `/api/cron/release-settlements` runs nightly at 23:05 UTC (00:05 Lagos). A sale paid on a Lagos day is released on the day `platform_settings.settlement_days` weekdays later (default 1): a pair of `release` entries, pending −X and available +X, in one transaction. The ledger's unique key makes a rerun or an overlapping run harmless, and a missed night is caught up by the next one.
+- **Payout requests** (`features/wallet/payouts.ts`): verified email, a verified organizer profile, the organizer's own account past its 24-hour wait, and an amount between ₦1,000 and the available balance. The request locks the organizer's profile row, so two requests at once can't both spend the same balance. It writes `payout` entries available −X and paid_out +X; the wallet shows paid-out entries of unfinished payouts as "on its way". Cancelling is allowed only while the payout is `requested` and writes `payout_reversal` entries back to available. Approval and the Paystack transfer are Phase 8.
+- **Payout accounts** (`features/wallet/accounts.ts`): the bank list comes from Paystack (`GET /bank`, banks that support transfers, cached for a day). Paystack resolves the account name, the organizer confirms it, then a transfer recipient is created; only the bank, the name, the last 4 digits and the recipient code are stored. At most 5 accounts; one linked to another organizer profile is refused; an account a payout was sent to can't be removed. Account numbers are never logged: the Paystack client logs paths without their query string.
+- **Exit criterion, where it's tested:** ledger balances match hand-calculated fixtures across sales, a weekend release, a request, a cancellation and two requests at once (`tests/integration/wallet.test.ts`).
+- **Until Phase 8 no payout can be requested in practice**, because no organizer can be verified yet: verification needs document uploads (Cloudinary) and the admin review.
 
 ---
 
