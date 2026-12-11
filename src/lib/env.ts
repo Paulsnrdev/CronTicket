@@ -25,6 +25,9 @@ const schema = z
     QSTASH_TOKEN: optional(z.string()),
     QSTASH_CURRENT_SIGNING_KEY: optional(z.string()),
     QSTASH_NEXT_SIGNING_KEY: optional(z.string()),
+    // Vercel sends it to /api/cron/* as a bearer token. Without it those routes answer 404, so the
+    // nightly view flush doesn't run (views stay in Redis for 8 days).
+    CRON_SECRET: optional(z.string().min(16, "Use at least 16 random characters")),
     // Google sign-in is hidden until both are set.
     GOOGLE_CLIENT_ID: optional(z.string()),
     GOOGLE_CLIENT_SECRET: optional(z.string()),

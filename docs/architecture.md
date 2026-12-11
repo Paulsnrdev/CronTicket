@@ -260,7 +260,9 @@ Unique on `(type, order_id, refund_id, payout_id)` for idempotency. Index `(orga
 
 **platform_settings** *(support)*: `key` primary key, `value jsonb`. Holds the commission (`commission_rate_bps`, `commission_flat_minor`), Paystack's fee schedule (`paystack_fee`), settlement days and supported currencies.
 
-**event_daily_stats** *(support)*: `event_id`, `date`, `views`. Views are counted in Redis and flushed nightly, so hot event pages don't write to Postgres.
+**event_daily_stats** *(support)*: `event_id`, `day`, `views`. Views are counted in Redis (one per visitor per event per Lagos day, kept 8 days) and copied here nightly by `/api/cron/flush-views` (Vercel Cron, `Authorization: Bearer CRON_SECRET`; without the secret the route is a 404). The copy sets each day's count rather than adding, and covers all 8 days, so a missed night is caught up. Analytics reads Postgres for older days and Redis for the last 8, never both for one day.
+
+**Analytics figures** come from the order snapshots, paid and not complimentary: *gross* = subtotal − discount; *commission* = `commission_minor`, whoever paid it; *processing* = buyer fee less any commission the buyer paid; *net* = gross less the commission when the event absorbs it (the same figure fulfilment credits to the ledger). Conversion = orders ÷ page views.
 
 **newsletter_subscribers** *(support)*: `email` (unique), `confirmed_at`.
 
