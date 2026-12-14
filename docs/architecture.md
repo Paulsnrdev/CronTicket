@@ -342,7 +342,6 @@ Every route handler returns the same JSON envelope: `{ data, meta: { requestId }
 | `GET` | `/api/v1/orders/:reference/tickets.pdf` | Guest link (`?key=`) | All valid tickets in an order, one A5 page each. Rate limited per IP |
 | `GET` | `/api/v1/organizer/events/:id/attendees.csv` | Organizer | CSV export |
 | `GET` | `/api/v1/orders/:reference/status` | Embed iframe | Poll payment result |
-| `POST` | `/api/v1/uploads/sign` | Organizer, attendee | Signed Cloudinary upload params |
 | `POST` | `/api/webhooks/paystack` | Paystack | `charge.success`, `transfer.*`, `refund.*` |
 | `POST` | `/api/jobs/:job` | QStash | `fulfil-order`, `release-reservation`, `send-email`, `process-payout`… |
 | `GET` | `/api/cron/:task` | Vercel Cron | `release-settlements`, `flush-views`, `reconcile-inventory`, `event-reminders` |
@@ -535,7 +534,7 @@ Test mode is fine for all of them.
 - **Phase 2:** Google OAuth client, Resend (plus a verified sending domain before launch). The first deploy (Phase 3) runs without Resend: production starts without the key, logs the subject of each unsent email and never its links, so sign-up verification and password reset don't work there until the key is added. Restore the startup check in `lib/env.ts` once it is.
 - **Phase 3:** optional Google Maps **Embed** API key (`GOOGLE_MAPS_EMBED_API_KEY`) for the venue map; without it event pages show a "Get directions" link only. Cloudinary moves to Phase 6, when banners and logos are uploaded.
 - **Phase 4:** Paystack test keys (plus the webhook URL `/api/webhooks/paystack`, events `charge.success` and refunds), Upstash QStash (token and both signing keys), and `TICKET_SIGNING_SECRET`, which is generated rather than issued: a separate random value per environment, never changed once tickets exist.
-- **Phase 6:** `CRON_SECRET` in Vercel (Production). Without it the nightly crons are 404s: page views are never copied to Postgres and **sales never move from pending to available**, so no payout can be requested. Cloudinary (cloud name, API key, secret) for banners, logos and verification documents.
+- **Phase 6:** `CRON_SECRET` in Vercel (Production; added 2026-12-14). Without it the nightly crons are 404s: page views are never copied to Postgres and **sales never move from pending to available**, so no payout can be requested. Cloudinary (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`; all three or none) for banners, logos and verification documents, in `.env.local` and in Vercel (Production; added 2026-12-14).
 
 ---
 
@@ -598,6 +597,12 @@ Test mode is fine for all of them.
 - **Exit criterion, where it's tested:** ledger balances match hand-calculated fixtures across sales, a weekend release, a request, a cancellation and two requests at once (`tests/integration/wallet.test.ts`).
 - **Scanner invites** (`features/scanner/staff.ts`, page `/organizer/events/:id/scanners`): the organizer invites by email, since door staff often have no account yet, so inviting never reveals whether an email is registered. The link (`/scanner-invites/:token`) works for 7 days or until the event ends, whichever is sooner, and only for a signed-in, verified account with the invited address; accepting adds an `event_staff` row. Up to 50 scanners and open invitations per event. Inviting, accepting, withdrawing and removing are audited. Scanners get no organizer pages: their only right is scanning that event (Phase 7). The organizer can always scan their own events.
 - **Sales milestones** (`features/orders/milestones.ts`): no notification per sale. The organizer gets an in-app notification when an event passes 10, 25, 50, 100, 250, 500, 1,000 tickets and so on (×10 at each step), counting valid tickets from paid and free orders, not complimentary ones. `events.sales_milestone` records the last one announced and is only raised by a conditional update, so each goes out once, even with orders finishing at the same moment, and a refund that dips below a milestone doesn't repeat it. It's checked with the buyer's confirmation and never fails it. Low stock, payout updates and approval emails are later phases.
+- **Images** (`features/media/`, `lib/cloudinary.ts`): event banners (on the event's edit page) and organizer logos (on the new `/organizer/profile` page).
+  - The browser uploads straight to Cloudinary, so files never pass through Vercel. A server action first checks that the signed-in organizer owns the target (and, for a banner, that the event can be edited: draft, changes needed or live), then signs the upload. The server chooses every signed field: the path (`cronticket/events/<id>/banner`, `cronticket/organizers/<id>/logo`), JPG/PNG/WebP only, overwrite and CDN invalidation, and an incoming resize (banners to 2400 px, logos to 800 px). A signature lasts an hour; the API secret never leaves the server.
+  - After the upload a second action stores the address. It accepts only the path that organizer was given and builds the URL itself from that path and Cloudinary's version number, so no client-supplied URL is ever stored. The version changes on every upload, so caches never show an old image. Removing an image clears the address; the next upload overwrites the file.
+  - `next/image` uses a custom loader (`lib/image-loader.ts`) that asks Cloudinary for `f_auto,q_auto,c_limit,w_<width>`: small files on phones, and Vercel's image optimization quota isn't used.
+  - A new banner on a live event shows at once without another review, like the rest of its wording; admins can still suspend the event. Gallery images and verification documents aren't uploaded yet.
+  - Checked against the live account on 2026-12-14: a signed upload was accepted, the resized copy was served, and the test image was deleted.
 - **Until Phase 8 no payout can be requested in practice**, because no organizer can be verified yet: verification needs document uploads (Cloudinary) and the admin review.
 
 ### Phase 7 notes

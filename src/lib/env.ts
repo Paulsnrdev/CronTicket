@@ -38,6 +38,11 @@ const schema = z
     // Optional. Google Maps Embed API key for the venue map; without it only a directions link shows.
     // Restrict it to your domains (HTTP referrers) in Google Cloud: it is visible in page HTML.
     GOOGLE_MAPS_EMBED_API_KEY: optional(z.string()),
+    // Cloudinary → Settings → API Keys. Event banners and organizer logos; without all three, image
+    // uploads are switched off and pages show their placeholders.
+    CLOUDINARY_CLOUD_NAME: optional(z.string().regex(/^[\w-]+$/, "Expected a Cloudinary cloud name")),
+    CLOUDINARY_API_KEY: optional(z.string().regex(/^\d+$/, "Expected a Cloudinary API key (digits)")),
+    CLOUDINARY_API_SECRET: optional(z.string().min(10)),
     EMAIL_FROM: z.preprocess(
       (value) => (value === "" ? undefined : value),
       z.string().min(3).default("CronTicket <onboarding@resend.dev>"),
@@ -56,6 +61,10 @@ const schema = z
       for (const key of ["QSTASH_TOKEN", "QSTASH_CURRENT_SIGNING_KEY", "QSTASH_NEXT_SIGNING_KEY"] as const) {
         if (!value[key]) ctx.addIssue({ code: "custom", path: [key], message: "Required in production" });
       }
+    }
+    const cloudinary = [value.CLOUDINARY_CLOUD_NAME, value.CLOUDINARY_API_KEY, value.CLOUDINARY_API_SECRET].filter(Boolean).length;
+    if (cloudinary !== 0 && cloudinary !== 3) {
+      ctx.addIssue({ code: "custom", path: ["CLOUDINARY_API_SECRET"], message: "Set all three Cloudinary variables, or none" });
     }
     if (Boolean(value.GOOGLE_CLIENT_ID) !== Boolean(value.GOOGLE_CLIENT_SECRET)) {
       ctx.addIssue({

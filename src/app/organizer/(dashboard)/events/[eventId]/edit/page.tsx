@@ -12,6 +12,7 @@ import { EventDetailsForm } from "@/features/events/components/event-details-for
 import { getOrganizerEvent, listEventCategories, toDetailsInput } from "@/features/events/queries";
 import { soldUnits } from "@/features/events/service";
 import { EVENT_STATUS } from "@/features/events/status";
+import { ImageUpload } from "@/features/media/components/image-upload";
 import { requireOrganizer } from "@/features/organizers/queries";
 
 export const metadata: Metadata = { title: "Edit event" };
@@ -45,6 +46,20 @@ async function EditEvent({ params }: Pick<PageProps<"/organizer/events/[eventId]
         {event.title}
       </Link>
       <h1 className="text-3xl font-bold">Edit details</h1>
+      {editable && (
+        <section aria-labelledby="banner" className="flex flex-col gap-3">
+          <h2 id="banner" className="text-xl font-semibold">
+            Banner
+          </h2>
+          <ImageUpload
+            kind="banner"
+            eventId={event.id}
+            currentUrl={event.bannerUrl}
+            label="Banner"
+            hint="Shown at the top of the event page and on event cards, cropped to 16:9. Use 1600 × 900 or larger; JPG, PNG or WebP, up to 10 MB."
+          />
+        </section>
+      )}
       {editable ? (
         <EventDetailsForm categories={categories} feeSettings={feeSettings} defaultValues={toDetailsInput(event)} eventId={event.id} locked={locked} />
       ) : (

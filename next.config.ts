@@ -5,7 +5,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   images: {
-    // Event banners and organizer logos are uploaded to Cloudinary (Phase 6).
+    // Event banners and organizer logos are on Cloudinary, which also resizes them (lib/image-loader.ts).
+    loader: "custom",
+    loaderFile: "./src/lib/image-loader.ts",
     remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com" }],
   },
   experimental: {
