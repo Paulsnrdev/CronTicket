@@ -644,6 +644,9 @@ Test mode is fine for all of them.
   - `refund.processed` marks the order refunded and posts a `refund` ledger entry of minus the order's sale amount to **available**, once per refund. If the sale was still pending, the next release brings it to available and the two cancel out. Available can go negative, which blocks payouts until new sales cover it. When the organizer absorbed the commission, the buyer still gets the whole ticket price back and the platform loses its commission on that order.
   - If Paystack doesn't answer, the refund stays pending and is **not retried**: Paystack allows several partial refunds of one payment, so a retry after a timeout could pay twice. The admin checks the Paystack dashboard; if no refund is there, "Mark as failed" frees the order to be refunded again. `refund.failed` also leaves the order refundable; in both cases the tickets stay cancelled.
   - **Buyer requests** are made from the order link (it works for guests), only under the 7-day policy, more than 7 days before the event starts, and only if no ticket on the order has been checked in or given away. Admins approve (which runs the refund) or decline with a note, which is emailed; a declined buyer can ask again. The buyer is emailed when a refund starts.
+- **Transactions** (`features/admin/transactions.ts`, `/ocean/transactions`):
+  - Every Paystack attempt, newest first, 50 per page; an order can have several. Search by order reference, payment reference or buyer email (LIKE wildcards escaped). Views: all, paid, not paid (pending, failed, abandoned: Paystack's failures stay pending until the expiry job marks them abandoned) and needs review (orders whose payment didn't match, or that were paid after selling out).
+  - "Check with Paystack" on an attempt that isn't settled runs the same `fulfilPayment` as the webhook: it verifies with Paystack and can't issue tickets twice. It's audited with its outcome. Paid orders link to the refund form.
 
 ---
 

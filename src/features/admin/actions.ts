@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { getDb } from "@/db";
 import { EVENTS_TAG, eventTag, organizerTag } from "@/features/discovery/queries";
-import { payoutDeps, refundDeps } from "@/features/payments/deps";
+import { paymentDeps, payoutDeps, refundDeps } from "@/features/payments/deps";
 import { declineSchema, refundReasonSchema } from "@/features/refunds/schemas";
 import { approveRequest, declineRequest, markRefundFailed, refundOrder, type RefundOutcome } from "@/features/refunds/service";
 import { sendEmail } from "@/lib/email";
@@ -16,6 +16,7 @@ import { fail, ok, toResult, type Result } from "@/lib/result";
 import { currentAdmin } from "./current";
 import { decideEvent, setFeatured } from "./events";
 import { approvePayout, rejectPayout, sendPayout, settleTransfer, transferReference } from "./payouts";
+import { recheckPayment } from "./transactions";
 import { eventDecisionSchema, payoutRejectSchema, suspendSchema } from "./schemas";
 import { reactivateUser, setAdmin, suspendUser } from "./users";
 
@@ -155,4 +156,12 @@ export async function markRefundFailedAction(rawRefundId: string): Promise<Resul
   const refundId = id(rawRefundId);
   if (!refundId.success) return fail("NOT_FOUND", "Refund not found.");
   return run((actorId) => markRefundFailed(getDb(), actorId, refundId.data));
+}
+
+export async function recheckPaymentAction(rawPaymentId: string): Promise<Result<null>> {
+  const paymentId = id(rawPaymentId);
+  if (!paymentId.success) return fail("NOT_FOUND", "Payment not found.");
+  return run(async (actorId) => {
+    await recheckPayment(getDb(), paymentDeps(), actorId, paymentId.data, new Date());
+  });
 }

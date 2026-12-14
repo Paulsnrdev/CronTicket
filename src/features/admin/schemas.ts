@@ -66,5 +66,28 @@ export type PayoutView = keyof typeof PAYOUT_VIEWS;
 // The payouts list's view, from the query string. With none given, the work still to do.
 export function readPayoutView(params: Record<string, string | string[] | undefined>): PayoutView {
   const raw = Array.isArray(params.view) ? params.view[0] : params.view;
-  return raw && raw in PAYOUT_VIEWS ? (raw as PayoutView) : "open";
+  return raw && Object.hasOwn(PAYOUT_VIEWS, raw) ? (raw as PayoutView) : "open";
+}
+
+// "unpaid" is every attempt that didn't go through: Paystack's failures stay pending until the
+// expiry job marks them abandoned. "review" is money that came in but couldn't simply be accepted.
+export const TRANSACTION_VIEWS = {
+  all: "All",
+  paid: "Paid",
+  unpaid: "Not paid",
+  review: "Needs review",
+} as const;
+
+export type TransactionView = keyof typeof TRANSACTION_VIEWS;
+
+// The transactions list's search and view. With no view given, everything.
+export function readTransactionFilters(params: Record<string, string | string[] | undefined>) {
+  const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
+  const view = one(params.view);
+  const page = Number(one(params.page));
+  return {
+    q: one(params.q).slice(0, 100),
+    view: Object.hasOwn(TRANSACTION_VIEWS, view) ? (view as TransactionView) : ("all" as const),
+    page: Number.isInteger(page) && page > 1 && page < 10_000 ? page : 1,
+  };
 }
