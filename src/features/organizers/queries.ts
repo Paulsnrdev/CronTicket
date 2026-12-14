@@ -17,6 +17,7 @@ export async function getOrganizerProfileForUser(userId: string) {
       phone: organizerProfiles.phone,
       verificationStatus: organizerProfiles.verificationStatus,
       logoUrl: organizerProfiles.logoUrl,
+      pendingLogoUrl: organizerProfiles.pendingLogoUrl,
     })
     .from(organizerProfiles)
     .where(eq(organizerProfiles.userId, userId))

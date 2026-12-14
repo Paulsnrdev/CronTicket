@@ -55,6 +55,7 @@ async function EditEvent({ params }: Pick<PageProps<"/organizer/events/[eventId]
             kind="banner"
             eventId={event.id}
             currentUrl={event.bannerUrl}
+            pendingUrl={event.pendingBannerUrl}
             label="Banner"
             hint="Shown at the top of the event page and on event cards, cropped to 16:9. Use 1600 × 900 or larger; JPG, PNG or WebP, up to 10 MB."
           />

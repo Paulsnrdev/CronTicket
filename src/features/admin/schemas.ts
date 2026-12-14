@@ -52,6 +52,11 @@ export const payoutRejectSchema = z.object({
   reason: z.string().trim().min(10, "Tell the organizer why, in a sentence or two.").max(500),
 });
 
+// A rejected banner or logo: the reason goes to the organizer. Shaped for NoteForm.
+export const imageRejectSchema = z.object({
+  note: z.string().trim().min(10, "Tell the organizer why, in a sentence or two.").max(500),
+});
+
 export const PAYOUT_VIEWS = {
   open: { label: "To do", statuses: ["requested", "approved", "processing"] },
   paid: { label: "Paid", statuses: ["paid"] },

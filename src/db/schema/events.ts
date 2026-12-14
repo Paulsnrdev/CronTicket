@@ -81,6 +81,8 @@ export const events = pgTable(
     // Only shown to ticket holders.
     onlineUrl: text(),
     bannerUrl: text(),
+    // A new banner for a live event, shown only once an admin approves it (features/media).
+    pendingBannerUrl: text(),
     gallery: jsonb().$type<string[]>().notNull().default([]),
     faqs: jsonb().$type<EventFaq[]>().notNull().default([]),
     currency: char({ length: 3 }).notNull().default("NGN"),

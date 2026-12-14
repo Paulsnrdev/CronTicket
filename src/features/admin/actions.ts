@@ -5,6 +5,8 @@ import { z } from "zod";
 
 import { getDb } from "@/db";
 import { EVENTS_TAG, eventTag, organizerTag } from "@/features/discovery/queries";
+import { cloudinaryConfig } from "@/features/media/config";
+import { discardImages } from "@/features/media/service";
 import { paymentDeps, payoutDeps, refundDeps } from "@/features/payments/deps";
 import { declineSchema, refundReasonSchema } from "@/features/refunds/schemas";
 import { approveRequest, declineRequest, markRefundFailed, refundOrder, type RefundOutcome } from "@/features/refunds/service";
@@ -15,9 +17,10 @@ import { fail, ok, toResult, type Result } from "@/lib/result";
 
 import { currentAdmin } from "./current";
 import { decideEvent, setFeatured } from "./events";
+import { approveImage, rejectImage, type ImageDecision } from "./images";
 import { approvePayout, rejectPayout, sendPayout, settleTransfer, transferReference } from "./payouts";
 import { recheckPayment } from "./transactions";
-import { categorySchema, eventDecisionSchema, feeSettingsSchema, payoutRejectSchema, suspendSchema } from "./schemas";
+import { categorySchema, eventDecisionSchema, feeSettingsSchema, imageRejectSchema, payoutRejectSchema, suspendSchema } from "./schemas";
 import { addCategory, moveCategory, renameCategory, setCategoryActive, updateFeeSettings } from "./settings";
 import { reactivateUser, setAdmin, suspendUser } from "./users";
 
@@ -210,4 +213,33 @@ export async function moveCategoryAction(rawCategoryId: string, direction: "up" 
     await moveCategory(getDb(), actorId, categoryId.data, direction);
     updateTag(EVENTS_TAG);
   });
+}
+
+// The image an admin looked at: its kind, what it's for, and its address, which must still match.
+const imageSchema = z.object({ kind: z.enum(["banner", "logo"]), targetId: z.uuid(), url: z.url().max(500) });
+
+async function afterImageDecision(decision: ImageDecision) {
+  if (decision.publicChange) {
+    updateTag(EVENTS_TAG);
+    updateTag(organizerTag(decision.organizerSlug));
+    if (decision.eventSlug) updateTag(eventTag(decision.eventSlug));
+  }
+  const config = cloudinaryConfig();
+  if (config && decision.discard) await discardImages(config, [decision.discard], new Date());
+}
+
+export async function approveImageAction(raw: unknown): Promise<Result<null>> {
+  const image = imageSchema.safeParse(raw);
+  if (!image.success) return fail("NOT_FOUND", "Image not found.");
+  const { kind, targetId, url } = image.data;
+  return run(async (actorId) => afterImageDecision(await approveImage(getDb(), actorId, kind, targetId, url)));
+}
+
+export async function rejectImageAction(raw: unknown, rawNote: unknown): Promise<Result<null>> {
+  const image = imageSchema.safeParse(raw);
+  if (!image.success) return fail("NOT_FOUND", "Image not found.");
+  const input = imageRejectSchema.safeParse(rawNote);
+  if (!input.success) return fail("VALIDATION_ERROR", "Tell the organizer why.", z.flattenError(input.error).fieldErrors);
+  const { kind, targetId, url } = image.data;
+  return run(async (actorId) => afterImageDecision(await rejectImage(getDb(), actorId, kind, targetId, url, input.data.note)));
 }

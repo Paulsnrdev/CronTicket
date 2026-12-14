@@ -37,6 +37,8 @@ export const organizerProfiles = pgTable("organizer_profiles", {
   phone: text().notNull(),
   description: text(),
   logoUrl: text(),
+  // A new logo waiting for an admin; logos show on every event page, so each one is reviewed.
+  pendingLogoUrl: text(),
   verificationStatus: verificationStatus().notNull().default("unverified"),
   verifiedAt: timestamp({ withTimezone: true }),
   ...timestamps,

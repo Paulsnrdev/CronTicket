@@ -55,6 +55,7 @@ async function AdminOverview({ searchParams }: Pick<PageProps<"/ocean">, "search
 
   const queue = [
     { label: "Events waiting for review", n: attention.eventsToReview, href: "/ocean/events" },
+    { label: "Images waiting for review", n: attention.imagesToReview, href: "/ocean/images" },
     { label: "Payouts waiting for approval", n: attention.payoutsToApprove, href: "/ocean/payouts" },
     { label: "Approved payouts not sent", n: attention.payoutsToSend, href: "/ocean/payouts" },
     { label: "Payouts still sending", n: attention.payoutsSending, href: "/ocean/payouts" },

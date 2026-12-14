@@ -39,6 +39,7 @@ async function Profile() {
           kind="logo"
           eventId={null}
           currentUrl={organizer.logoUrl}
+          pendingUrl={organizer.pendingLogoUrl}
           label="Logo"
           hint="Shown in a circle next to your name. Use a square image, 400 × 400 or larger; JPG, PNG or WebP, up to 10 MB."
         />
