@@ -160,6 +160,7 @@ flowchart LR
 - **Deploy the Vercel functions in Dublin (`dub1`)**, set in `vercel.json`, next to Supabase (eu-west-1). Measured in Phase 3: the search query executes in ~0.15 ms in Postgres, but each round trip from a machine in Nigeria takes ~115–235 ms, and a search needs two. Co-located, that is a few milliseconds.
 - **Supabase is used as managed Postgres only.** Auth goes through Better Auth and media through Cloudinary. RLS is enabled with no policies on every table, so Supabase's public Data API exposes nothing. The app connects with its own role through the pooler.
 - **Postgres driver pinned to `postgres@3.4.7`** (2026-12-14). 4.2.0 crashed the admin overview in production with `TypeError: e[a] is not a function` while serializing the parameters of queries run in parallel through Supabase's transaction pooler (port 6543): a parameter cache added in 4.x. Don't upgrade to 4.x without loading `/ocean` in production afterwards. 3.x can't send a raw `Date` inside a hand-written `sql` template: compare with Drizzle's operators (`gte(column, date)`) or pass `date.toISOString()`.
+- **Query pipelining off (`max_pipeline: 0`)** (2026-12-14). The transaction pooler loses pipelined queries: a server connection was left `active` in `ClientRead` forever, so pages running queries in parallel (the admin overview) never finished streaming. One query per connection at a time; parallel queries use separate pool connections. Stuck pooler queries from local scripts were the same bug, not the network.
 
 ---
 

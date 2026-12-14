@@ -8,8 +8,13 @@ import { env } from "@/lib/env";
 import * as schema from "./schema";
 
 function createDb() {
-  // Supabase's transaction pooler doesn't support prepared statements.
-  const client = postgres(env().DATABASE_URL, { prepare: false });
+  // Supabase's transaction pooler doesn't support prepared statements, and it loses pipelined queries:
+  // a query sent before the previous one finished can leave a server connection waiting forever, which
+  // hung pages that run queries in parallel. max_pipeline 0 keeps one query in flight per connection;
+  // parallel queries spread across the pool instead. 3.4.7 reads max_pipeline but its types omit it,
+  // hence the variable rather than an inline object.
+  const options = { prepare: false, max_pipeline: 0 };
+  const client = postgres(env().DATABASE_URL, options);
   return drizzle({ client, schema, casing: "snake_case" });
 }
 
