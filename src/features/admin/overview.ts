@@ -1,4 +1,4 @@
-import { and, count, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { alias, type PgDatabase, type PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 import * as schema from "@/db/schema";
@@ -47,7 +47,7 @@ export async function refundedSince(db: Db, from: Date | null): Promise<number> 
   const [row] = await db
     .select({ n: sumMinor(refunds.amountMinor) })
     .from(refunds)
-    .where(and(eq(refunds.status, "processed"), from ? sql`${refunds.processedAt} >= ${from}` : undefined));
+    .where(and(eq(refunds.status, "processed"), from ? gte(refunds.processedAt, from) : undefined));
   return row.n;
 }
 
