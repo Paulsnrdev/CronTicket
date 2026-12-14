@@ -57,18 +57,17 @@ async function Profile() {
           <p className="text-sm text-muted-foreground">Your profile is verified. You can request payouts from your wallet.</p>
         ) : organizer.verificationStatus === "pending" ? (
           <p className="text-sm text-muted-foreground">
-            Your documents{verification ? `, sent ${formatDate(verification.createdAt, "Africa/Lagos")},` : ""} are being reviewed. We&apos;ll
+            Your ID{verification ? `, sent ${formatDate(verification.createdAt, "Africa/Lagos")},` : ""} is being reviewed. We&apos;ll
             email you when we&apos;re done.
           </p>
         ) : (
           <>
             <p className="text-sm text-muted-foreground">
-              We check who you are before paying out ticket money. Send a government ID with the name on your account; a business
-              certificate and proof of address help us verify you faster.
+              We check who you are before paying out ticket money. Send a government ID with the name on your account.
             </p>
             {organizer.verificationStatus === "rejected" && verification?.rejectionReason && (
               <p className="rounded-xl border border-destructive/40 p-4 text-sm">
-                <span className="font-semibold">Your last documents weren&apos;t approved.</span> {verification.rejectionReason}
+                <span className="font-semibold">Your last ID wasn&apos;t approved.</span> {verification.rejectionReason}
               </p>
             )}
             <VerificationForm />

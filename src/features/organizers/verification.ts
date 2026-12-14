@@ -24,7 +24,7 @@ const documentPrefix = (organizerId: string, kind: DocumentKind) => `cronticket/
 async function requireCanSubmit(db: Db, organizerId: string) {
   const [organizer] = await db.select({ status: organizerProfiles.verificationStatus }).from(organizerProfiles).where(eq(organizerProfiles.id, organizerId));
   if (!organizer) throw new AppError("NOT_FOUND", "Organizer not found.");
-  if (!CAN_SUBMIT.has(organizer.status)) throw new AppError("CONFLICT", organizer.status === "pending" ? "Your documents are already being reviewed." : "Your profile is already verified.");
+  if (!CAN_SUBMIT.has(organizer.status)) throw new AppError("CONFLICT", organizer.status === "pending" ? "Your ID is already being reviewed." : "Your profile is already verified.");
 }
 
 // Signed fields for the browser to upload one document straight to Cloudinary, as a private file
@@ -49,11 +49,11 @@ export async function submitVerification(db: Db, deps: VerificationDeps, actor: 
   for (const document of submitted) {
     const prefix = documentPrefix(actor.organizerId, document.kind);
     if (!document.publicId.startsWith(prefix) || !NONCE.test(document.publicId.slice(prefix.length))) {
-      throw new AppError("VALIDATION_ERROR", "That upload isn't one of your documents.");
+      throw new AppError("VALIDATION_ERROR", "That upload isn't your ID.");
     }
     const file = await deps.findFile(document.publicId).catch((error: unknown) => {
       logger.error("Verification document lookup failed", { error: String(error) });
-      throw new AppError("UPSTREAM", "We couldn't check your documents just now. Try again in a minute.");
+      throw new AppError("UPSTREAM", "We couldn't check your ID just now. Try again in a minute.");
     });
     if (!file || !ACCEPTED_FORMATS.has(file.format)) {
       throw new AppError("VALIDATION_ERROR", `Upload your ${DOCUMENT_KINDS[document.kind].label.toLowerCase()} again.`);
@@ -63,7 +63,7 @@ export async function submitVerification(db: Db, deps: VerificationDeps, actor: 
 
   await db.transaction(async (tx) => {
     const [organizer] = await tx.select().from(organizerProfiles).where(eq(organizerProfiles.id, actor.organizerId)).for("update");
-    if (!organizer || !CAN_SUBMIT.has(organizer.verificationStatus)) throw new AppError("CONFLICT", "Your documents are already being reviewed.");
+    if (!organizer || !CAN_SUBMIT.has(organizer.verificationStatus)) throw new AppError("CONFLICT", "Your ID is already being reviewed.");
     const [verification] = await tx.insert(organizerVerifications).values({ organizerId: organizer.id, documents }).returning({ id: organizerVerifications.id });
     await tx.update(organizerProfiles).set({ verificationStatus: "pending" }).where(eq(organizerProfiles.id, organizer.id));
     await tx.insert(auditLogs).values({

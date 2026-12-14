@@ -235,7 +235,7 @@ export function verificationDecisionMessage(decision: { to: string; name: string
     `Hi ${decision.name},`,
     decision.approved
       ? "You can now request payouts from your wallet, and your events show a verified badge."
-      : "Your documents weren't enough for us to verify you. You can send new ones from your profile.",
+      : "We couldn't verify you from the ID you sent. You can send it again from your profile.",
   ];
   if (decision.reason) lines.push(`Our note: ${decision.reason}`);
   return {

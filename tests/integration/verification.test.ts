@@ -42,10 +42,10 @@ const mailbox = () => {
 const as = (organizer: { id: string; userId: string }) => ({ userId: organizer.userId, organizerId: organizer.id });
 const profile = async (id: string) => (await db.select().from(organizerProfiles).where(eq(organizerProfiles.id, id)))[0];
 
-async function uploadDocument(files: Map<string, PrivateFile>, organizerId: string, kind: "government_id" | "cac_certificate", file: PrivateFile = { format: "jpg", pages: 1 }) {
-  const signed = await startDocumentUpload(db, config, organizerId, kind, now);
+async function uploadId(files: Map<string, PrivateFile>, organizerId: string, file: PrivateFile = { format: "jpg", pages: 1 }) {
+  const signed = await startDocumentUpload(db, config, organizerId, "government_id", now);
   files.set(signed.fields.public_id, file);
-  return { kind, publicId: signed.fields.public_id };
+  return { kind: "government_id" as const, publicId: signed.fields.public_id };
 }
 
 describe("sending documents", () => {
@@ -58,18 +58,17 @@ describe("sending documents", () => {
     expect(signature).toBe(signParams(fields, config.apiSecret));
   });
 
-  it("records the documents with what Cloudinary reports, and marks the profile pending", async () => {
+  it("records the ID with what Cloudinary reports, and marks the profile pending", async () => {
     const organizer = await createOrganizer(db);
     const { files, deps } = cloud();
-    const id = await uploadDocument(files, organizer.id, "government_id");
-    const cac = await uploadDocument(files, organizer.id, "cac_certificate", { format: "pdf", pages: 2 });
+    const id = await uploadId(files, organizer.id, { format: "pdf", pages: 2 });
 
-    await submitVerification(db, deps, as(organizer), [id, cac]);
+    await submitVerification(db, deps, as(organizer), [id]);
     expect((await profile(organizer.id)).verificationStatus).toBe("pending");
     const [row] = await db.select().from(organizerVerifications).where(eq(organizerVerifications.organizerId, organizer.id));
-    expect(row).toMatchObject({ status: "pending", documents: [{ ...id, format: "jpg", pages: 1 }, { ...cac, format: "pdf", pages: 2 }] });
+    expect(row).toMatchObject({ status: "pending", documents: [{ ...id, format: "pdf", pages: 2 }] });
     const [entry] = await db.select().from(auditLogs).where(eq(auditLogs.targetId, organizer.id));
-    expect(entry).toMatchObject({ action: "organizer.verification_submitted", actorId: organizer.userId, metadata: { verificationId: row.id, kinds: ["government_id", "cac_certificate"] } });
+    expect(entry).toMatchObject({ action: "organizer.verification_submitted", actorId: organizer.userId, metadata: { verificationId: row.id, kinds: ["government_id"] } });
 
     // Nothing more can be sent while it's being reviewed.
     await expectError(startDocumentUpload(db, config, organizer.id, "government_id", now), "CONFLICT");
@@ -80,25 +79,26 @@ describe("sending documents", () => {
     const organizer = await createOrganizer(db);
     const other = await createOrganizer(db);
     const { files, deps } = cloud();
-    const theirs = await uploadDocument(files, other.id, "government_id");
+    const theirs = await uploadId(files, other.id);
     await expectError(submitVerification(db, deps, as(organizer), [theirs]), "VALIDATION_ERROR");
 
     const missing = { kind: "government_id" as const, publicId: `cronticket/verifications/${organizer.id}/government_id-0123456789abcdef` };
     await expectError(submitVerification(db, deps, as(organizer), [missing]), "VALIDATION_ERROR");
 
-    const gif = await uploadDocument(files, organizer.id, "government_id", { format: "gif", pages: 1 });
+    const gif = await uploadId(files, organizer.id, { format: "gif", pages: 1 });
     await expectError(submitVerification(db, deps, as(organizer), [gif]), "VALIDATION_ERROR");
 
-    // Filed under the wrong kind.
-    const cac = await uploadDocument(files, organizer.id, "cac_certificate");
-    await expectError(submitVerification(db, deps, as(organizer), [{ kind: "government_id", publicId: cac.publicId }]), "VALIDATION_ERROR");
+    // A path outside the ID's own prefix.
+    const elsewhere = `cronticket/verifications/${organizer.id}/cac_certificate-0123456789abcdef`;
+    files.set(elsewhere, { format: "jpg", pages: 1 });
+    await expectError(submitVerification(db, deps, as(organizer), [{ kind: "government_id", publicId: elsewhere }]), "VALIDATION_ERROR");
     expect((await profile(organizer.id)).verificationStatus).toBe("unverified");
   });
 
   it("says so when Cloudinary can't be reached", async () => {
     const organizer = await createOrganizer(db);
     const { files } = cloud();
-    const id = await uploadDocument(files, organizer.id, "government_id");
+    const id = await uploadId(files, organizer.id);
     await expectError(submitVerification(db, { findFile: async () => Promise.reject(new Error("timeout")) }, as(organizer), [id]), "UPSTREAM");
   });
 });
@@ -107,7 +107,7 @@ describe("reviewing", () => {
   async function pending(file: PrivateFile = { format: "pdf", pages: 3 }) {
     const organizer = await createOrganizer(db);
     const { files, deps } = cloud();
-    await submitVerification(db, deps, as(organizer), [await uploadDocument(files, organizer.id, "government_id", file)]);
+    await submitVerification(db, deps, as(organizer), [await uploadId(files, organizer.id, file)]);
     const [row] = await db.select().from(organizerVerifications).where(eq(organizerVerifications.organizerId, organizer.id));
     return { organizer, verificationId: row.id, files, deps };
   }
@@ -152,7 +152,7 @@ describe("reviewing", () => {
     expect(await latestVerification(db, organizer.id)).toMatchObject({ status: "rejected", rejectionReason: "The ID photo is too blurry to read." });
     expect(mail.sent[0].text).toContain("The ID photo is too blurry to read.");
 
-    await submitVerification(db, deps, as(organizer), [await uploadDocument(files, organizer.id, "government_id")]);
+    await submitVerification(db, deps, as(organizer), [await uploadId(files, organizer.id)]);
     expect((await profile(organizer.id)).verificationStatus).toBe("pending");
     expect(await latestVerification(db, organizer.id)).toMatchObject({ status: "pending", rejectionReason: null });
   });

@@ -18,27 +18,18 @@ export const organizerRegistrationSchema = z.object({
 
 export type OrganizerRegistrationInput = z.infer<typeof organizerRegistrationSchema>;
 
-// Documents an organizer can send for verification. A government ID is always needed; a business
-// registration and a proof of address help, but many organizers aren't registered businesses.
+// What an organizer sends for verification: one government ID.
 export const DOCUMENT_KINDS = {
   government_id: {
     label: "Government ID",
     hint: "NIN slip, driver's licence, international passport or voter's card, with your name and photo.",
-    required: true,
   },
-  cac_certificate: { label: "CAC certificate", hint: "If you sell as a registered business.", required: false },
-  utility_bill: { label: "Proof of address", hint: "A utility bill or bank statement from the last 3 months.", required: false },
 } as const;
 
 export type DocumentKind = keyof typeof DOCUMENT_KINDS;
 
-export const documentKindSchema = z.enum(["government_id", "cac_certificate", "utility_bill"]);
+export const documentKindSchema = z.enum(["government_id"]);
 
-export const verificationSubmitSchema = z
-  .array(z.object({ kind: documentKindSchema, publicId: z.string().min(1).max(255) }))
-  .min(1)
-  .max(3)
-  .refine((documents) => new Set(documents.map((d) => d.kind)).size === documents.length, "Send each document once.")
-  .refine((documents) => documents.some((d) => d.kind === "government_id"), "Add a government ID.");
+export const verificationSubmitSchema = z.array(z.object({ kind: documentKindSchema, publicId: z.string().min(1).max(255) })).length(1, "Add your government ID.");
 
 export type SubmittedDocument = z.infer<typeof verificationSubmitSchema>[number];

@@ -15,7 +15,7 @@ const MAX_BYTES = 10 * 1024 * 1024;
 
 type Uploaded = { publicId: string; fileName: string };
 
-// Uploads each document straight to Cloudinary as a private file, then sends them all for review.
+// Uploads the document straight to Cloudinary as a private file, then sends it for review.
 export function VerificationForm() {
   const [uploaded, setUploaded] = useState<Partial<Record<DocumentKind, Uploaded>>>({});
   const [busy, setBusy] = useState<DocumentKind | "submitting" | null>(null);
@@ -65,7 +65,7 @@ export function VerificationForm() {
         ))}
       </ul>
       <p className="text-sm text-muted-foreground">
-        Documents are stored privately and only CronTicket staff reviewing your profile can see them.
+        Your ID is stored privately and only CronTicket staff reviewing your profile can see it.
       </p>
       <Button type="button" className="self-start" disabled={busy !== null || !uploaded.government_id} onClick={() => void submit()}>
         {busy === "submitting" ? "Sending…" : "Send for review"}
@@ -76,14 +76,12 @@ export function VerificationForm() {
 
 function DocumentSlot({ kind, uploaded, busy, onFile }: { kind: DocumentKind; uploaded: Uploaded | undefined; busy: DocumentKind | "submitting" | null; onFile: (file: File) => void }) {
   const input = useRef<HTMLInputElement>(null);
-  const { label, hint, required } = DOCUMENT_KINDS[kind];
+  const { label, hint } = DOCUMENT_KINDS[kind];
 
   return (
     <li className="flex flex-col gap-2 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex flex-col gap-0.5">
-        <span className="font-medium">
-          {label} {!required && <span className="font-normal text-muted-foreground">(optional)</span>}
-        </span>
+        <span className="font-medium">{label}</span>
         <span className="text-sm text-muted-foreground">{hint}</span>
         {uploaded && (
           <span className="flex items-center gap-1 text-sm">

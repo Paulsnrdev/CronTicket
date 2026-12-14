@@ -17,9 +17,9 @@ export const metadata: Metadata = { title: "Organizer dashboard" };
 
 const VERIFICATION_COPY = {
   unverified: "Not verified yet. Send your ID to get verified before your first payout.",
-  pending: "Your verification documents are being reviewed.",
+  pending: "Your ID is being reviewed.",
   verified: "Verified organizer.",
-  rejected: "Your verification wasn't approved. See why and send new documents.",
+  rejected: "Your verification wasn't approved. See why and send it again.",
 } as const;
 
 async function OrganizerDashboard() {

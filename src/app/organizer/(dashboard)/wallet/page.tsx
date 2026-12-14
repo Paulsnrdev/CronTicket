@@ -83,7 +83,7 @@ async function Wallet({ searchParams }: Pick<PageProps<"/organizer/wallet">, "se
   const blocker =
     organizer.verificationStatus !== "verified"
       ? organizer.verificationStatus === "pending"
-        ? "Payouts open once CronTicket verifies your organizer profile. Your documents are being reviewed."
+        ? "Payouts open once CronTicket verifies your organizer profile. Your ID is being reviewed."
         : "Payouts open once CronTicket verifies your organizer profile."
       : !user.emailVerified
         ? "Confirm your email address to request payouts."

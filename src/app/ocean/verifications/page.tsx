@@ -38,7 +38,7 @@ async function Verifications() {
         <h1 className="text-3xl font-bold">Verifications</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Verifying an organizer lets them request payouts and shows a verified badge on their events. Check that the name on
-          the ID matches the account, the photo and details are clear, and a business certificate matches the business name.
+          the ID matches the account and the photo and details are clear.
         </p>
       </div>
       {pending.length === 0 ? (
@@ -100,7 +100,7 @@ async function Verifications() {
                     <NoteForm
                       action={rejectVerificationAction.bind(null, verification.id)}
                       label="Note to the organizer"
-                      description="Emailed to them. They can send new documents."
+                      description="Emailed to them. They can send their ID again."
                       minLength={10}
                       minMessage="Tell the organizer why, in a sentence or two."
                       submitLabel="Reject"
