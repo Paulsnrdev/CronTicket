@@ -12,6 +12,7 @@ export function AdminNav() {
         { href: "/ocean/payouts", label: "Payouts" },
         { href: "/ocean/refunds", label: "Refunds" },
         { href: "/ocean/settings", label: "Settings" },
+        { href: "/ocean/audit", label: "Audit log" },
       ]}
     />
   );

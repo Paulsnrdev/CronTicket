@@ -2,14 +2,16 @@ import { ArrowLeftIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import { Suspense } from "react";
 import { z } from "zod";
 
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { getDb } from "@/db";
 import { ColumnChart } from "@/features/analytics/components/column-chart";
+import { Stat } from "@/features/analytics/components/stat";
+import { TableView } from "@/features/analytics/components/table-view";
 import { dailySales, eventSales, salesByTier } from "@/features/analytics/queries";
-import { conversionRate, daysBetween, RANGES, rangeStart, type Range } from "@/features/analytics/series";
+import { conversionRate, daysBetween, RANGE_LABEL, RANGES, rangeStart } from "@/features/analytics/series";
 import { dailyViews } from "@/features/analytics/views";
 import { recentViews, retainedDays } from "@/features/discovery/views";
 import { getOrganizerEvent } from "@/features/events/queries";
@@ -23,7 +25,6 @@ export const metadata: Metadata = { title: "Analytics" };
 
 type Props = PageProps<"/organizer/events/[eventId]/analytics">;
 
-const RANGE_LABEL: Record<Range, string> = { "7": "7 days", "30": "30 days", "90": "90 days", all: "All time" };
 const dayLabel = new Intl.DateTimeFormat("en-NG", { day: "numeric", month: "short", timeZone: "UTC" });
 const count = (n: number) => n.toLocaleString("en-NG");
 
@@ -227,29 +228,5 @@ async function Analytics({ params, searchParams }: Props) {
         </TableView>
       </section>
     </div>
-  );
-}
-
-function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
-  return (
-    <div className="rounded-xl border p-4">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-2xl font-semibold">{value}</dd>
-      {note && <dd className="mt-0.5 text-xs text-muted-foreground">{note}</dd>}
-    </div>
-  );
-}
-
-// The chart's numbers as a table, for screen readers and anyone who wants exact figures.
-function TableView({ children }: { children: ReactNode }) {
-  return (
-    <details className="text-sm">
-      <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Show as a table</summary>
-      <div className="mt-3 overflow-x-auto rounded-xl border">
-        <table className="w-full text-left tabular-nums [&_td]:px-4 [&_td]:py-2 [&_th]:px-4 [&_th]:py-2 [&_th]:font-medium [&_thead]:bg-muted [&_tr]:border-b [&_tr:last-child]:border-0">
-          {children}
-        </table>
-      </div>
-    </details>
   );
 }

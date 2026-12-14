@@ -652,6 +652,11 @@ Test mode is fine for all of them.
   - A new commission applies to every new checkout at once; orders keep the rate they were sold at. A new settlement period also applies to sales still pending, because the release job reads it on every run. Paystack's fee schedule (`paystack_fee`) isn't editable: it follows Paystack's published rates.
   - Categories can be added (to the end of the list), renamed (the slug, and so `/events?category=` links, stays the same), reordered and hidden. Hidden categories leave the search filters and the event form; events already in them keep them, and nothing is deleted. One category always stays visible. The cached category list is tagged `events`, so changes show at once.
   - Featured events are listed with an Unfeature button; featuring is done from an event's review page.
+- **Overview** (`features/admin/overview.ts`, `/ocean`):
+  - "Needs attention" lists every non-empty queue with its count and a link: events to review, payouts to approve, send or still sending, refund requests, refunds to check in Paystack (never confirmed, or failed and not redone) and orders needing review.
+  - For 7, 30 or 90 days or all time, on Lagos days: CronTicket's commission (the headline), gross ticket sales after discounts, orders, tickets and a daily chart with a table view. Paid, non-complimentary orders only; refunded orders drop out, as in the organizer's analytics. "Refunded to buyers" counts refunds Paystack confirmed in the period.
+  - "Owed to organizers" is the pending and available ledger balances plus payouts requested but not yet sent: what the Paystack balance has to cover.
+- **Audit log** (`features/admin/audit.ts`, `/ocean/audit`): every audit row, newest first, 50 per page, with readable action names. Filter by area (users, events, money, settings), by who did it (name or email) and by record ("history" shows everything done to one target). Rows with no actor were automatic (webhooks). Nothing in the metadata is sensitive: bank accounts appear as their last 4 digits only.
 
 ---
 

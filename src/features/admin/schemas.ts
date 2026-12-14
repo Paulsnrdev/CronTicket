@@ -127,3 +127,20 @@ export const categorySchema = z.object({
 });
 
 export type CategoryInput = z.input<typeof categorySchema>;
+
+export const AUDIT_AREAS = { all: "Everything", users: "Users", events: "Events", money: "Money", settings: "Settings" } as const;
+export type AuditArea = keyof typeof AUDIT_AREAS;
+
+// The audit log's filters. A target is an id (uuid) or the "fees" settings key; anything else is dropped.
+export function readAuditFilters(params: Record<string, string | string[] | undefined>) {
+  const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
+  const area = one(params.area);
+  const target = one(params.target);
+  const page = Number(one(params.page));
+  return {
+    area: Object.hasOwn(AUDIT_AREAS, area) ? (area as AuditArea) : ("all" as const),
+    actor: one(params.actor).slice(0, 100),
+    target: z.uuid().safeParse(target).success || target === "fees" ? target : "",
+    page: Number.isInteger(page) && page > 1 && page < 10_000 ? page : 1,
+  };
+}

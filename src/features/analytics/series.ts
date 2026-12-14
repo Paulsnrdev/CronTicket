@@ -2,6 +2,7 @@
 
 export const RANGES = ["7", "30", "90", "all"] as const;
 export type Range = (typeof RANGES)[number];
+export const RANGE_LABEL: Record<Range, string> = { "7": "7 days", "30": "30 days", "90": "90 days", all: "All time" };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
