@@ -3,10 +3,12 @@ import "server-only";
 import type { Redis } from "@upstash/redis";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { admin } from "better-auth/plugins";
 import { createAccessControl } from "better-auth/plugins/access";
 import { defaultStatements } from "better-auth/plugins/admin/access";
+import { eq } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 import { getDb } from "@/db";
@@ -53,6 +55,9 @@ function redisRateLimitStorage(redis: Redis) {
   };
 }
 
+// An admin session ends this long after sign-in, however active it is.
+export const ADMIN_SESSION_SECONDS = 12 * 60 * 60;
+
 type AuthDeps = {
   db: PgDatabase<PgQueryResultHKT, typeof schema>;
   baseURL: string;
@@ -71,6 +76,11 @@ export function createAuth(deps: AuthDeps) {
       logger.error("Couldn't attach guest purchases to an account", { userId, error: String(error) }),
     );
 
+  const isAdmin = async (userId: string) => {
+    const [user] = await deps.db.select({ role: schema.users.role }).from(schema.users).where(eq(schema.users.id, userId));
+    return user?.role === "admin";
+  };
+
   const options = {
     appName: "CronTicket",
     baseURL: deps.baseURL,
@@ -86,8 +96,15 @@ export function createAuth(deps: AuthDeps) {
       autoSignIn: false,
       revokeSessionsOnPasswordReset: true,
       resetPasswordTokenExpiresIn: 30 * 60,
-      sendResetPassword: ({ user, url }) =>
-        deps.sendEmail(resetPasswordMessage(user.email, user.name, url)),
+      // Admins can't reset by email: whoever got into their inbox would get the admin account.
+      // The answer looks the same either way, so this doesn't reveal who is an admin.
+      sendResetPassword: async ({ user, url }) => {
+        if (await isAdmin(user.id)) {
+          logger.warn("Password reset not sent: admin accounts can't reset by email", { userId: user.id });
+          return;
+        }
+        await deps.sendEmail(resetPasswordMessage(user.email, user.name, url));
+      },
       onExistingUserSignUp: ({ user }) =>
         deps.sendEmail(existingAccountMessage(user.email, user.name, `${deps.baseURL}/login`)),
     },
@@ -101,7 +118,32 @@ export function createAuth(deps: AuthDeps) {
     },
     // Tickets bought as a guest join the account on its next sign-in (or verification) with that
     // verified email.
-    databaseHooks: { session: { create: { after: (session) => attachPurchases(session.userId) } } },
+    databaseHooks: {
+      session: {
+        create: {
+          // Admins sign in with their password only: Google or an emailed link would let someone
+          // in without it. Their sessions end 12 hours after sign-in.
+          before: async (session, context) => {
+            if (!(await isAdmin(session.userId))) return;
+            if (context?.path !== "/sign-in/email") {
+              throw new APIError("FORBIDDEN", { message: "Admin accounts sign in with their password." });
+            }
+            return { data: { ...session, expiresAt: new Date(Date.now() + ADMIN_SESSION_SECONDS * 1000) } };
+          },
+          after: (session) => attachPurchases(session.userId),
+        },
+        update: {
+          // Refreshing a session pushes its expiry forward; an admin's never goes past 12 hours
+          // from sign-in, so a stolen cookie stops working too.
+          before: async (update, context) => {
+            const current = context?.context.session?.session;
+            if (!update.expiresAt || !current || !(await isAdmin(current.userId))) return;
+            const cap = new Date(current.createdAt.getTime() + ADMIN_SESSION_SECONDS * 1000);
+            if (update.expiresAt > cap) return { data: { ...update, expiresAt: cap } };
+          },
+        },
+      },
+    },
     socialProviders: deps.google ? { google: deps.google } : {},
     account: { accountLinking: { enabled: true, trustedProviders: ["google"] } },
     rateLimit: {

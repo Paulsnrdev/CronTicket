@@ -43,6 +43,9 @@ const schema = z
     CLOUDINARY_CLOUD_NAME: optional(z.string().regex(/^[\w-]+$/, "Expected a Cloudinary cloud name")),
     CLOUDINARY_API_KEY: optional(z.string().regex(/^\d+$/, "Expected a Cloudinary API key (digits)")),
     CLOUDINARY_API_SECRET: optional(z.string().min(10)),
+    // The admin account /ocean/login signs in to with a password alone. Without it that page is a 404
+    // and admins sign in at /login.
+    ADMIN_EMAIL: optional(z.email().toLowerCase()),
     EMAIL_FROM: z.preprocess(
       (value) => (value === "" ? undefined : value),
       z.string().min(3).default("CronTicket <onboarding@resend.dev>"),

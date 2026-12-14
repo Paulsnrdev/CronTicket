@@ -6,6 +6,9 @@ import { NextResponse, type NextRequest } from "next/server";
 export function proxy(request: NextRequest) {
   if (getSessionCookie(request)) return NextResponse.next();
 
+  // The admin sign-in page, only while ADMIN_EMAIL is set; otherwise it's a 404 like the rest.
+  if (request.nextUrl.pathname === "/ocean/login" && process.env.ADMIN_EMAIL) return NextResponse.next();
+
   // Signed-out visitors get the same real 404 as /admin. The layout can't do this alone: its
   // check streams inside <Suspense>, after a 200 status has already been sent.
   if (request.nextUrl.pathname.startsWith("/ocean")) {

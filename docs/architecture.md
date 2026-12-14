@@ -317,7 +317,7 @@ Enforcement happens in layers:
 4. **Queries:** the owner key is part of every `WHERE`, never fetch-then-compare.
 5. **Database:** constraints and append-only triggers on money and check-ins.
 
-Two-factor sign-in (TOTP) is optional for every account, admins included: decided 2026-12-11, against the original plan to require it for admins. With it off, an admin's password alone can approve and send payouts.
+**Admin accounts** (decided 2026-12-14, replacing the two-factor plan): no two-factor sign-in is built. Instead an admin signs in with their password only — Google sign-in, emailed links and password-reset emails are refused for admin accounts — and an admin session ends 12 hours after sign-in, refreshed or not (`server/auth.ts` database hooks). The password is therefore the whole protection: it must be long and unique, and a forgotten one is reset directly in the database. The accounts that hold the real keys (Paystack, Vercel, Supabase, GitHub, Cloudinary, Upstash) should each have two-factor on.
 
 ---
 
@@ -522,7 +522,7 @@ Each phase ends with its tests passing, a clean `tsc` and lint, a Vercel preview
 | **5. Attendee dashboard** | My tickets, orders, downloads, transfers, profile, notification preferences | Transfer invalidates the old QR (tested) |
 | **6. Organizer dashboard** | Event wizard (including who pays the fee, refund policy and age limit, with a fee calculator), event management, attendees + CSV, complimentary tickets, promo codes, analytics charts, wallet, payout requests, scanner invites | Ledger balances match the hand-calculated fixtures |
 | **7. Scanner** | `/scan`, camera + manual, permissions, live stats | Duplicate-scan and wrong-event tests pass; usable one-handed on a mid-range Android |
-| **8. Admin** | Overview metrics, users, organizer verification, event approvals, transactions, payouts, refunds, platform settings, admin MFA, audit log viewer | Every admin action writes an audit row |
+| **8. Admin** | Overview metrics, users, organizer verification, event approvals, transactions, payouts, refunds, platform settings, admin sign-in hardening, audit log viewer | Every admin action writes an audit row |
 | **9. Embed** | `/embed/[eventSlug]`, `embed.js` (iframe + auto-resize via `postMessage`), snippet generator with copy button, theme options | Works on a plain HTML test page; payment opens in a new tab and the iframe picks up the result by polling. Embed checkout is guest-only, because browsers block third-party cookies |
 | **10. Hardening + launch** | Security headers / CSP (`frame-ancestors` open only on `/embed`), payment + inventory load tests, a11y pass, Sentry (recommended), README, `docs/api.md`, production env | Handbook production checklist (§39) complete |
 
@@ -534,7 +534,7 @@ Test mode is fine for all of them.
 - **Phase 2:** Google OAuth client, Resend (plus a verified sending domain before launch). The first deploy (Phase 3) runs without Resend: production starts without the key, logs the subject of each unsent email and never its links, so sign-up verification and password reset don't work there until the key is added. Restore the startup check in `lib/env.ts` once it is.
 - **Phase 3:** optional Google Maps **Embed** API key (`GOOGLE_MAPS_EMBED_API_KEY`) for the venue map; without it event pages show a "Get directions" link only. Cloudinary moves to Phase 6, when banners and logos are uploaded.
 - **Phase 4:** Paystack test keys (plus the webhook URL `/api/webhooks/paystack`, events `charge.success` and refunds), Upstash QStash (token and both signing keys), and `TICKET_SIGNING_SECRET`, which is generated rather than issued: a separate random value per environment, never changed once tickets exist.
-- **Phase 6:** `CRON_SECRET` in Vercel (Production; added 2026-12-14). Without it the nightly crons are 404s: page views are never copied to Postgres and **sales never move from pending to available**, so no payout can be requested. Cloudinary (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`; all three or none) for banners, logos and verification documents, in `.env.local` and in Vercel (Production; added 2026-12-14).
+- **Phase 6:** `CRON_SECRET` in Vercel (Production; added 2026-12-14). Without it the nightly crons are 404s: page views are never copied to Postgres and **sales never move from pending to available**, so no payout can be requested. Cloudinary (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`; all three or none) for banners, logos and verification documents, in `.env.local` and in Vercel (Production; added 2026-12-14). `ADMIN_EMAIL` (Phase 8, optional) switches on `/ocean/login`.
 
 ---
 
@@ -622,7 +622,7 @@ Test mode is fine for all of them.
 ### Phase 8 notes
 
 - **Decisions** (2026-12-11):
-  - two-factor sign-in is optional, admins included;
+  - no two-factor sign-in; admin accounts are hardened instead (§4, 2026-12-14);
   - payouts take two steps, approve and then send, and a second admin can do the sending;
   - an admin refund returns the ticket price only (the service and processing fees are kept) and takes the organizer's share back from their balance;
   - buyers can request a refund under an event's 7-day policy, and admins approve or decline it.
@@ -665,6 +665,7 @@ Test mode is fine for all of them.
   - "Needs attention" lists every non-empty queue with its count and a link: events to review, payouts to approve, send or still sending, refund requests, refunds to check in Paystack (never confirmed, or failed and not redone) and orders needing review.
   - For 7, 30 or 90 days or all time, on Lagos days: CronTicket's commission (the headline), gross ticket sales after discounts, orders, tickets and a daily chart with a table view. Paid, non-complimentary orders only; refunded orders drop out, as in the organizer's analytics. "Refunded to buyers" counts refunds Paystack confirmed in the period.
   - "Owed to organizers" is the pending and available ledger balances plus payouts requested but not yet sent: what the Paystack balance has to cover.
+- **Admin sign-in** (`/ocean/login`, `features/admin/sign-in.ts`): a password-only page for the one admin account named by `ADMIN_EMAIL`. Underneath it is an ordinary Better Auth password sign-in (with "remember me" off, so the browser forgets the session when it closes), so sessions, the 12-hour limit and the audit log work as for any admin. Server-side calls skip Better Auth's rate limiter, so the action has its own: 5 tries a minute per IP, failing closed if Redis is down. It refuses to sign in anyone if `ADMIN_EMAIL` isn't an admin. Without `ADMIN_EMAIL` the page is a 404; signed-out visitors still get a 404 for everything else under `/ocean`. Admins can also sign in at `/login`. The admin pages live in the `app/ocean/(panel)` route group so the login page sits outside the admin gate.
 - **Organizer verification** (`features/organizers/verification.ts`, `features/admin/verifications.ts`, `/ocean/verifications`):
   - The organizer sends one government ID (NIN slip, driver's licence, passport or voter's card) from `/organizer/profile#verification`. Nothing else is asked for (decided 2026-12-14); `documents` stays a list so more kinds can be added later.
   - The ID goes straight from the browser to Cloudinary as a private (`type=authenticated`) file at `cronticket/verifications/<organizer id>/<kind>-<16 hex>`. JPG, PNG, WebP or PDF, up to 10 MB, never overwriting. On submit the server checks every path belongs to that organizer and kind, then asks Cloudinary's Admin API whether the file exists as a private file, and reads its format and page count. Submitting is refused while a review is pending or once verified.
