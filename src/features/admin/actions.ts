@@ -17,7 +17,8 @@ import { currentAdmin } from "./current";
 import { decideEvent, setFeatured } from "./events";
 import { approvePayout, rejectPayout, sendPayout, settleTransfer, transferReference } from "./payouts";
 import { recheckPayment } from "./transactions";
-import { eventDecisionSchema, payoutRejectSchema, suspendSchema } from "./schemas";
+import { categorySchema, eventDecisionSchema, feeSettingsSchema, payoutRejectSchema, suspendSchema } from "./schemas";
+import { addCategory, moveCategory, renameCategory, setCategoryActive, updateFeeSettings } from "./settings";
 import { reactivateUser, setAdmin, suspendUser } from "./users";
 
 async function run(task: (actorId: string) => Promise<void>): Promise<Result<null>> {
@@ -163,5 +164,50 @@ export async function recheckPaymentAction(rawPaymentId: string): Promise<Result
   if (!paymentId.success) return fail("NOT_FOUND", "Payment not found.");
   return run(async (actorId) => {
     await recheckPayment(getDb(), paymentDeps(), actorId, paymentId.data, new Date());
+  });
+}
+
+export async function updateFeeSettingsAction(raw: unknown): Promise<Result<null>> {
+  const input = feeSettingsSchema.safeParse(raw);
+  if (!input.success) return fail("VALIDATION_ERROR", "Check the highlighted fields.", z.flattenError(input.error).fieldErrors);
+  return run((actorId) => updateFeeSettings(getDb(), actorId, input.data));
+}
+
+// Category changes show in the public search filters, which are cached.
+export async function addCategoryAction(raw: unknown): Promise<Result<null>> {
+  const input = categorySchema.safeParse(raw);
+  if (!input.success) return fail("VALIDATION_ERROR", "Name the category.", z.flattenError(input.error).fieldErrors);
+  return run(async (actorId) => {
+    await addCategory(getDb(), actorId, input.data.name);
+    updateTag(EVENTS_TAG);
+  });
+}
+
+export async function renameCategoryAction(rawCategoryId: unknown, raw: unknown): Promise<Result<null>> {
+  const categoryId = id(rawCategoryId);
+  if (!categoryId.success) return fail("NOT_FOUND", "Category not found.");
+  const input = categorySchema.safeParse(raw);
+  if (!input.success) return fail("VALIDATION_ERROR", "Name the category.", z.flattenError(input.error).fieldErrors);
+  return run(async (actorId) => {
+    await renameCategory(getDb(), actorId, categoryId.data, input.data.name);
+    updateTag(EVENTS_TAG);
+  });
+}
+
+export async function setCategoryActiveAction(rawCategoryId: string, isActive: boolean): Promise<Result<null>> {
+  const categoryId = id(rawCategoryId);
+  if (!categoryId.success || typeof isActive !== "boolean") return fail("NOT_FOUND", "Category not found.");
+  return run(async (actorId) => {
+    await setCategoryActive(getDb(), actorId, categoryId.data, isActive);
+    updateTag(EVENTS_TAG);
+  });
+}
+
+export async function moveCategoryAction(rawCategoryId: string, direction: "up" | "down"): Promise<Result<null>> {
+  const categoryId = id(rawCategoryId);
+  if (!categoryId.success || (direction !== "up" && direction !== "down")) return fail("NOT_FOUND", "Category not found.");
+  return run(async (actorId) => {
+    await moveCategory(getDb(), actorId, categoryId.data, direction);
+    updateTag(EVENTS_TAG);
   });
 }

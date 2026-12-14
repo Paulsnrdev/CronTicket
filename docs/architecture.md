@@ -647,6 +647,11 @@ Test mode is fine for all of them.
 - **Transactions** (`features/admin/transactions.ts`, `/ocean/transactions`):
   - Every Paystack attempt, newest first, 50 per page; an order can have several. Search by order reference, payment reference or buyer email (LIKE wildcards escaped). Views: all, paid, not paid (pending, failed, abandoned: Paystack's failures stay pending until the expiry job marks them abandoned) and needs review (orders whose payment didn't match, or that were paid after selling out).
   - "Check with Paystack" on an attempt that isn't settled runs the same `fulfilPayment` as the webhook: it verifies with Paystack and can't issue tickets twice. It's audited with its outcome. Paid orders link to the refund form.
+- **Platform settings** (`features/admin/settings.ts`, `/ocean/settings`):
+  - Commission (percentage + flat amount per paid ticket) and settlement days, stored in `platform_settings` with who changed them. The form takes a percentage, naira and days; the guard rails are 20%, ₦10,000 and 1–10 business days. Settlement can't go below 1, because Paystack settles to CronTicket the next business day. Each save is audited with the values before and after.
+  - A new commission applies to every new checkout at once; orders keep the rate they were sold at. A new settlement period also applies to sales still pending, because the release job reads it on every run. Paystack's fee schedule (`paystack_fee`) isn't editable: it follows Paystack's published rates.
+  - Categories can be added (to the end of the list), renamed (the slug, and so `/events?category=` links, stays the same), reordered and hidden. Hidden categories leave the search filters and the event form; events already in them keep them, and nothing is deleted. One category always stays visible. The cached category list is tagged `events`, so changes show at once.
+  - Featured events are listed with an Unfeature button; featuring is done from an event's review page.
 
 ---
 

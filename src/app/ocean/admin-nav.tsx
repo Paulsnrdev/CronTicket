@@ -11,6 +11,7 @@ export function AdminNav() {
         { href: "/ocean/transactions", label: "Transactions" },
         { href: "/ocean/payouts", label: "Payouts" },
         { href: "/ocean/refunds", label: "Refunds" },
+        { href: "/ocean/settings", label: "Settings" },
       ]}
     />
   );

@@ -91,3 +91,39 @@ export function readTransactionFilters(params: Record<string, string | string[] 
     page: Number.isInteger(page) && page > 1 && page < 10_000 ? page : 1,
   };
 }
+
+// The admin's fee and settlement settings, typed as on the form: a percentage, naira and days.
+// The caps are well above today's 4.5% + ₦100, as a guard against a typo, not a business rule.
+export const feeSettingsSchema = z
+  .object({
+    commissionPercent: z
+      .string()
+      .trim()
+      .regex(/^\d{1,2}(\.\d{1,2})?$/, "Enter a percentage, e.g. 4.5.")
+      .transform((percent) => Math.round(Number(percent) * 100))
+      .pipe(z.number().max(2_000, "Keep the commission at 20% or less.")),
+    commissionFlat: z
+      .string()
+      .trim()
+      .regex(/^\d+(\.\d{1,2})?$/, "Enter an amount in naira, e.g. 100.")
+      .transform((naira) => Math.round(Number(naira) * 100))
+      .pipe(z.number().max(1_000_000, "Keep the flat fee at ₦10,000 or less.")),
+    // At least 1: Paystack settles to CronTicket the next business day, and an organizer can't be
+    // paid money we don't hold yet.
+    settlementDays: z
+      .string()
+      .trim()
+      .regex(/^\d{1,2}$/, "Enter a number of business days.")
+      .transform(Number)
+      .pipe(z.number().min(1, "At least 1 business day.").max(10, "At most 10 business days.")),
+  })
+  .transform((v) => ({ commissionBps: v.commissionPercent, commissionFlatMinor: v.commissionFlat, settlementDays: v.settlementDays }));
+
+export type FeeSettingsInput = z.input<typeof feeSettingsSchema>;
+export type FeeSettingsValues = z.output<typeof feeSettingsSchema>;
+
+export const categorySchema = z.object({
+  name: z.string().trim().min(2, "Name the category.").max(40, "Keep it under 40 characters."),
+});
+
+export type CategoryInput = z.input<typeof categorySchema>;

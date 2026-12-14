@@ -63,6 +63,8 @@ async function cachedTrending() {
 async function cachedCategories() {
   "use cache";
   cacheLife("hours");
+  // Tagged so an admin's change to the categories shows at once.
+  cacheTag(EVENTS_TAG);
   return data.listCategories(getDb());
 }
 
