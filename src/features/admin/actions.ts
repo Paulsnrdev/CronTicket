@@ -20,9 +20,10 @@ import { decideEvent, setFeatured } from "./events";
 import { approveImage, rejectImage, type ImageDecision } from "./images";
 import { approvePayout, rejectPayout, sendPayout, settleTransfer, transferReference } from "./payouts";
 import { recheckPayment } from "./transactions";
-import { categorySchema, eventDecisionSchema, feeSettingsSchema, imageRejectSchema, payoutRejectSchema, suspendSchema } from "./schemas";
+import { categorySchema, eventDecisionSchema, feeSettingsSchema, organizerNoteSchema, payoutRejectSchema, suspendSchema } from "./schemas";
 import { addCategory, moveCategory, renameCategory, setCategoryActive, updateFeeSettings } from "./settings";
 import { reactivateUser, setAdmin, suspendUser } from "./users";
+import { decideVerification } from "./verifications";
 
 async function run(task: (actorId: string) => Promise<void>): Promise<Result<null>> {
   const admin = await currentAdmin();
@@ -238,8 +239,28 @@ export async function approveImageAction(raw: unknown): Promise<Result<null>> {
 export async function rejectImageAction(raw: unknown, rawNote: unknown): Promise<Result<null>> {
   const image = imageSchema.safeParse(raw);
   if (!image.success) return fail("NOT_FOUND", "Image not found.");
-  const input = imageRejectSchema.safeParse(rawNote);
+  const input = organizerNoteSchema.safeParse(rawNote);
   if (!input.success) return fail("VALIDATION_ERROR", "Tell the organizer why.", z.flattenError(input.error).fieldErrors);
   const { kind, targetId, url } = image.data;
   return run(async (actorId) => afterImageDecision(await rejectImage(getDb(), actorId, kind, targetId, url, input.data.note)));
+}
+
+// Verification shows as a badge on every public event page, which is cached.
+async function decideVerificationAction(rawId: unknown, decision: Parameters<typeof decideVerification>[4]) {
+  const verificationId = id(rawId);
+  if (!verificationId.success) return fail("NOT_FOUND", "Verification not found.");
+  return run(async (actorId) => {
+    await decideVerification(getDb(), { send: sendEmail, appUrl: env().NEXT_PUBLIC_APP_URL }, actorId, verificationId.data, decision, new Date());
+    updateTag(EVENTS_TAG);
+  });
+}
+
+export async function approveVerificationAction(rawId: string): Promise<Result<null>> {
+  return decideVerificationAction(rawId, { approved: true });
+}
+
+export async function rejectVerificationAction(rawId: unknown, raw: unknown): Promise<Result<null>> {
+  const input = organizerNoteSchema.safeParse(raw);
+  if (!input.success) return fail("VALIDATION_ERROR", "Tell the organizer why.", z.flattenError(input.error).fieldErrors);
+  return decideVerificationAction(rawId, { approved: false, reason: input.data.note });
 }

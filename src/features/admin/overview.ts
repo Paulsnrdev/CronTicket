@@ -3,7 +3,7 @@ import { alias, type PgDatabase, type PgQueryResultHKT } from "drizzle-orm/pg-co
 
 import * as schema from "@/db/schema";
 
-const { events, ledgerEntries, orderItems, orders, organizerProfiles, payouts, refundRequests, refunds, users } = schema;
+const { events, ledgerEntries, orderItems, orders, organizerProfiles, organizerVerifications, payouts, refundRequests, refunds, users } = schema;
 
 type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
@@ -65,7 +65,7 @@ const later = alias(refunds, "later");
 
 // Work waiting for an admin, each linking to its queue.
 export async function attentionCounts(db: Db) {
-  const [eventsToReview, payoutsToApprove, payoutsToSend, payoutsSending, refundRequestsWaiting, refundsToCheck, ordersToReview, bannersToReview, logosToReview] = await Promise.all([
+  const [eventsToReview, payoutsToApprove, payoutsToSend, payoutsSending, refundRequestsWaiting, refundsToCheck, ordersToReview, bannersToReview, logosToReview, organizersToVerify] = await Promise.all([
     total(db.select({ n: count() }).from(events).where(eq(events.status, "pending_review"))),
     total(db.select({ n: count() }).from(payouts).where(eq(payouts.status, "requested"))),
     total(db.select({ n: count() }).from(payouts).where(eq(payouts.status, "approved"))),
@@ -86,8 +86,10 @@ export async function attentionCounts(db: Db) {
     total(db.select({ n: count() }).from(orders).where(eq(orders.status, "needs_review"))),
     total(db.select({ n: count() }).from(events).where(isNotNull(events.pendingBannerUrl))),
     total(db.select({ n: count() }).from(organizerProfiles).where(isNotNull(organizerProfiles.pendingLogoUrl))),
+    total(db.select({ n: count() }).from(organizerVerifications).where(eq(organizerVerifications.status, "pending"))),
   ]);
   return {
+    organizersToVerify,
     eventsToReview,
     imagesToReview: bannersToReview + logosToReview,
     payoutsToApprove,

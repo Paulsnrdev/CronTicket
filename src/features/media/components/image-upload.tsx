@@ -89,7 +89,7 @@ export function ImageUpload({ kind, eventId, currentUrl, pendingUrl, label, hint
       {pendingUrl && (
         <div className="flex max-w-xl flex-col gap-3 rounded-xl border border-dashed p-4">
           <p className="text-sm">
-            <span className="font-semibold">Waiting for review.</span> We check new images before they go live, usually within a day. Your
+            <span className="font-semibold">Waiting for review.</span> We check new images before they go live. Your
             current {label.toLowerCase()} stays up until then.
           </p>
           <div className={frame}>

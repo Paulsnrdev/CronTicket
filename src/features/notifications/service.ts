@@ -8,7 +8,7 @@ const { notifications, users } = schema;
 
 type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
-export type NotificationType = "order_paid" | "transfer_received" | "transfer_accepted" | "sales_milestone" | "payout_update" | "image_review";
+export type NotificationType = "order_paid" | "transfer_received" | "transfer_accepted" | "sales_milestone" | "payout_update" | "image_review" | "verification_update";
 
 export type NewNotification = {
   type: NotificationType;

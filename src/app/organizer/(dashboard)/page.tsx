@@ -16,10 +16,10 @@ import { requireArea } from "@/server/session";
 export const metadata: Metadata = { title: "Organizer dashboard" };
 
 const VERIFICATION_COPY = {
-  unverified: "Not verified yet. You'll be asked for verification documents before your first payout.",
-  pending: "Verification documents are being reviewed.",
+  unverified: "Not verified yet. Send your ID to get verified before your first payout.",
+  pending: "Your verification documents are being reviewed.",
   verified: "Verified organizer.",
-  rejected: "Verification was not approved. Contact support for details.",
+  rejected: "Your verification wasn't approved. See why and send new documents.",
 } as const;
 
 async function OrganizerDashboard() {
@@ -89,7 +89,14 @@ async function OrganizerDashboard() {
       <Card className="max-w-xl">
         <CardHeader>
           <CardTitle>Your organizer profile</CardTitle>
-          <CardDescription>{VERIFICATION_COPY[profile.verificationStatus]}</CardDescription>
+          <CardDescription>
+            {VERIFICATION_COPY[profile.verificationStatus]}{" "}
+            {(profile.verificationStatus === "unverified" || profile.verificationStatus === "rejected") && (
+              <Link href="/organizer/profile#verification" className="font-medium text-primary hover:underline">
+                Get verified
+              </Link>
+            )}
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">

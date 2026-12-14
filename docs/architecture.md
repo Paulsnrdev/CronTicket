@@ -213,7 +213,7 @@ The first four tables follow Better Auth's required shape, plus our own columns.
 
 **organizer_profiles**: `user_id` (unique), `slug` (unique), `display_name`, `business_name`, `email`, `phone`, `description`, `logo_url`, `pending_logo_url`, `verification_status` enum `unverified | pending | verified | rejected`, `verified_at`.
 
-**organizer_verifications**: `organizer_id`, `documents jsonb` (Cloudinary *authenticated* asset ids, not public URLs), `status`, `reviewed_by`, `reviewed_at`, `rejection_reason`. Index `(status, created_at)`.
+**organizer_verifications**: `organizer_id`, `documents jsonb` (kind, Cloudinary *authenticated* asset id, format and page count; never public URLs), `status`, `reviewed_by`, `reviewed_at`, `rejection_reason`. Index `(status, created_at)`.
 
 **payout_accounts** *(support)*: `organizer_id`, `bank_code`, `bank_name`, `account_name`, `account_last4`, `paystack_recipient_code`, `is_default`. The full account number is sent to Paystack and not stored.
 
@@ -605,9 +605,9 @@ Test mode is fine for all of them.
   - Files nothing points to any more (replaced, withdrawn, rejected, or superseded by an approval) are deleted from Cloudinary with CDN invalidation after the change commits. Best effort: a failure is logged and leaves a stray file, never a broken change.
   - Every change is audited with the image's address (`event.banner_*`, `organizer.logo_*`), so a scam image can be traced after it's gone.
   - `next/image` uses a custom loader (`lib/image-loader.ts`) that asks Cloudinary for `f_auto,q_auto,c_limit,w_<width>`: small files on phones, and Vercel's image optimization quota isn't used.
-  - Gallery images and verification documents aren't uploaded yet. A live event's text changes still apply without review; admins can suspend the event.
+  - Gallery images aren't uploaded yet. A live event's text changes still apply without review; admins can suspend the event.
   - Checked against the live account on 2026-12-14: a signed upload was accepted, the resized copy was served, and the test image was deleted.
-- **Until Phase 8 no payout can be requested in practice**, because no organizer can be verified yet: verification needs document uploads (Cloudinary) and the admin review.
+- **No payout can be requested until an organizer is verified** (Phase 8 verification review, below).
 
 ### Phase 7 notes
 
@@ -665,6 +665,12 @@ Test mode is fine for all of them.
   - "Needs attention" lists every non-empty queue with its count and a link: events to review, payouts to approve, send or still sending, refund requests, refunds to check in Paystack (never confirmed, or failed and not redone) and orders needing review.
   - For 7, 30 or 90 days or all time, on Lagos days: CronTicket's commission (the headline), gross ticket sales after discounts, orders, tickets and a daily chart with a table view. Paid, non-complimentary orders only; refunded orders drop out, as in the organizer's analytics. "Refunded to buyers" counts refunds Paystack confirmed in the period.
   - "Owed to organizers" is the pending and available ledger balances plus payouts requested but not yet sent: what the Paystack balance has to cover.
+- **Organizer verification** (`features/organizers/verification.ts`, `features/admin/verifications.ts`, `/ocean/verifications`):
+  - The organizer sends documents from `/organizer/profile#verification`: a government ID (required), and optionally a CAC certificate and proof of address. Many organizers aren't registered businesses, so a CAC certificate isn't required.
+  - Each document goes straight from the browser to Cloudinary as a private (`type=authenticated`) file at `cronticket/verifications/<organizer id>/<kind>-<16 hex>`. JPG, PNG, WebP or PDF, up to 10 MB, never overwriting. On submit the server checks every path belongs to that organizer and kind, then asks Cloudinary's Admin API whether the file exists as a private file, and reads its format and page count. Submitting is refused while a review is pending or once verified.
+  - Private files have no public address: a plain URL is 404, an unsigned one 401 (checked 2026-12-14). Admins see them through `/ocean/verifications/<id>/document?n=&page=`, a route that returns 404 to anyone but an admin, fetches a signed Cloudinary URL server-side and returns the page as a JPEG with `Cache-Control: private, no-store`. The signed URLs don't expire, so they never leave the server. PDFs are drawn as images page by page, so no admin opens the PDF itself, and Cloudinary refuses to serve raw PDFs from this account anyway.
+  - Approve sets the profile to verified (which opens payouts and shows the verified badge on public pages); reject needs a reason. Both only act on a pending submission, are audited (`organizer.verified`, `organizer.verification_rejected`), and tell the organizer by email and in-app (`verification_update`). After a rejection the organizer sees the reason and can send new documents.
+  - Documents are kept after a decision, as the record of what was checked. There is no "revoke verification" yet; suspending the account stops a bad organizer meanwhile.
 - **Images** (`features/admin/images.ts`, `/ocean/images`): new logos and new banners for live events, current and new side by side, with a link to the full uncropped file. Approving checks the waiting image is still the one the admin saw (the organizer may have uploaded another since) and refuses otherwise, so nobody can approve an image they haven't looked at. Rejecting takes a reason that goes to the organizer as an in-app notification (`image_review`); their current image stays. Both are audited, and the overview counts the queue.
 - **Audit log** (`features/admin/audit.ts`, `/ocean/audit`): every audit row, newest first, 50 per page, with readable action names. Filter by area (users, events, money, settings), by who did it (name or email) and by record ("history" shows everything done to one target). Rows with no actor were automatic (webhooks). Nothing in the metadata is sensitive: bank accounts appear as their last 4 digits only.
 

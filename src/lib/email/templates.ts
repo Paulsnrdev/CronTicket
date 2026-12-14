@@ -228,6 +228,24 @@ export function eventDecisionMessage(decision: {
   };
 }
 
+// An admin's decision on an organizer's verification documents.
+export function verificationDecisionMessage(decision: { to: string; name: string; approved: boolean; reason: string | null; url: string }): EmailMessage {
+  const heading = decision.approved ? "Your organizer profile is verified" : "Your verification wasn't approved";
+  const lines = [
+    `Hi ${decision.name},`,
+    decision.approved
+      ? "You can now request payouts from your wallet, and your events show a verified badge."
+      : "Your documents weren't enough for us to verify you. You can send new ones from your profile.",
+  ];
+  if (decision.reason) lines.push(`Our note: ${decision.reason}`);
+  return {
+    to: decision.to,
+    subject: heading,
+    html: layout(heading, lines, { label: decision.approved ? "Open your wallet" : "Open your profile", url: decision.url }),
+    text: text(lines, decision.url),
+  };
+}
+
 type PayoutOutcome = "paid" | "failed" | "rejected";
 
 const PAYOUT_OUTCOME: Record<PayoutOutcome, { subject: string; heading: string; body: string }> = {

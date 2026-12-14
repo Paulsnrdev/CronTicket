@@ -82,7 +82,9 @@ async function Wallet({ searchParams }: Pick<PageProps<"/organizer/wallet">, "se
   // Why a payout can't be requested yet, if it can't.
   const blocker =
     organizer.verificationStatus !== "verified"
-      ? "Payouts open once CronTicket verifies your organizer profile. You'll be asked for documents before your first payout."
+      ? organizer.verificationStatus === "pending"
+        ? "Payouts open once CronTicket verifies your organizer profile. Your documents are being reviewed."
+        : "Payouts open once CronTicket verifies your organizer profile."
       : !user.emailVerified
         ? "Confirm your email address to request payouts."
         : accounts.length === 0
@@ -120,7 +122,14 @@ async function Wallet({ searchParams }: Pick<PageProps<"/organizer/wallet">, "se
           Request a payout
         </h2>
         {blocker ? (
-          <p className="text-sm text-muted-foreground">{blocker}</p>
+          <p className="text-sm text-muted-foreground">
+            {blocker}{" "}
+            {(organizer.verificationStatus === "unverified" || organizer.verificationStatus === "rejected") && (
+              <Link href="/organizer/profile#verification" className="font-medium text-primary hover:underline">
+                Get verified
+              </Link>
+            )}
+          </p>
         ) : (
           <PayoutForm
             availableMinor={balances.availableMinor}

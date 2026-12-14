@@ -54,6 +54,7 @@ async function AdminOverview({ searchParams }: Pick<PageProps<"/ocean">, "search
   const period = range === "all" ? "Since the first sale" : `In the last ${RANGE_LABEL[range]}`;
 
   const queue = [
+    { label: "Organizers waiting for verification", n: attention.organizersToVerify, href: "/ocean/verifications" },
     { label: "Events waiting for review", n: attention.eventsToReview, href: "/ocean/events" },
     { label: "Images waiting for review", n: attention.imagesToReview, href: "/ocean/images" },
     { label: "Payouts waiting for approval", n: attention.payoutsToApprove, href: "/ocean/payouts" },

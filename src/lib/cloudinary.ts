@@ -55,3 +55,47 @@ export async function destroyImage(config: CloudinaryConfig, publicId: string, n
   // "not found" is fine: it's already gone.
   if (!response.ok || (body?.result !== "ok" && body?.result !== "not found")) throw new Error(`Cloudinary destroy failed (${response.status})`);
 }
+
+// Private files (identity documents): stored as "authenticated" assets, which Cloudinary serves only
+// through a URL signed with the API secret. Originals are kept as uploaded; PDFs are allowed.
+export function signedPrivateUpload(config: CloudinaryConfig, publicId: string, now: Date) {
+  const params = {
+    allowed_formats: "jpg,jpeg,png,webp,pdf",
+    overwrite: "false",
+    public_id: publicId,
+    timestamp: String(Math.floor(now.getTime() / 1000)),
+    type: "authenticated",
+  };
+  return {
+    url: `https://api.cloudinary.com/v1_1/${config.cloudName}/image/upload`,
+    fields: { ...params, api_key: config.apiKey, signature: signParams(params, config.apiSecret) },
+  };
+}
+
+export type PrivateFile = { format: string; pages: number };
+
+// Looks up a private file (Admin API), or null if there's no such file. Confirms an upload the
+// browser reported really happened, and reads its format and page count.
+export async function findPrivateFile(config: CloudinaryConfig, publicId: string): Promise<PrivateFile | null> {
+  const path = publicId.split("/").map(encodeURIComponent).join("/");
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${config.cloudName}/resources/image/authenticated/${path}?pages=true`, {
+    headers: { authorization: `Basic ${Buffer.from(`${config.apiKey}:${config.apiSecret}`).toString("base64")}` },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (response.status === 404) return null;
+  const body = (await response.json().catch(() => null)) as { format?: unknown; pages?: unknown } | null;
+  if (!response.ok || typeof body?.format !== "string") throw new Error(`Cloudinary lookup failed (${response.status})`);
+  return { format: body.format, pages: typeof body.pages === "number" && body.pages > 0 ? body.pages : 1 };
+}
+
+// A signed delivery URL for a private file with a transformation. It never expires, so it's only
+// ever fetched by the server and never sent to a browser.
+export function privateFileUrl(config: CloudinaryConfig, publicId: string, transformation: string): string {
+  const signature = createHash("sha1")
+    .update(`${transformation}/${publicId}${config.apiSecret}`)
+    .digest("base64")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .slice(0, 8);
+  return `https://res.cloudinary.com/${config.cloudName}/image/authenticated/s--${signature}--/${transformation}/${publicId}`;
+}

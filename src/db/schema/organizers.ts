@@ -48,6 +48,9 @@ export type VerificationDocument = {
   kind: "cac_certificate" | "government_id" | "utility_bill" | "other";
   // Cloudinary public id of an authenticated (non-public) asset.
   publicId: string;
+  // As Cloudinary reported them when the documents were submitted.
+  format: string;
+  pages: number;
 };
 
 export const organizerVerifications = pgTable(

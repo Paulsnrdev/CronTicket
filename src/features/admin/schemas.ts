@@ -52,8 +52,8 @@ export const payoutRejectSchema = z.object({
   reason: z.string().trim().min(10, "Tell the organizer why, in a sentence or two.").max(500),
 });
 
-// A rejected banner or logo: the reason goes to the organizer. Shaped for NoteForm.
-export const imageRejectSchema = z.object({
+// Why an image or verification was rejected: sent to the organizer. Shaped for NoteForm.
+export const organizerNoteSchema = z.object({
   note: z.string().trim().min(10, "Tell the organizer why, in a sentence or two.").max(500),
 });
 
