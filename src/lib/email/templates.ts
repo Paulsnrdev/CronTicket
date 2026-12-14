@@ -256,3 +256,29 @@ export function payoutUpdateMessage(payout: {
     text: text(lines, payout.url),
   };
 }
+
+// To the buyer, once Paystack has accepted a refund of their tickets.
+export function refundStartedMessage(refund: { to: string; name: string; reference: string; amount: string; url: string }): EmailMessage {
+  const lines = [
+    `Hi ${refund.name},`,
+    `We're refunding ${refund.amount} for order ${refund.reference}, the ticket price. Fees aren't refundable.`,
+    "The tickets on this order are no longer valid. The money goes back to the card or account you paid with. Banks usually take 5 to 10 working days to show it on your statement.",
+  ];
+  return {
+    to: refund.to,
+    subject: `Your ${refund.amount} refund is on its way`,
+    html: layout("Your refund has started", lines, { label: "View your order", url: refund.url }),
+    text: text(lines, refund.url),
+  };
+}
+
+// To the buyer, when an admin declines their refund request.
+export function refundDeclinedMessage(refund: { to: string; name: string; reference: string; note: string; url: string }): EmailMessage {
+  const lines = [`Hi ${refund.name},`, `We couldn't approve your refund request for order ${refund.reference}. Your tickets are still valid.`, `Our note: ${refund.note}`];
+  return {
+    to: refund.to,
+    subject: `Your refund request for ${refund.reference}`,
+    html: layout("Your refund request wasn't approved", lines, { label: "View your order", url: refund.url }),
+    text: text(lines, refund.url),
+  };
+}

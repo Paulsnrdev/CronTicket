@@ -32,8 +32,9 @@ export type VerifiedTransaction = {
 export type Paystack = {
   initialize(input: InitializeInput): Promise<{ authorizationUrl: string }>;
   verify(reference: string): Promise<VerifiedTransaction>;
-  // Refunds the whole transaction. Paystack confirms later with refund.processed / refund.failed.
-  refund(reference: string): Promise<{ providerRefundId: string | null }>;
+  // Refunds the whole transaction, or `amountMinor` of it. Paystack confirms later with
+  // refund.processed / refund.failed.
+  refund(reference: string, amountMinor?: number): Promise<{ providerRefundId: string | null }>;
 };
 
 // Paystack signs each webhook with HMAC-SHA512 of the raw body, keyed with the secret key, in
@@ -122,10 +123,10 @@ export function createPaystack(secretKey: string): Paystack {
       };
     },
 
-    async refund(reference) {
+    async refund(reference, amountMinor) {
       const { data } = await call(secretKey, "/refund", refundResponse, {
         method: "POST",
-        body: JSON.stringify({ transaction: reference }),
+        body: JSON.stringify({ transaction: reference, ...(amountMinor === undefined ? {} : { amount: amountMinor }) }),
       });
       return { providerRefundId: data.id == null ? null : String(data.id) };
     },

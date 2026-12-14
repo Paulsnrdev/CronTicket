@@ -248,7 +248,9 @@ Unique on `(type, bucket, order_id, refund_id, payout_id)`, nulls not distinct, 
 
 **payouts**: `organizer_id`, `payout_account_id`, `amount_minor`, `currency`, `reference` (unique), `status` enum `requested | approved | processing | paid | failed | rejected | cancelled`, `paystack_transfer_code`, `reviewed_by`, `failure_reason`, `paid_at`.
 
-**refunds**: `order_id`, `payment_id`, `amount_minor`, `reason`, `status` enum `pending | processed | failed`, `provider_refund_id`, `initiated_by`. A refund is validated against the remaining refundable amount, never the original total.
+**refunds**: `order_id`, `payment_id`, `amount_minor`, `reason`, `status` enum `pending | processed | failed`, `reverses_sale` (an admin refund of issued tickets, which takes the organizer's share back), `provider_refund_id`, `initiated_by`. Whole orders only: one pending or processed refund of issued tickets per order.
+
+**refund_requests**: `order_id`, `reason`, `status` enum `pending | approved | declined`, `decided_by`, `decided_at`, `decision_note`. One pending request per order (partial unique index).
 
 **check_ins**: `ticket_id`, `event_id`, `scanned_by`, `method` enum `qr | manual`, `result` enum `admitted | already_used | invalid | wrong_event | cancelled`, `created_at`. Every scan attempt is recorded. A partial unique index on `ticket_id WHERE result = 'admitted'` blocks a second admission even if application code is wrong.
 
@@ -358,7 +360,7 @@ Every route handler returns the same JSON envelope: `{ data, meta: { requestId }
 - **notifications:** `markAllRead`, `openNotification`
 - **organizers:** `registerOrganizer`, `submitVerification`, `addPayoutAccount` (resolves the account with Paystack), `inviteScanner`
 - **payouts:** `requestPayout`. Admin: `approvePayout`, `rejectPayout`, `sendPayout`, `checkPayout`
-- **refunds:** admin `refundOrder` (full or partial)
+- **refunds:** buyer `requestRefund` (from the order link). Admin: `refundOrder` (whole order, ticket price), `approveRequest`, `declineRequest`, `markRefundFailed`
 - **admin:** `reviewEvent`, `reviewOrganizer`, `setUserStatus`, `setUserRole`, `updatePlatformSettings`, `featureEvent`
 
 A full reference with Zod schemas and error codes will be kept in `docs/api.md` as each phase lands.
@@ -409,7 +411,7 @@ sequenceDiagram
 | Abandoned | The `release-reservation` job fires at expiry. It **verifies with Paystack first** to catch a payment in flight, then expires the order, marks the payment `abandoned`, releases the hold and returns the promo use. |
 | Late payment (hold already expired) | `fulfilOrder` tries to take stock again. If stock is there, it fulfils normally. If not, the order goes to `needs_review`, a **full refund is triggered automatically**, and the buyer is emailed. |
 | Duplicate webhook | Stopped at `webhook_events` (unique key) and at the `pending → success` guard. |
-| Refund | Admin action → Paystack Refund API → `refunds` row `pending` → `refund.processed` webhook → mark tickets `refunded`, add negative ledger entries, email the buyer. |
+| Refund | Admin action (or an approved buyer request) → tickets `refunded` at once, `refunds` row `pending` → Paystack Refund API for the ticket price → buyer emailed → `refund.processed` webhook → order `refunded`, organizer's share debited from available. |
 | Payout | Organizer requests up to the available balance → admin approves → an admin sends it (Paystack Transfer) → `transfer.success` / `transfer.failed` / `transfer.reversed` webhook, re-verified with Paystack, updates the payout and ledger. |
 
 **Fees** (`features/checkout/pricing.ts`): commission = `commission_rate_bps` of the ticket amount after discount + `commission_flat_minor` per paid unit (both in `platform_settings`). If the event's `fee_bearer` is `buyer`, it's added at checkout as the "service fee"; if `organizer`, it's taken from the organizer's share, capped at that share. The buyer always pays a "payment processing" fee: Paystack's charge on the whole amount, grossed up so it's exactly covered. Platform revenue is `orders.commission_minor`; the organizer's ledger is credited subtotal − discount − (absorbed commission).
@@ -636,6 +638,12 @@ Test mode is fine for all of them.
   - `transfer.success`, `transfer.failed` and `transfer.reversed` webhooks only carry the reference: the status is always re-read from `GET /transfer/verify/:reference`. A payout still sending can also be checked by hand ("Check with Paystack").
   - The organizer is emailed and notified in-app when a payout is paid, fails or is rejected. If that message fails, the error is only logged; the payout change stands.
   - **Transfer OTP must be off** in the Paystack dashboard (Settings → Preferences): with it on, every transfer waits for a code sent to the business phone and the payout sits in "sending" with a note saying so.
+- **Refunds** (`features/refunds/`, `/ocean/refunds`):
+  - An admin refunds a whole order, found by its reference. The buyer gets the ticket price after discount (`subtotal − discount`) through a Paystack partial refund; the service and processing fees are kept. Free (fully discounted) orders are cancelled with no money moving; complimentary orders can't be refunded.
+  - The order row is locked while checking, so one order can't be refunded twice at once. Its valid tickets become `refunded` immediately, with `token_version` bumped, so the QR codes stop working while the money is on its way. Refunded tickets aren't put back on sale.
+  - `refund.processed` marks the order refunded and posts a `refund` ledger entry of minus the order's sale amount to **available**, once per refund. If the sale was still pending, the next release brings it to available and the two cancel out. Available can go negative, which blocks payouts until new sales cover it. When the organizer absorbed the commission, the buyer still gets the whole ticket price back and the platform loses its commission on that order.
+  - If Paystack doesn't answer, the refund stays pending and is **not retried**: Paystack allows several partial refunds of one payment, so a retry after a timeout could pay twice. The admin checks the Paystack dashboard; if no refund is there, "Mark as failed" frees the order to be refunded again. `refund.failed` also leaves the order refundable; in both cases the tickets stay cancelled.
+  - **Buyer requests** are made from the order link (it works for guests), only under the 7-day policy, more than 7 days before the event starts, and only if no ticket on the order has been checked in or given away. Admins approve (which runs the refund) or decline with a note, which is emailed; a declined buyer can ask again. The buyer is emailed when a refund starts.
 
 ---
 

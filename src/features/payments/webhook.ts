@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import * as schema from "@/db/schema";
 import { settleTransfer, type PayoutDeps } from "@/features/admin/payouts";
+import { settleSaleRefund } from "@/features/refunds/service";
 import { logger } from "@/lib/logger";
 
 import { fulfilPayment, type FulfilmentDeps } from "./fulfilment";
@@ -48,8 +49,8 @@ export async function handlePaystackEvent(db: Db, deps: WebhookDeps, { event, da
   await db.update(webhookEvents).set({ processedAt: now }).where(and(eq(webhookEvents.id, record.id), isNull(webhookEvents.processedAt)));
 }
 
-// Paystack's answer to a refund we asked for. Refunds that undo a sale (admin refunds of issued
-// tickets) arrive in Phase 8; for now these are the automatic ones, which issued no tickets.
+// Paystack's answer to a refund we asked for: an automatic one (a payment that issued no tickets)
+// or an admin's refund of issued tickets.
 async function settleRefund(db: Db, paymentReference: string, status: "processed" | "failed", now: Date) {
   const [payment] = await db.select({ id: payments.id }).from(payments).where(eq(payments.reference, paymentReference));
   if (!payment) return;
@@ -58,11 +59,15 @@ async function settleRefund(db: Db, paymentReference: string, status: "processed
     .update(refunds)
     .set({ status, processedAt: status === "processed" ? now : null })
     .where(and(eq(refunds.paymentId, payment.id), eq(refunds.status, "pending")))
-    .returning({ orderId: refunds.orderId });
+    .returning({ id: refunds.id, orderId: refunds.orderId, reversesSale: refunds.reversesSale });
   if (!refund) return;
 
   if (status === "failed") {
     logger.error("Paystack couldn't process a refund; an admin needs to follow up", { paymentReference });
+    return;
+  }
+  if (refund.reversesSale) {
+    await settleSaleRefund(db, refund);
     return;
   }
   // An order that never got its tickets is now fully refunded. A duplicate payment on a paid

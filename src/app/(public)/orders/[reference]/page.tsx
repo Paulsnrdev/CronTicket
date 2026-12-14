@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
+import { NoteForm } from "@/components/shared/note-form";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
@@ -12,8 +13,12 @@ import { OrderAmounts } from "@/features/orders/components/order-amounts";
 import { TicketQr } from "@/features/orders/components/ticket-qr";
 import { getGuestOrder, type OrderWithTickets } from "@/features/orders/queries";
 import { orderLinkSchema } from "@/features/orders/schemas";
+import { requestRefundAction } from "@/features/refunds/actions";
+import { latestRequest } from "@/features/refunds/queries";
+import { refundableMinor, requestBlocker } from "@/features/refunds/service";
 import { formatEventRange } from "@/lib/dates";
 import { env } from "@/lib/env";
+import { formatMoney } from "@/lib/money";
 import { signTicketToken } from "@/lib/ticket-token";
 
 // The key in the URL works like a password: keep the page out of search engines, and send no
@@ -59,6 +64,8 @@ async function Order({ params, searchParams }: PageProps<"/orders/[reference]">)
       </header>
 
       {order.status === "paid" ? <Tickets order={order} pdfUrl={pdfUrl} /> : <NotIssued status={order.status} />}
+
+      {order.status === "paid" && order.refundPolicy === "until_7_days" && <RefundRequest order={order} linkKey={link.data.key} />}
 
       <div className="grid gap-6 md:grid-cols-2">
         <Summary order={order} />
@@ -181,6 +188,55 @@ function NotIssued({ status }: { status: OrderWithTickets["status"] }) {
         <h2 className="font-bold">{message.title}</h2>
         <p className="text-sm text-muted-foreground">{message.body}</p>
       </div>
+    </section>
+  );
+}
+
+// Under the 7-day policy a buyer can ask for the ticket price back; an admin decides.
+async function RefundRequest({ order, linkKey }: { order: OrderWithTickets; linkKey: string }) {
+  const request = await latestRequest(getDb(), order.id);
+  const refunding = order.tickets.length > 0 && order.tickets.every((ticket) => ticket.status === "refunded");
+  if (refunding) return null;
+  const blocker = requestBlocker({ ...order, startsAt: order.event.startsAt }, new Date());
+  const amount = formatMoney(refundableMinor(order), order.currency);
+
+  return (
+    <section aria-labelledby="refund-heading" className="flex flex-col gap-3 rounded-xl bg-card p-5 text-sm ring-1 ring-foreground/10">
+      <h2 id="refund-heading" className="text-lg font-bold">
+        Can&apos;t make it?
+      </h2>
+      {request?.status === "pending" ? (
+        <p>We&apos;ve got your refund request. We&apos;ll email you when it&apos;s decided; until then your tickets stay valid.</p>
+      ) : (
+        <>
+          {request?.status === "declined" && (
+            <p>
+              Your last request wasn&apos;t approved
+              {request.decisionNote ? `: ${request.decisionNote}` : "."}
+            </p>
+          )}
+          {blocker ? (
+            <p className="text-muted-foreground">{blocker}</p>
+          ) : (
+            <>
+              <p className="text-muted-foreground">
+                You can ask for a refund of {amount}, the ticket price, up to 7 days before the event. Fees aren&apos;t refundable.
+                If it&apos;s approved, these tickets stop working.
+              </p>
+              <NoteForm
+                action={requestRefundAction.bind(null, order.reference, linkKey)}
+                label="Why do you need a refund?"
+                minLength={10}
+                minMessage="Tell us why, in a sentence or two."
+                submitLabel="Ask for a refund"
+                pendingLabel="Sending…"
+                success="Request sent. We'll email you."
+                variant="outline"
+              />
+            </>
+          )}
+        </>
+      )}
     </section>
   );
 }

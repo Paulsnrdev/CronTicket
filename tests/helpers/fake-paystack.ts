@@ -7,6 +7,9 @@ export function fakePaystack() {
   const fake = {
     initialized: [] as InitializeInput[],
     refunded: [] as string[],
+    refundAmounts: [] as (number | undefined)[],
+    // Makes the next refund request fail like a timeout.
+    failRefund: false,
     transactions: new Map<string, Partial<VerifiedTransaction>>(),
     // Makes the next initialize fail like a timeout.
     failInitialize: false,
@@ -29,8 +32,10 @@ export function fakePaystack() {
         ...fake.transactions.get(reference),
       };
     },
-    async refund(reference: string) {
+    async refund(reference: string, amountMinor?: number): Promise<{ providerRefundId: string | null }> {
+      if (fake.failRefund) throw new AppError("UPSTREAM", "Paystack unreachable");
       fake.refunded.push(reference);
+      fake.refundAmounts.push(amountMinor);
       return { providerRefundId: `rf_${reference}` };
     },
     // As if the buyer paid `amountMinor` for this attempt.

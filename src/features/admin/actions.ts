@@ -5,7 +5,9 @@ import { z } from "zod";
 
 import { getDb } from "@/db";
 import { EVENTS_TAG, eventTag, organizerTag } from "@/features/discovery/queries";
-import { payoutDeps } from "@/features/payments/deps";
+import { payoutDeps, refundDeps } from "@/features/payments/deps";
+import { declineSchema, refundReasonSchema } from "@/features/refunds/schemas";
+import { approveRequest, declineRequest, markRefundFailed, refundOrder, type RefundOutcome } from "@/features/refunds/service";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { AppError } from "@/lib/errors";
@@ -112,4 +114,45 @@ export async function checkPayoutAction(rawPayoutId: string): Promise<Result<nul
   return run(async () => {
     await settleTransfer(getDb(), payoutDeps(), transferReference(id.data), new Date());
   });
+}
+
+const id = (raw: unknown) => z.uuid().safeParse(raw);
+
+// A refund Paystack didn't confirm has still cancelled the tickets: show the page as it now is,
+// and say what to do under the button.
+function checkRefund(outcome: RefundOutcome) {
+  if (outcome !== "unconfirmed") return;
+  refresh();
+  throw new AppError(
+    "UPSTREAM",
+    "Paystack didn't confirm the refund. The tickets are cancelled and the refund is pending: check the Paystack dashboard before doing anything else.",
+  );
+}
+
+export async function refundOrderAction(rawOrderId: unknown, raw: unknown): Promise<Result<null>> {
+  const orderId = id(rawOrderId);
+  if (!orderId.success) return fail("NOT_FOUND", "Order not found.");
+  const input = refundReasonSchema.safeParse(raw);
+  if (!input.success) return fail("VALIDATION_ERROR", "Say why, for the audit log.", z.flattenError(input.error).fieldErrors);
+  return run(async (actorId) => checkRefund(await refundOrder(getDb(), refundDeps(), actorId, orderId.data, input.data.note, new Date())));
+}
+
+export async function approveRefundRequestAction(rawRequestId: string): Promise<Result<null>> {
+  const requestId = id(rawRequestId);
+  if (!requestId.success) return fail("NOT_FOUND", "Refund request not found.");
+  return run(async (actorId) => checkRefund(await approveRequest(getDb(), refundDeps(), actorId, requestId.data, new Date())));
+}
+
+export async function declineRefundRequestAction(rawRequestId: unknown, raw: unknown): Promise<Result<null>> {
+  const requestId = id(rawRequestId);
+  if (!requestId.success) return fail("NOT_FOUND", "Refund request not found.");
+  const input = declineSchema.safeParse(raw);
+  if (!input.success) return fail("VALIDATION_ERROR", "Tell the buyer why.", z.flattenError(input.error).fieldErrors);
+  return run((actorId) => declineRequest(getDb(), refundDeps(), actorId, requestId.data, input.data.note, new Date()));
+}
+
+export async function markRefundFailedAction(rawRefundId: string): Promise<Result<null>> {
+  const refundId = id(rawRefundId);
+  if (!refundId.success) return fail("NOT_FOUND", "Refund not found.");
+  return run((actorId) => markRefundFailed(getDb(), actorId, refundId.data));
 }

@@ -33,6 +33,17 @@ export default function RefundPolicyPage() {
         </ul>
       </section>
 
+      <section aria-labelledby="asking-heading" className="flex flex-col gap-2">
+        <h2 id="asking-heading" className="text-xl font-bold">
+          How to ask
+        </h2>
+        <p>
+          Open your order from the link in your confirmation email and choose &ldquo;Ask for a refund&rdquo;. We email you
+          when it&apos;s decided. A request can&apos;t be made once a ticket on the order has been used or given to someone
+          else.
+        </p>
+      </section>
+
       <section aria-labelledby="cancelled-heading" className="flex flex-col gap-2">
         <h2 id="cancelled-heading" className="text-xl font-bold">
           If an event is cancelled
