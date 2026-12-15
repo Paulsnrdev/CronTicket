@@ -8,6 +8,8 @@ const MESSAGES: Record<string, string> = {
   // Also arrive as ?error= on the verify-email and reset-password redirects.
   INVALID_TOKEN: "This link is invalid or has already been used. Request a new one.",
   TOKEN_EXPIRED: "This link has expired. Request a new one.",
+  // Deleting an account without a password needs a sign-in from the last day.
+  SESSION_EXPIRED: "For your security, sign out and sign in again, then try once more.",
 };
 
 const GENERIC = "Something went wrong. Please try again.";

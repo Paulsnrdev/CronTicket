@@ -27,13 +27,20 @@ const COLUMNS = [
     ],
   },
   {
-    title: "Account",
+    title: "CronTicket",
     links: [
-      { label: "Sign in", href: "/login" },
-      { label: "Create account", href: "/register" },
+      { label: "About", href: "/about" },
+      { label: "Help and FAQs", href: "/help" },
+      { label: "Contact us", href: "/contact" },
       { label: "My account", href: "/account" },
     ],
   },
+];
+
+const LEGAL = [
+  { label: "Terms of use", href: "/terms" },
+  { label: "Privacy policy", href: "/privacy" },
+  { label: "Refund policy", href: "/refund-policy" },
 ];
 
 export function SiteFooter() {
@@ -69,9 +76,13 @@ export function SiteFooter() {
       <div className="border-t">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap justify-between gap-2 px-4 py-6 text-xs text-muted-foreground sm:px-6">
           <p>CronTicket · Discover. Book. Attend.</p>
-          <Link href="/refund-policy" className="hover:text-foreground">
-            Refund policy
-          </Link>
+          <nav aria-label="Legal" className="flex flex-wrap gap-x-4 gap-y-2">
+            {LEGAL.map((link) => (
+              <Link key={link.href} href={link.href} className="hover:text-foreground">
+                {link.label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </div>
     </footer>

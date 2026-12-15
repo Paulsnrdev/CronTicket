@@ -61,6 +61,17 @@ export function RegisterForm({ googleEnabled }: { googleEnabled: boolean }) {
           <Button type="submit" size="lg" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting ? "Creating account…" : "Create account"}
           </Button>
+          <p className="text-center text-xs text-muted-foreground">
+            By creating an account you agree to our{" "}
+            <Link href="/terms" className="text-primary underline-offset-4 hover:underline">
+              terms of use
+            </Link>{" "}
+            and{" "}
+            <Link href="/privacy" className="text-primary underline-offset-4 hover:underline">
+              privacy policy
+            </Link>
+            .
+          </p>
         </FieldGroup>
       </form>
       <p className="text-center text-sm text-muted-foreground">

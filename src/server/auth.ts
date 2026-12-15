@@ -13,6 +13,7 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 import { getDb } from "@/db";
 import * as schema from "@/db/schema";
+import { accountDeletionBlocker } from "@/features/account/deletion";
 import { attachGuestPurchases } from "@/features/tickets/claim";
 import { sendEmail } from "@/lib/email";
 import {
@@ -87,6 +88,21 @@ export function createAuth(deps: AuthDeps) {
     secret: deps.secret,
     database: drizzleAdapter(deps.db, { provider: "pg", schema, usePlural: true }),
     advanced: { database: { generateId: "uuid" } },
+    // Buyers delete their own account from settings, confirming with their password (a Google-only
+    // account needs a sign-in from the last day instead). Orders, payments and tickets stay for the
+    // records, no longer linked to the account; accountDeletionBlocker says who must ask support.
+    user: {
+      deleteUser: {
+        enabled: true,
+        beforeDelete: async (user) => {
+          const reason = await accountDeletionBlocker(deps.db, user.id, new Date());
+          if (reason) throw new APIError("BAD_REQUEST", { message: reason });
+        },
+        afterDelete: async (user) => {
+          await deps.db.insert(schema.auditLogs).values({ action: "user.deleted", targetType: "user", targetId: user.id });
+        },
+      },
+    },
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 8,
@@ -157,6 +173,8 @@ export function createAuth(deps: AuthDeps) {
         "/send-verification-email": { window: 300, max: 3 },
         // Checks the current password, so it's a guessing target for anyone holding a session.
         "/change-password": { window: 60, max: 5 },
+        // Also checks the password.
+        "/delete-user": { window: 60, max: 5 },
       },
       customStorage: deps.redis ? redisRateLimitStorage(deps.redis) : undefined,
     },

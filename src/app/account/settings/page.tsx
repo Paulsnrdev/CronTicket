@@ -6,10 +6,12 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDb } from "@/db";
+import { DeleteAccountForm } from "@/features/account/components/delete-account-form";
 import { PasswordForm } from "@/features/account/components/password-form";
 import { PreferencesForm } from "@/features/account/components/preferences-form";
 import { ProfileForm } from "@/features/account/components/profile-form";
 import { SignOutOthersButton } from "@/features/account/components/sign-out-others-button";
+import { accountDeletionBlocker } from "@/features/account/deletion";
 import { describeDevice, getAccountSettings } from "@/features/account/queries";
 import { formatDate, formatTime } from "@/lib/dates";
 import { getCurrentSessionId, requireArea } from "@/server/session";
@@ -30,9 +32,12 @@ export default function SettingsPage() {
 
 async function Settings() {
   const user = await requireArea("account");
-  const [settings, currentSessionId] = await Promise.all([
-    getAccountSettings(getDb(), user.id, new Date()),
+  const db = getDb();
+  const now = new Date();
+  const [settings, currentSessionId, deletionBlocker] = await Promise.all([
+    getAccountSettings(db, user.id, now),
     getCurrentSessionId(),
+    accountDeletionBlocker(db, user.id, now),
   ]);
   const otherDevices = settings.devices.filter((device) => device.id !== currentSessionId).length;
 
@@ -106,6 +111,16 @@ async function Settings() {
             ))}
           </ul>
           {otherDevices > 0 && <SignOutOthersButton />}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Delete account</CardTitle>
+          <CardDescription>Permanently delete your CronTicket account.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <DeleteAccountForm hasPassword={settings.hasPassword} blocker={deletionBlocker} />
         </CardContent>
       </Card>
     </div>
