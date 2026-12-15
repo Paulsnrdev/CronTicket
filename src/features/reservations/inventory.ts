@@ -158,3 +158,50 @@ export type AdjustResult = "ok" | "short" | "absent";
 export async function adjustAvailable(redis: Redis, eventId: string, tierId: string, delta: number): Promise<AdjustResult> {
   return redis.eval<string[], AdjustResult>(ADJUST, [], [prefix(eventId), tierId, String(delta)]);
 }
+
+// The nightly correction. Sweeps expired holds, then sets each existing counter to what Postgres
+// says is unsold minus what live holds in Redis still have. Counters that don't exist are left
+// alone: the next reservation builds them from Postgres anyway. ARGV: prefix, now, then
+// (tierId, unsold units) pairs. Returns (tierId, was, now) for each counter it changed.
+const RECONCILE = `${RESTORE}
+local prefix = ARGV[1]
+sweep(prefix, ARGV[2])
+local held = {}
+for _, id in ipairs(redis.call('ZRANGE', prefix .. 'holds', 0, -1)) do
+  local items = redis.call('HGETALL', prefix .. 'hold:' .. id)
+  for i = 1, #items, 2 do held[items[i]] = (held[items[i]] or 0) + tonumber(items[i + 1]) end
+end
+local changed = {}
+for i = 3, #ARGV, 2 do
+  local avail = prefix .. 'avail:' .. ARGV[i]
+  local current = redis.call('GET', avail)
+  if current then
+    local target = math.max(0, tonumber(ARGV[i + 1]) - (held[ARGV[i]] or 0))
+    if tonumber(current) ~= target then
+      redis.call('SET', avail, target)
+      table.insert(changed, ARGV[i])
+      table.insert(changed, current)
+      table.insert(changed, tostring(target))
+    end
+  end
+end
+return changed
+`;
+
+export type CounterFix = { tierId: string; was: number; now: number };
+
+export async function reconcileCounters(
+  redis: Redis,
+  eventId: string,
+  unsold: { tierId: string; units: number }[],
+  now: Date,
+): Promise<CounterFix[]> {
+  if (unsold.length === 0) return [];
+  const args = [prefix(eventId), String(now.getTime()), ...unsold.flatMap((tier) => [tier.tierId, String(tier.units)])];
+  const changed = await redis.eval<string[], (string | number)[]>(RECONCILE, [], args);
+  const fixes: CounterFix[] = [];
+  for (let i = 0; i < changed.length; i += 3) {
+    fixes.push({ tierId: String(changed[i]), was: Number(changed[i + 1]), now: Number(changed[i + 2]) });
+  }
+  return fixes;
+}

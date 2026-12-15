@@ -96,6 +96,8 @@ export const orders = pgTable(
     accessKeyHash: text().notNull(),
     paidAt: timestamp({ withTimezone: true }),
     confirmationSentAt: timestamp({ withTimezone: true }),
+    // The day-before reminder, claimed like the confirmation so it goes once.
+    reminderSentAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
   (t) => [

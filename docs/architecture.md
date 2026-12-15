@@ -344,7 +344,7 @@ Every route handler returns the same JSON envelope: `{ data, meta: { requestId }
 | `GET` | `/api/v1/orders/:reference/status?key=` | Embed iframe | The order's status while the buyer pays in another tab. Authorised by the order link key; 40 a minute per order; reads the database only |
 | `POST` | `/api/webhooks/paystack` | Paystack | `charge.success`, `transfer.*`, `refund.*` |
 | `POST` | `/api/jobs/:job` | QStash | `fulfil-order`, `release-reservation`, `send-email`, `process-payout`… |
-| `GET` | `/api/cron/:task` | Vercel Cron | `release-settlements`, `flush-views`, `reconcile-inventory`, `event-reminders` |
+| `GET` | `/api/cron/:task` | Vercel Cron | `release-settlements`, `flush-views`, `reconcile-inventory`, `resend-confirmations`, `event-reminders` (once a day each, `vercel.json`) |
 
 ### Server actions by feature
 
@@ -558,7 +558,7 @@ Test mode is fine for all of them.
 - **Presale codes** are hashed with scrypt and matched case-insensitively. Reserving is rate limited per IP and per IP + event, which also limits code guessing.
 - **Checkout** (`features/checkout`): Paystack's hosted page by redirect (no Paystack script on our pages). The order, its items and a pending payment are written before the redirect; starting again on the same hold reuses the order and opens a new payment, leaving earlier attempts pending in case one was paid. A promo use is claimed with the order (conditional update against `max_uses`) and returned if the code is dropped. Applying a promo code is a GET (`?promo=`), so the server re-prices the page. The buyer fee schedule lives in `platform_settings.paystack_fee`.
 - **Guest order links** (`/orders/<reference>?key=…`) carry `HMAC(BETTER_AUTH_SECRET, "order-access:" + reference)`: derived, so the confirmation email can rebuild it; only its SHA-256 is stored and it is compared in constant time. A wrong key is a plain 404. The page sends no Referer and is `noindex`. The result page links to it only for the browser holding the hold cookie; anyone else with the payment URL sees a masked email.
-- **Confirmation email** (`features/orders/confirmation.ts`): fulfilment calls `orderPaid(orderId)` whenever an order is known to be paid (webhook, result page, free checkout), and the email is sent with `after()`, so neither the buyer nor Paystack waits for the PDF. The order is claimed by setting `confirmation_sent_at` while it is null, so it goes once; a failed send clears it, and the next confirmation of the payment (a result-page visit) tries again. Not yet retried by a cron: an order paid only by webhook whose email failed stays unsent until a cron resends paid orders with no `confirmation_sent_at` (Phase 10); the buyer can still open the tickets from the result page.
+- **Confirmation email** (`features/orders/confirmation.ts`): fulfilment calls `orderPaid(orderId)` whenever an order is known to be paid (webhook, result page, free checkout), and the email is sent with `after()`, so neither the buyer nor Paystack waits for the PDF. The order is claimed by setting `confirmation_sent_at` while it is null, so it goes once; a failed send clears it, and the next confirmation of the payment (a result-page visit) tries again. An order paid only by webhook whose email failed is retried by the nightly `resend-confirmations` cron (Phase 10).
 - **Fulfilment** (`features/payments/fulfilment.ts`): one function, `fulfilPayment`, serves the webhook and the return page. It never trusts the caller: it verifies the reference with Paystack, checks amount and currency (a mismatch marks the order `needs_review`), then in one transaction moves the payment to success and, if the order is still pending or expired, takes stock with a conditional `sold_count` update and issues the tickets. Running it twice is harmless; the second run finds the payment already settled.
 - **The webhook fulfils inline**, not through a QStash job: fulfilment is a few queries plus one Paystack call, well inside the webhook timeout, and Paystack already retries failed deliveries. Each event is recorded by key, and marked processed only after it succeeds, so a retry after a crash runs again.
 - **Late or duplicate payments are refunded automatically.** If the order expired and the stock is gone, or the order was already paid by another attempt, the payment is kept as a refund row and refunded through Paystack after commit. `refund.processed` / `refund.failed` webhooks settle the row.
@@ -571,7 +571,7 @@ Test mode is fine for all of them.
 - **Demo data:** the seed gives Afrobeats Under the Stars a presale tier (code `AFROINSIDER`), the promo code `LAGOS10` and the 7-day refund policy; Detty December has the organizer absorbing fees and an 18+ limit; Sunday Praise Concert is free. The seed skips events that already exist, so a database seeded before a change needs the new rows added by hand.
 - **Not built yet:**
   - refund requests under the 7-day policy (Phase 5/6);
-  - a cron that resends confirmations left unsent and reconciles inventory (Phase 10).
+  - the crons that resend unsent confirmations and reconcile inventory: built in Phase 10.
 
 ### Phase 5 notes
 
@@ -583,7 +583,7 @@ Test mode is fine for all of them.
 - **In-app notifications** (`features/notifications`): written after the work they report has committed, never throwing, and only if the user's in-app switch is on. Sent for: tickets ready (signed-in buyers, once, after the confirmation email has gone), a ticket sent to a verified account (no link: the accept token only lives in the email), and a transfer accepted (to the sender). The unread count shows in the header and the account nav. Opening a notification is a form post that marks it read and redirects only to a same-site path.
 - **Exit criterion, where it's tested:** a transfer voids the old QR code and manual code (`transfers.test.ts`).
 - **Not built yet:**
-  - the emails the preferences control: event reminders (the `event-reminders` cron, Phase 10) and news and offers (needs the unsubscribe route first, see Phase 3);
+  - the emails the preferences control: event reminders (built in Phase 10) and news and offers (needs the unsubscribe route first, see Phase 3);
   - refund requests under the 7-day policy (Phase 6, with the organizer's side);
   - "Recommended events" from purchase history;
   - changing the account email;
@@ -688,6 +688,15 @@ Test mode is fine for all of them.
 - **Organizers** get the code, a theme choice, a copy button and a live preview at `/organizer/events/<id>/embed`.
 - **Checked** 2026-12-15 on a plain HTML page served from another port: the box loads with live stock, sizes itself, both themes work; `/ocean/login` refused to load in a frame. Not yet checked end to end in a browser: holding, paying in the new tab and the frame picking up the result (needs a test purchase).
 - Dropped from the plan: `GET /api/v1/events` and `/availability`. The embed renders on the server like the site, so nothing calls them.
+
+### Phase 10 notes
+
+- **Nightly jobs** (`app/api/cron/[task]`, times in UTC, Lagos is +1; each is safe to run twice):
+  - `reconcile-inventory` (03:00, `features/reservations/reconcile.ts`): sets each live event's Redis counter to Postgres's unsold units minus the units in live Redis holds, in one Lua script that sweeps expired holds first. Corrections are logged as warnings. Counters that don't exist stay absent. An event with an order or tier change in the last 15 minutes is skipped that night, because a sale writes Postgres then Redis and a count taken between them would be off. Postgres never sells past a tier's quantity whatever Redis says; this keeps "tickets left" honest.
+  - `resend-confirmations` (05:00, `features/orders/confirmation.ts`): paid orders with no `confirmation_sent_at`, paid between 10 minutes and 7 days ago, 50 a night, through the same claim as the first send.
+  - `event-reminders` (07:00, `features/orders/reminders.ts`): one email per paid order for events starting 12 to 36 hours later, so consecutive days cover every start time once. Claimed with `orders.reminder_sent_at` (migration 0013) and released if the send fails. Skips account holders who turned reminders off; guests always get it. Goes to the buyer only: someone given a ticket by transfer isn't reminded.
+  - Vercel Hobby runs crons once a day, within the hour.
+- **Email before the Resend key:** in production without `RESEND_API_KEY`, `sendEmail` logs a warning and returns as if sent, so confirmations and reminders are marked sent. Orders from before the key is added never get their email.
 
 ---
 

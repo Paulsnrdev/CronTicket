@@ -300,3 +300,30 @@ export function refundDeclinedMessage(refund: { to: string; name: string; refere
     text: text(lines, refund.url),
   };
 }
+
+// The day before an event, to each buyer of a paid order (account holders who turned reminders
+// off are skipped before this is built).
+export function eventReminderMessage(reminder: {
+  to: string;
+  buyerName: string;
+  eventTitle: string;
+  when: string;
+  where: string;
+  onlineUrl: string | null;
+  orderUrl: string;
+  hasAccount: boolean;
+}): EmailMessage {
+  const lines = [
+    `Hi ${reminder.buyerName},`,
+    `${reminder.eventTitle} is coming up.\n${reminder.when}\n${reminder.where}`,
+    ...(reminder.onlineUrl ? [`Join online: ${reminder.onlineUrl}`] : []),
+    "Have your QR codes ready at the entrance: open them from the button below, or use the PDF from your confirmation email.",
+    ...(reminder.hasAccount ? ["You can turn off event reminders in your CronTicket account settings."] : []),
+  ];
+  return {
+    to: reminder.to,
+    subject: `Reminder: ${reminder.eventTitle}`,
+    html: layout("See you soon", lines, { label: "View your tickets", url: reminder.orderUrl }),
+    text: text(lines, reminder.orderUrl),
+  };
+}

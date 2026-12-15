@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, lt } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 import * as schema from "@/db/schema";
@@ -89,4 +89,29 @@ export async function sendOrderConfirmation(db: Db, deps: ConfirmationDeps, orde
       .where(eq(orders.id, orderId))
       .catch((releaseError: unknown) => logger.error("Couldn't release a confirmation claim", { orderId, error: String(releaseError) }));
   }
+}
+
+// How far back the nightly retry looks, and how long it leaves a fresh order to its first send.
+const RETRY_WINDOW_MS = 7 * 24 * 60 * 60_000;
+const FIRST_SEND_MS = 10 * 60_000;
+
+// The nightly `resend-confirmations` cron: paid orders whose email failed (the claim was released)
+// and that nothing has confirmed again since, such as one paid only by webhook. A week back at
+// most, 50 a night, oldest first.
+export async function resendUnsentConfirmations(db: Db, deps: ConfirmationDeps, now: Date): Promise<number> {
+  const unsent = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.status, "paid"),
+        isNull(orders.confirmationSentAt),
+        gt(orders.paidAt, new Date(now.getTime() - RETRY_WINDOW_MS)),
+        lt(orders.paidAt, new Date(now.getTime() - FIRST_SEND_MS)),
+      ),
+    )
+    .orderBy(asc(orders.paidAt))
+    .limit(50);
+  for (const order of unsent) await sendOrderConfirmation(db, deps, order.id, now);
+  return unsent.length;
 }
