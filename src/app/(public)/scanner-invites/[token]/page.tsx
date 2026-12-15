@@ -22,7 +22,7 @@ export const metadata: Metadata = { title: "Scanner invitation", robots: { index
 
 export default function ScannerInvitePage(props: PageProps<"/scanner-invites/[token]">) {
   return (
-    <div className="mx-auto w-full max-w-xl px-4 py-16 sm:px-6 sm:py-24">
+    <div className="mx-auto w-full max-w-xl px-4 py-16 sm:px-6">
       <Suspense fallback={<PageSkeleton />}>
         <Invite params={props.params} />
       </Suspense>
@@ -41,8 +41,8 @@ async function Invite({ params }: Pick<PageProps<"/scanner-invites/[token]">, "p
 
   const { event } = invite;
   const details = (
-    <div className="panel flex flex-col gap-1 p-5 text-left">
-      <p className="font-semibold">{event.title}</p>
+    <div className="flex flex-col gap-1 rounded-xl bg-card p-5 text-left ring-1 ring-foreground/10">
+      <p className="font-bold">{event.title}</p>
       <p className="text-sm text-muted-foreground">{formatEventRange(event.startsAt, event.endsAt, event.timezone)}</p>
     </div>
   );
@@ -108,10 +108,8 @@ async function Invite({ params }: Pick<PageProps<"/scanner-invites/[token]">, "p
 function Shell({ title, details, children }: { title: string; details: ReactNode; children: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-5 text-center">
-      <span className="flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
-        <ScanLineIcon className="size-7" aria-hidden />
-      </span>
-      <h1 className="display text-4xl sm:text-5xl">{title}</h1>
+      <ScanLineIcon className="size-10 text-primary" aria-hidden />
+      <h1 className="text-3xl font-bold">{title}</h1>
       <div className="w-full">{details}</div>
       {children}
     </div>

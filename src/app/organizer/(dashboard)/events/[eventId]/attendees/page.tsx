@@ -1,11 +1,10 @@
-import { ArrowLeftIcon, DownloadIcon, GiftIcon, UsersIcon } from "lucide-react";
+import { ArrowLeftIcon, DownloadIcon, GiftIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
-import { EmptyState } from "@/components/shared/empty-state";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,7 +67,7 @@ async function Attendees({ params, searchParams }: Props) {
         {event.title}
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold text-balance sm:text-3xl">Attendees</h1>
+        <h1 className="text-3xl font-bold">Attendees</h1>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline">
             <a href={`/api/v1/organizer/events/${event.id}/attendees.csv${query({ ...filters, page: 1 })}`} download>
@@ -88,11 +87,11 @@ async function Attendees({ params, searchParams }: Props) {
       </div>
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border p-4 bg-card">
+        <div className="rounded-xl border p-4">
           <dt className="text-sm text-muted-foreground">Tickets</dt>
           <dd className="text-2xl font-semibold">{totals.tickets.toLocaleString("en-NG")}</dd>
         </div>
-        <div className="rounded-xl border p-4 bg-card">
+        <div className="rounded-xl border p-4">
           <dt className="text-sm text-muted-foreground">Checked in</dt>
           <dd className="text-2xl font-semibold">
             {totals.checkedIn.toLocaleString("en-NG")}
@@ -100,7 +99,7 @@ async function Attendees({ params, searchParams }: Props) {
           </dd>
         </div>
         {summary.map((tier) => (
-          <div key={tier.tierId} className="rounded-xl border p-4 bg-card">
+          <div key={tier.tierId} className="rounded-xl border p-4">
             <dt className="truncate text-sm text-muted-foreground">{tier.name}</dt>
             <dd className="text-2xl font-semibold">
               {tier.checkedIn.toLocaleString("en-NG")}
@@ -111,7 +110,7 @@ async function Attendees({ params, searchParams }: Props) {
         ))}
       </dl>
 
-      <form method="get" action={base} className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto] lg:items-end bg-card">
+      <form method="get" action={base} className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto] lg:items-end">
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           Search
           <Input name="q" type="search" defaultValue={filters.q} placeholder="Name, email, ticket code or order" />
@@ -155,15 +154,18 @@ async function Attendees({ params, searchParams }: Props) {
       </form>
 
       {list.rows.length === 0 ? (
-        <EmptyState icon={UsersIcon} title={filtered ? "No attendees match these filters" : "No attendees yet"}>
-          {filtered ? "Try a different search, or clear the filters." : "Tickets appear here as soon as they're bought or sent."}
-        </EmptyState>
+        <div className="rounded-xl border border-dashed px-6 py-12 text-center">
+          <p className="font-medium">{filtered ? "No attendees match these filters" : "No attendees yet"}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {filtered ? "Try a different search, or clear the filters." : "Tickets appear here as soon as they're bought or sent."}
+          </p>
+        </div>
       ) : (
         <>
           <p className="text-sm text-muted-foreground" aria-live="polite">
             {list.total.toLocaleString("en-NG")} {list.total === 1 ? "ticket" : "tickets"}
           </p>
-          <ul className="flex flex-col divide-y rounded-xl border bg-card overflow-hidden">
+          <ul className="flex flex-col divide-y rounded-xl border">
             {list.rows.map((row) => (
               <li key={row.id} className="grid gap-1 p-4 text-sm sm:grid-cols-[1fr_auto] sm:gap-4">
                 <div className="flex min-w-0 flex-col gap-0.5">

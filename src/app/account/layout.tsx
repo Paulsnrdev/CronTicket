@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 
 import { AreaGate } from "@/components/shared/area-gate";
-import { DashboardShell } from "@/components/shared/dashboard-shell";
 import { SiteHeader } from "@/components/shared/site-header";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { getDb } from "@/db";
@@ -23,17 +22,14 @@ export default function AccountLayout({ children }: LayoutProps<"/account">) {
   return (
     <div className="flex flex-1 flex-col">
       <SiteHeader />
-      <Suspense
-        fallback={
-          <div className="page-container py-10">
-            <PageSkeleton />
-          </div>
-        }
-      >
-        <AreaGate area="account">
-          <DashboardShell sidebar={<Nav />}>{children}</DashboardShell>
-        </AreaGate>
-      </Suspense>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
+        <Suspense fallback={<PageSkeleton />}>
+          <AreaGate area="account">
+            <Nav />
+            {children}
+          </AreaGate>
+        </Suspense>
+      </main>
     </div>
   );
 }

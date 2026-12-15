@@ -5,7 +5,6 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
-import { EmptyState } from "@/components/shared/empty-state";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { getDb } from "@/db";
 import { ColumnChart } from "@/features/analytics/components/column-chart";
@@ -94,7 +93,7 @@ async function Analytics({ params, searchParams }: Props) {
           <ArrowLeftIcon className="size-4" aria-hidden />
           {event.title}
         </Link>
-        <h1 className="text-2xl font-semibold text-balance sm:text-3xl">Analytics</h1>
+        <h1 className="text-3xl font-bold">Analytics</h1>
         <p className="text-sm text-muted-foreground">Paid orders only. Complimentary tickets are counted separately and carry no money.</p>
       </div>
 
@@ -127,7 +126,7 @@ async function Analytics({ params, searchParams }: Props) {
             </h2>
             <p className="text-sm text-muted-foreground">Gross ticket sales per day, on the event&apos;s clock.</p>
           </div>
-          <nav aria-label="Date range" className="flex gap-1 rounded-lg border bg-card p-1 text-sm">
+          <nav aria-label="Date range" className="flex gap-1 rounded-lg border p-1 text-sm">
             {RANGES.map((option) => (
               <Link
                 key={option}
@@ -141,7 +140,7 @@ async function Analytics({ params, searchParams }: Props) {
             ))}
           </nav>
         </div>
-        <div className="rounded-xl border p-4 pt-12 sm:p-6 sm:pt-12 bg-card">
+        <div className="rounded-xl border p-4 pt-12 sm:p-6 sm:pt-12">
           {sales.orders === 0 ? (
             <p className="py-12 text-center text-sm text-muted-foreground">No sales yet. They&apos;ll show here day by day.</p>
           ) : (
@@ -183,9 +182,9 @@ async function Analytics({ params, searchParams }: Props) {
           <p className="text-sm text-muted-foreground">Before order discounts.</p>
         </div>
         {tiers.length === 0 ? (
-          <EmptyState title="No ticket types yet." className="py-10" />
+          <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No ticket types yet.</p>
         ) : (
-          <ul className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6 bg-card">
+          <ul className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6">
             {tiers.map((tier) => (
               <li key={tier.tierId} className="grid gap-1 sm:grid-cols-[12rem_1fr] sm:items-center sm:gap-4">
                 <div className="text-sm">

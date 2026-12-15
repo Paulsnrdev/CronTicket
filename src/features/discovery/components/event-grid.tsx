@@ -3,7 +3,6 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 
 import type { EventCard as EventCardData } from "../data";
 import { EventCard } from "./event-card";
@@ -11,28 +10,10 @@ import { EventCard } from "./event-card";
 // `leadsPage` when the grid is the first thing on the page: its first picture then loads first.
 export function EventGrid({ events, columns = 4, leadsPage = false }: { events: EventCardData[]; columns?: 3 | 4; leadsPage?: boolean }) {
   return (
-    <ul
-      className={cn(
-        "grid gap-x-5 gap-y-10 sm:grid-cols-2",
-        columns === 3 ? "xl:grid-cols-3" : "lg:grid-cols-3 xl:grid-cols-4",
-      )}
-    >
+    <ul className={columns === 3 ? "grid gap-4 sm:grid-cols-2 xl:grid-cols-3" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-4"}>
       {events.map((event, i) => (
         <li key={event.id}>
           <EventCard event={event} priority={leadsPage && i === 0} />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-// A horizontal, swipeable row on phones that becomes a grid from tablet width.
-export function EventRail({ events }: { events: EventCardData[] }) {
-  return (
-    <ul className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:gap-y-10 sm:overflow-visible sm:px-0 lg:grid-cols-4">
-      {events.map((event) => (
-        <li key={event.id} className="w-[78%] shrink-0 snap-start sm:w-auto">
-          <EventCard event={event} />
         </li>
       ))}
     </ul>
@@ -54,37 +35,24 @@ export function EventSection({
 }) {
   if (events.length === 0) return null;
   return (
-    <section className="flex flex-col gap-8">
+    <section className="flex flex-col gap-4">
       <SectionHeading title={title} description={description} href={href} />
-      <EventRail events={events} />
+      <EventGrid events={events} />
     </section>
   );
 }
 
-// Editorial section title: display serif, a short standfirst, and a "See all" link on the right.
-export function SectionHeading({
-  title,
-  description,
-  href,
-  linkLabel = "See all",
-  className,
-}: {
-  title: ReactNode;
-  description?: ReactNode;
-  href?: string;
-  linkLabel?: string;
-  className?: string;
-}) {
+export function SectionHeading({ title, description, href }: { title: string; description?: ReactNode; href?: string }) {
   return (
-    <div className={cn("flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-t border-foreground/80 pt-5", className)}>
-      <div className="flex max-w-2xl flex-col gap-2">
-        <h2 className="display text-4xl sm:text-5xl">{title}</h2>
-        {description && <p className="text-pretty text-muted-foreground">{description}</p>}
+    <div className="flex flex-wrap items-end justify-between gap-2">
+      <div>
+        <h2 className="text-2xl font-bold">{title}</h2>
+        {description && <p className="mt-1 text-muted-foreground">{description}</p>}
       </div>
       {href && (
-        <Link href={href} className="group/link flex items-center gap-1.5 text-sm font-medium hover:text-primary">
-          {linkLabel}
-          <ArrowRightIcon className="size-4 transition-transform group-hover/link:translate-x-0.5" aria-hidden />
+        <Link href={href} className="flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+          See all
+          <ArrowRightIcon className="size-4" aria-hidden />
         </Link>
       )}
     </div>
@@ -93,13 +61,11 @@ export function SectionHeading({
 
 export function EventGridSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <div className="flex flex-col gap-8" aria-busy="true" aria-label="Loading events">
-      <div className="flex flex-col gap-3 border-t border-foreground/10 pt-5">
-        <Skeleton className="h-10 w-64" />
-      </div>
-      <div className="grid gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading events">
+      <Skeleton className="h-8 w-56" />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {Array.from({ length: count }, (_, i) => (
-          <div key={i} className={cn("flex flex-col gap-3", i > 0 && "hidden sm:flex")}>
+          <div key={i} className="flex flex-col gap-3">
             <Skeleton className="aspect-video w-full" />
             <Skeleton className="h-4 w-1/2" />
             <Skeleton className="h-5 w-4/5" />

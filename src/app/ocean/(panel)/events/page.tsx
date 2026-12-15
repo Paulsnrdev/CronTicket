@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { EmptyState } from "@/components/shared/empty-state";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,7 +39,7 @@ async function Events({ searchParams }: Pick<PageProps<"/ocean/events">, "search
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold text-balance sm:text-3xl">{queue ? "Events to review" : "Events"}</h1>
+        <h1 className="text-3xl font-bold">{queue ? "Events to review" : "Events"}</h1>
         {queue && <p className="mt-1 text-sm text-muted-foreground">Oldest submission first.</p>}
       </div>
 
@@ -65,9 +64,11 @@ async function Events({ searchParams }: Pick<PageProps<"/ocean/events">, "search
       </form>
 
       {events.length === 0 ? (
-        <EmptyState title={queue ? "Nothing waiting for review" : "No events match"} className="py-10" />
+        <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
+          {queue ? "Nothing waiting for review." : "No events match."}
+        </p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-xl border bg-card overflow-hidden">
+        <ul className="flex flex-col divide-y rounded-xl border">
           {events.map((event) => (
             <li key={event.id}>
               <Link href={`/ocean/events/${event.id}`} className="flex flex-wrap items-center justify-between gap-3 p-4 hover:bg-muted">

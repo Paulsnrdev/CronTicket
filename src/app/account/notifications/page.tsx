@@ -3,8 +3,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { EmptyState } from "@/components/shared/empty-state";
-import { PageHeader } from "@/components/shared/page-header";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
@@ -32,31 +30,32 @@ async function Notifications() {
   const unread = items.filter((item) => !item.readAt).length;
 
   return (
-    <div className="flex max-w-3xl flex-col gap-8">
-      <PageHeader
-        title="Notifications"
-        description={unread > 0 ? `${unread} unread` : "You're all caught up."}
-        actions={
-          unread > 0 && (
-            <form action={markAllReadAction}>
-              <Button type="submit" variant="outline" size="sm">
-                Mark all as read
-              </Button>
-            </form>
-          )
-        }
-      />
+    <div className="flex max-w-2xl flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-3xl font-bold">Notifications</h1>
+        {unread > 0 && (
+          <form action={markAllReadAction}>
+            <Button type="submit" variant="outline" size="sm">
+              Mark all as read
+            </Button>
+          </form>
+        )}
+      </div>
 
       {items.length === 0 ? (
-        <EmptyState icon={BellIcon} title="No notifications yet">
-          We&apos;ll let you know here when your tickets are ready or someone sends you one. Choose what you get in{" "}
-          <Link href="/account/settings" className="font-medium text-foreground underline underline-offset-4">
-            Settings
-          </Link>
-          .
-        </EmptyState>
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-12 text-center">
+          <BellIcon className="size-8 text-muted-foreground" aria-hidden />
+          <p className="font-medium">No notifications yet</p>
+          <p className="text-sm text-muted-foreground">
+            We&apos;ll let you know here when your tickets are ready or someone sends you one. Choose what you get in{" "}
+            <Link href="/account/settings" className="font-medium text-foreground underline underline-offset-4">
+              Settings
+            </Link>
+            .
+          </p>
+        </div>
       ) : (
-        <ul className="panel flex flex-col divide-y overflow-hidden">
+        <ul className="flex flex-col divide-y rounded-xl border">
           {items.map((item) => {
             const content = (
               <>
@@ -82,13 +81,13 @@ async function Notifications() {
                   // A form, not a link: opening it also marks it read.
                   <form action={openNotificationAction}>
                     <input type="hidden" name="notificationId" value={item.id} />
-                    <button type="submit" className="flex w-full items-start gap-3 px-5 py-4 text-left hover:bg-muted/50">
+                    <button type="submit" className="flex w-full items-start gap-3 px-4 py-4 text-left hover:bg-muted/50">
                       {content}
                       <ChevronRightIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
                     </button>
                   </form>
                 ) : (
-                  <div className="flex items-start gap-3 px-5 py-4">{content}</div>
+                  <div className="flex items-start gap-3 px-4 py-4">{content}</div>
                 )}
               </li>
             );

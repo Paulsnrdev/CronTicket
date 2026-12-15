@@ -3,7 +3,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { EmptyState } from "@/components/shared/empty-state";
 import { ActionButton } from "@/components/shared/action-button";
 import { NoteForm } from "@/components/shared/note-form";
 import { PageSkeleton } from "@/components/shared/skeletons";
@@ -30,7 +29,7 @@ async function Images() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold text-balance sm:text-3xl">Images</h1>
+        <h1 className="text-3xl font-bold">Images</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           New logos, and new banners for live events, wait here. Look for fake payment details, phone numbers or links to pay
           outside CronTicket, and anything that doesn&apos;t belong to the organizer. Until you approve, buyers keep seeing the
@@ -38,9 +37,9 @@ async function Images() {
         </p>
       </div>
       {images.length === 0 ? (
-        <EmptyState title="No images waiting." className="py-10" />
+        <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No images waiting.</p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-xl border bg-card overflow-hidden">
+        <ul className="flex flex-col divide-y rounded-xl border">
           {images.map((image) => (
             <li key={`${image.kind}-${image.targetId}`} className="flex flex-col gap-4 p-4">
               <div className="flex flex-col gap-0.5">

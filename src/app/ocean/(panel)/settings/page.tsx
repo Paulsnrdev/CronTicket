@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { EmptyState } from "@/components/shared/empty-state";
 import { ActionButton } from "@/components/shared/action-button";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { getDb } from "@/db";
@@ -36,7 +35,7 @@ async function Settings() {
 
   return (
     <div className="flex flex-col gap-10">
-      <h1 className="text-2xl font-semibold text-balance sm:text-3xl">Platform settings</h1>
+      <h1 className="text-3xl font-bold">Platform settings</h1>
 
       <section aria-labelledby="fees" className="flex flex-col gap-4">
         <div>
@@ -74,7 +73,7 @@ async function Settings() {
             in it keep it. Renaming keeps its link.
           </p>
         </div>
-        <ul className="flex flex-col divide-y rounded-xl border bg-card overflow-hidden">
+        <ul className="flex flex-col divide-y rounded-xl border">
           {categories.map((category, index) => (
             <li key={category.id} className="flex flex-col gap-3 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -112,7 +111,7 @@ async function Settings() {
             </li>
           ))}
         </ul>
-        <div className="rounded-xl border p-4 bg-card">
+        <div className="rounded-xl border p-4">
           <h3 className="mb-3 font-semibold">Add a category</h3>
           <CategoryForm action={addCategoryAction} submitLabel="Add category" success="Category added." />
         </div>
@@ -132,9 +131,9 @@ async function Settings() {
           </p>
         </div>
         {featured.length === 0 ? (
-          <EmptyState title="No events are featured." className="py-10" />
+          <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No events are featured.</p>
         ) : (
-          <ul className="flex flex-col divide-y rounded-xl border bg-card overflow-hidden">
+          <ul className="flex flex-col divide-y rounded-xl border">
             {featured.map((event) => (
               <li key={event.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
                 <span className="flex flex-col gap-0.5">

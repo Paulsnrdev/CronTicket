@@ -60,26 +60,23 @@ async function EventDetails({ params }: Pick<PageProps<"/events/[slug]">, "param
       <ViewBeacon eventId={event.id} />
 
       {/* Bottom padding keeps the footer clear of the mobile ticket bar. */}
-      <div className="pb-24 lg:pb-0">
+      <div className="mx-auto w-full max-w-6xl px-4 py-6 pb-28 sm:px-6 lg:pb-10">
         <EventView event={event} url={url} />
 
-        <div className="page-container mt-10">
+        <div className="mt-16">
           <Suspense fallback={<EventGridSkeleton />}>
             <RelatedEvents event={event} />
           </Suspense>
         </div>
       </div>
 
-      {/* Phones: the ticket list is below the details, so keep a way to it on screen. */}
+      {/* Phones: the ticket list is far down the page, so keep a way to it on screen. */}
       {upcoming && event.tiers.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-12px_rgb(22_20_15/0.25)] lg:hidden">
-          <div className="flex items-center justify-between gap-4">
-            <span className="flex min-w-0 flex-col">
-              <span className="text-xs text-muted-foreground">Tickets</span>
-              <span className="truncate font-semibold">{price ?? "See options"}</span>
-            </span>
-            <Button asChild size="lg">
-              <a href="#tickets">Get tickets</a>
+        <div className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/95 px-4 py-3 backdrop-blur lg:hidden">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
+            <span className="font-semibold">{price}</span>
+            <Button asChild size="lg" className="h-11 px-6">
+              <a href="#tickets">See tickets</a>
             </Button>
           </div>
         </div>
@@ -95,26 +92,16 @@ async function RelatedEvents({ event }: { event: PublicEvent }) {
 
 function EventSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading event">
-      <div className="dark">
-        <div className="page-container grid gap-8 py-8 sm:py-12 lg:grid-cols-2 lg:gap-12 lg:py-16">
-          <Skeleton className="aspect-video w-full bg-foreground/10 lg:order-2" />
-          <div className="flex flex-col gap-5">
-            <Skeleton className="h-4 w-32 bg-foreground/10" />
-            <Skeleton className="h-16 w-4/5 bg-foreground/10" />
-            <Skeleton className="h-6 w-full bg-foreground/10" />
-            <Skeleton className="h-24 w-full bg-foreground/10" />
-          </div>
+    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6" aria-busy="true" aria-label="Loading event">
+      <Skeleton className="aspect-video w-full rounded-2xl sm:aspect-21/9" />
+      <div className="mt-8 grid gap-10 lg:grid-cols-3">
+        <div className="flex flex-col gap-4 lg:col-span-2">
+          <Skeleton className="h-6 w-32" />
+          <Skeleton className="h-12 w-4/5" />
+          <Skeleton className="h-6 w-full" />
+          <Skeleton className="h-6 w-2/3" />
         </div>
-      </div>
-      <div className="page-container grid gap-10 py-14 lg:grid-cols-12">
-        <div className="flex flex-col gap-4 lg:col-span-7">
-          <Skeleton className="h-10 w-64" />
-          <Skeleton className="h-5 w-full" />
-          <Skeleton className="h-5 w-11/12" />
-          <Skeleton className="h-5 w-2/3" />
-        </div>
-        <Skeleton className="h-80 lg:col-span-5 lg:col-start-8" />
+        <Skeleton className="h-72" />
       </div>
     </div>
   );

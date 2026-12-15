@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { useForm, useWatch, type UseFormReturn } from "react-hook-form";
@@ -104,60 +103,37 @@ export function EventDetailsForm({ categories, feeSettings, defaultValues, event
 
   return (
     <form method="post" onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex flex-col gap-6">
-      <div id="wizard-steps" className="flex scroll-mt-24 flex-col gap-4">
-        {/* Progress through the steps, so the organizer sees how far they are at a glance. */}
-        <div className="h-1 overflow-hidden rounded-full bg-foreground/10" aria-hidden>
-          <div
-            className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
-            style={{ width: `${((step + 1) / DETAILS_STEPS.length) * 100}%` }}
-          />
-        </div>
-        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Steps">
-          {DETAILS_STEPS.map((s, index) => (
-            <li key={s.title}>
-              <button
-                type="button"
-                onClick={() => goTo(index)}
-                disabled={index > reached}
-                aria-current={index === step ? "step" : undefined}
-                className={cn(
-                  "flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm transition-colors disabled:opacity-45",
-                  index === step ? "font-semibold" : "text-muted-foreground enabled:hover:text-foreground",
-                )}
-              >
-                <span
-                  className={cn(
-                    "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
-                    index === step
-                      ? "bg-primary text-primary-foreground"
-                      : index < reached || index < step
-                        ? "bg-foreground text-background"
-                        : "border border-foreground/20",
-                  )}
-                >
-                  {index < step ? <CheckIcon className="size-3.5" aria-label="Done" /> : index + 1}
-                </span>
-                {s.title}
-              </button>
-            </li>
-          ))}
-        </ol>
-      </div>
+      <ol id="wizard-steps" className="grid scroll-mt-4 grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Steps">
+        {DETAILS_STEPS.map((s, index) => (
+          <li key={s.title}>
+            <button
+              type="button"
+              onClick={() => goTo(index)}
+              disabled={index > reached}
+              aria-current={index === step ? "step" : undefined}
+              className={cn(
+                "flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm disabled:opacity-50",
+                index === step ? "border-primary bg-primary/5 font-semibold" : "hover:bg-muted/50",
+              )}
+            >
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs">{index + 1}</span>
+              {s.title}
+            </button>
+          </li>
+        ))}
+      </ol>
 
       <FormAlert message={error} />
 
-      <div className="panel p-5 sm:p-8">
-        <p className="eyebrow mb-2 text-muted-foreground">
-          Step {step + 1} of {DETAILS_STEPS.length}
-        </p>
-        <h2 className="mb-8 text-2xl font-semibold">{DETAILS_STEPS[step].title}</h2>
+      <div className="rounded-xl border p-4 sm:p-6">
+        <h2 className="mb-6 text-xl font-semibold">{DETAILS_STEPS[step].title}</h2>
         {step === 0 && <BasicsStep form={form} categories={categories} />}
         {step === 1 && (locked ? <LockedDate values={defaultValues} /> : <DateStep form={form} />)}
         {step === 2 && <LocationStep form={form} locked={locked} />}
         {step === 3 && (locked ? <LockedPolicies values={defaultValues} /> : <PoliciesStep form={form} feeSettings={feeSettings} />)}
       </div>
 
-      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t bg-background px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Button type="button" variant="outline" onClick={() => goTo(step - 1)} disabled={step === 0}>
           Back
         </Button>

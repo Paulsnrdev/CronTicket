@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { EmptyState } from "@/components/shared/empty-state";
 import { ActionButton } from "@/components/shared/action-button";
 import { NoteForm } from "@/components/shared/note-form";
 import { PageSkeleton } from "@/components/shared/skeletons";
@@ -44,7 +43,7 @@ async function Refunds({ searchParams }: Pick<PageProps<"/ocean/refunds">, "sear
   return (
     <div className="flex flex-col gap-8">
       <div>
-        <h1 className="text-2xl font-semibold text-balance sm:text-3xl">Refunds</h1>
+        <h1 className="text-3xl font-bold">Refunds</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           A refund returns the ticket price; fees are kept. The tickets stop working at once, and the organizer&apos;s share
           leaves their balance when Paystack confirms.
@@ -73,9 +72,9 @@ async function Refunds({ searchParams }: Pick<PageProps<"/ocean/refunds">, "sear
           Buyer requests
         </h2>
         {requests.length === 0 ? (
-          <EmptyState title="No requests waiting." className="py-10" />
+          <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No requests waiting.</p>
         ) : (
-          <ul className="flex flex-col divide-y rounded-xl border bg-card overflow-hidden">
+          <ul className="flex flex-col divide-y rounded-xl border">
             {requests.map((request) => (
               <li key={request.id} className="flex flex-col gap-3 p-4">
                 <div className="flex flex-col gap-0.5">
@@ -123,9 +122,9 @@ async function Refunds({ searchParams }: Pick<PageProps<"/ocean/refunds">, "sear
           Recent refunds
         </h2>
         {refunds.length === 0 ? (
-          <EmptyState title="No refunds yet." className="py-10" />
+          <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No refunds yet.</p>
         ) : (
-          <ul className="flex flex-col divide-y rounded-xl border bg-card overflow-hidden">
+          <ul className="flex flex-col divide-y rounded-xl border">
             {refunds.map((refund) => (
               <li key={refund.id} className="flex flex-col gap-2 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -168,7 +167,7 @@ function OrderToRefund({ order }: { order: NonNullable<Awaited<ReturnType<typeof
   const refundable = order.status === "paid" && !order.isComplimentary;
 
   return (
-    <div className="flex flex-col gap-4 rounded-xl border p-4 bg-card">
+    <div className="flex flex-col gap-4 rounded-xl border p-4">
       <div className="flex flex-col gap-0.5 text-sm">
         <span className="text-base font-semibold">{order.event.title}</span>
         <span>

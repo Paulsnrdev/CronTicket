@@ -2,9 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { EmptyState } from "@/components/shared/empty-state";
 import { PageSkeleton } from "@/components/shared/skeletons";
-import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -42,7 +40,7 @@ async function Users({ searchParams }: Pick<PageProps<"/ocean/users">, "searchPa
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold text-balance sm:text-3xl">Users</h1>
+      <h1 className="text-3xl font-bold">Users</h1>
 
       <form method="get" className="flex flex-wrap items-end gap-3" role="search">
         <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm font-medium">
@@ -58,19 +56,19 @@ async function Users({ searchParams }: Pick<PageProps<"/ocean/users">, "searchPa
             <option value="admin">Admins</option>
           </NativeSelect>
         </label>
-        <label className="flex h-10 items-center gap-2 text-sm font-medium">
-          <input type="checkbox" name="suspended" value="1" defaultChecked={filters.suspended} className="size-4 accent-primary" />
+        <label className="flex h-9 items-center gap-2 text-sm font-medium">
+          <input type="checkbox" name="suspended" value="1" defaultChecked={filters.suspended} className="size-4" />
           Suspended only
         </label>
         <Button type="submit">Search</Button>
       </form>
 
       {users.length === 0 ? (
-        <EmptyState title="No users match." className="py-10" />
+        <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No users match.</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border bg-card">
+        <div className="overflow-x-auto rounded-xl border">
           <table className="w-full text-left text-sm">
-            <thead className="border-b bg-muted/50 text-xs text-muted-foreground">
+            <thead className="bg-muted">
               <tr>
                 <th scope="col" className="px-4 py-2 font-medium">Name</th>
                 <th scope="col" className="px-4 py-2 font-medium">Email</th>
@@ -80,16 +78,12 @@ async function Users({ searchParams }: Pick<PageProps<"/ocean/users">, "searchPa
             </thead>
             <tbody>
               {users.map((user) => (
-                <tr key={user.id} className="border-t hover:bg-muted/40">
+                <tr key={user.id} className="border-t">
                   <td className="px-4 py-2">
                     <Link href={`/ocean/users/${user.id}`} className="font-medium underline-offset-4 hover:underline">
                       {user.name}
                     </Link>
-                    {user.banned && (
-                      <StatusBadge tone="destructive" className="ml-2">
-                        Suspended
-                      </StatusBadge>
-                    )}
+                    {user.banned && <span className="ml-2 text-xs font-semibold text-destructive">Suspended</span>}
                   </td>
                   <td className="px-4 py-2 break-all">
                     {user.email}

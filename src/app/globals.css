@@ -13,12 +13,9 @@
   --color-vip-foreground: var(--vip-foreground);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
-  --color-warning: var(--warning);
-  --color-warning-foreground: var(--warning-foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-geist-sans);
-  --font-display: var(--font-instrument-serif);
+  --font-heading: var(--font-bricolage);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -36,7 +33,6 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -49,170 +45,116 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.5);
-  --radius-md: calc(var(--radius) * 0.75);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.25);
-  --radius-2xl: calc(var(--radius) * 1.5);
-  --radius-3xl: calc(var(--radius) * 2);
-  --radius-4xl: calc(var(--radius) * 2.5);
-  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --default-transition-duration: 150ms;
-  --default-transition-timing-function: var(--ease-out);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 /*
- * CronTicket editorial palette: warm paper and ink, one Electric Cobalt accent, obsidian dark islands.
- * Every text/background pair below meets WCAG AA (4.5:1) for normal text; input borders meet 3:1.
- * A section with the `dark` class re-resolves these tokens, so its children need no dark: variants.
+ * CronTicket "Obsidian + Electric Cobalt" palette.
+ * Every text/background pair below meets WCAG AA (4.5:1) for normal text, except
+ * white on --success (3.3:1), which is for large text only (the /scan result screen).
  */
 :root {
-  --background: #f5f3ee; /* Paper */
-  --foreground: #16140f; /* Ink, 16.6:1 */
+  --background: #f8fafc; /* Cool Ice White */
+  --foreground: #0f172a; /* Midnight Ink, 17.1:1 */
   --card: #ffffff;
-  --card-foreground: #16140f;
+  --card-foreground: #0f172a;
   --popover: #ffffff;
-  --popover-foreground: #16140f;
-  --primary: #2b45e8; /* Electric Cobalt; white text 6.7:1, as text on paper 6.1:1 */
+  --popover-foreground: #0f172a;
+  --primary: #2563eb; /* Electric Cobalt; white text 5.2:1 */
   --primary-foreground: #ffffff;
-  --secondary: #ebe8e1;
-  --secondary-foreground: #16140f;
-  --muted: #ebe8e1;
-  --muted-foreground: #67635b; /* 5.4:1 on paper, 4.9:1 on muted */
-  --accent: #ebe8e1;
-  --accent-foreground: #16140f;
-  --destructive: #b42318; /* white text 6.6:1, as text on paper 5.9:1 */
-  --destructive-foreground: #ffffff;
-  --border: #e0dcd3;
-  --input: #948e82; /* 3.2:1 on white */
-  --ring: #2b45e8;
-  --highlight: #22c3dc; /* Ice Cyan: Presale / Featured, ink text 8.7:1 */
-  --highlight-foreground: #16140f;
-  --vip: #e8b33a; /* Warm Gold: VIP / Table badges only, ink text 9.6:1 */
-  --vip-foreground: #16140f;
-  --success: #15803d; /* white text 5.0:1 */
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b; /* 4.6:1 on ice */
+  --accent: #f1f5f9;
+  --accent-foreground: #0f172a;
+  --destructive: #dc2626; /* Crimson; white text 4.8:1 */
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #2563eb;
+  --highlight: #06b6d4; /* Ice Cyan: Presale / Featured, ink text 7.4:1 */
+  --highlight-foreground: #0f172a;
+  --vip: #f59e0b; /* Warm Gold: VIP / Table badges only, ink text 8.3:1 */
+  --vip-foreground: #0f172a;
+  --success: #16a34a; /* Emerald: valid entry */
   --success-foreground: #ffffff;
-  --warning: #f0a31a; /* Amber: already used, wrong event; ink text 8.7:1 */
-  --warning-foreground: #16140f;
-  --chart-1: #2b45e8;
-  --chart-2: #22c3dc;
-  --chart-3: #e8b33a;
-  --chart-4: #67635b;
-  --chart-5: #16140f;
-  --radius: 0.5rem;
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.625rem;
   --sidebar: #ffffff;
-  --sidebar-foreground: #16140f;
-  --sidebar-primary: #2b45e8;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: #2563eb;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #ebe8e1;
-  --sidebar-accent-foreground: #16140f;
-  --sidebar-border: #e0dcd3;
-  --sidebar-ring: #2b45e8;
+  --sidebar-accent: #f1f5f9;
+  --sidebar-accent-foreground: #0f172a;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #2563eb;
 }
 
 .dark {
-  --background: #0d0d0f; /* Obsidian */
-  --foreground: #f3f1ec; /* 17.2:1 */
-  --card: #18181b;
-  --card-foreground: #f3f1ec;
-  --popover: #18181b;
-  --popover-foreground: #f3f1ec;
-  /* White on a lighter cobalt is under 4.5:1, so button text is obsidian (6.1:1). */
-  --primary: #7086ff;
-  --primary-foreground: #0d0d0f;
-  --secondary: #26262b;
-  --secondary-foreground: #f3f1ec;
-  --muted: #222226;
-  --muted-foreground: #a29e96; /* 7.3:1 on obsidian, 6.6:1 on card */
-  --accent: #26262b;
-  --accent-foreground: #f3f1ec;
-  --destructive: #f87167; /* 7.0:1 as text on obsidian */
-  --destructive-foreground: #0d0d0f;
-  --border: #2c2c31;
-  --input: #5d5a54;
-  --ring: #7086ff;
-  --highlight: #22c3dc;
-  --highlight-foreground: #16140f;
-  --vip: #e8b33a;
-  --vip-foreground: #16140f;
-  --success: #4ade80; /* 11:1 on obsidian; obsidian text on it */
-  --success-foreground: #0d0d0f;
-  --warning: #f0a31a;
-  --warning-foreground: #16140f;
-  --chart-1: #7086ff;
-  --chart-2: #22c3dc;
-  --chart-3: #e8b33a;
-  --chart-4: #a29e96;
-  --chart-5: #f3f1ec;
-  --sidebar: #131316;
-  --sidebar-foreground: #f3f1ec;
-  --sidebar-primary: #7086ff;
-  --sidebar-primary-foreground: #0d0d0f;
-  --sidebar-accent: #26262b;
-  --sidebar-accent-foreground: #f3f1ec;
-  --sidebar-border: #2c2c31;
-  --sidebar-ring: #7086ff;
+  --background: #07090e; /* Rich Obsidian */
+  --foreground: #f8fafc; /* Pure Snow, 19:1 */
+  --card: #111520; /* Elevated Surface */
+  --card-foreground: #f8fafc;
+  --popover: #111520;
+  --popover-foreground: #f8fafc;
+  /* Bright Action Blue. White text on it is only 3.7:1, so button text is obsidian (5.4:1). */
+  --primary: #3b82f6;
+  --primary-foreground: #07090e;
+  --secondary: #1e293b;
+  --secondary-foreground: #f8fafc;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8; /* Cool Slate, 7.1:1 on surface */
+  --accent: #1e293b;
+  --accent-foreground: #f8fafc;
+  /* Crimson is too dim as text on obsidian (4.1:1); red-500 reads at 5.3:1. */
+  --destructive: #ef4444;
+  --border: #1e293b;
+  --input: #1e293b;
+  --ring: #3b82f6;
+  --highlight: #06b6d4;
+  --highlight-foreground: #0f172a;
+  --vip: #f59e0b;
+  --vip-foreground: #0f172a;
+  --success: #16a34a;
+  --success-foreground: #ffffff;
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: #111520;
+  --sidebar-foreground: #f8fafc;
+  --sidebar-primary: #3b82f6;
+  --sidebar-primary-foreground: #07090e;
+  --sidebar-accent: #1e293b;
+  --sidebar-accent-foreground: #f8fafc;
+  --sidebar-border: #1e293b;
+  --sidebar-ring: #3b82f6;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  /* Islands set their own colours, so text inside them doesn't inherit the page's. */
-  body,
-  .dark {
+  body {
     @apply bg-background text-foreground;
   }
   html {
     @apply font-sans;
-    -webkit-tap-highlight-color: transparent;
   }
   h1,
   h2,
   h3 {
     @apply font-heading tracking-tight;
-  }
-  ::selection {
-    @apply bg-primary text-primary-foreground;
-  }
-}
-
-/* The page's content column. Every area uses it, so edges line up from header to footer. */
-@utility page-container {
-  @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
-}
-
-/* Small uppercase label above a heading or a figure. */
-@utility eyebrow {
-  @apply font-sans text-xs font-medium tracking-[0.14em] uppercase;
-}
-
-/* Editorial display type: Instrument Serif has one weight, so size and leading carry the hierarchy. */
-@utility display {
-  @apply font-display font-normal tracking-[-0.01em] text-balance;
-  line-height: 1.02;
-}
-
-/* A white content surface with a hairline edge: the one container style used across the app. */
-@utility panel {
-  @apply rounded-xl border bg-card text-card-foreground;
-}
-
-/* Horizontal scrollers (event rails, tab strips) without a visible scrollbar. */
-@utility no-scrollbar {
-  scrollbar-width: none;
-  &::-webkit-scrollbar {
-    display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
   }
 }

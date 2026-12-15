@@ -1,7 +1,6 @@
 import Link from "next/link";
 
 import { LogoMark } from "@/components/shared/logo-mark";
-import { ThemeToggle } from "@/components/shared/theme-toggle";
 
 const COLUMNS = [
   {
@@ -44,31 +43,27 @@ const LEGAL = [
   { label: "Refund policy", href: "/refund-policy" },
 ];
 
-// An obsidian band that closes every public page; the tagline is set large as the sign-off.
 export function SiteFooter() {
   return (
-    <footer className="dark mt-24">
-      <div className="page-container grid gap-12 py-16 lg:grid-cols-12 lg:py-20">
-        <div className="flex flex-col gap-6 lg:col-span-4">
-          <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+    <footer className="mt-16 border-t bg-card">
+      <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-3">
+        <div className="flex flex-col gap-3">
+          <Link href="/" className="flex items-center gap-2 font-heading text-lg font-bold">
             <LogoMark />
             CronTicket
           </Link>
-          <p className="display text-4xl sm:text-5xl">
-            Discover. Book. <em className="text-primary">Attend.</em>
-          </p>
           <p className="max-w-xs text-sm text-muted-foreground">
-            Concerts, parties, conferences and festivals across Nigeria. Your ticket in minutes.
+            Discover concerts, parties, conferences and festivals across Nigeria, and get your ticket in minutes.
           </p>
         </div>
-        <nav aria-label="Footer" className="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:col-span-8">
+        <nav aria-label="Footer" className="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:col-span-2">
           {COLUMNS.map((column) => (
             <div key={column.title}>
-              <h2 className="eyebrow text-muted-foreground">{column.title}</h2>
-              <ul className="mt-4 flex flex-col gap-2.5">
+              <h2 className="text-sm font-semibold">{column.title}</h2>
+              <ul className="mt-3 flex flex-col gap-2">
                 {column.links.map((link) => (
                   <li key={link.href}>
-                    <Link href={link.href} className="text-sm text-foreground/85 hover:text-primary">
+                    <Link href={link.href} className="text-sm text-muted-foreground hover:text-foreground">
                       {link.label}
                     </Link>
                   </li>
@@ -79,18 +74,15 @@ export function SiteFooter() {
         </nav>
       </div>
       <div className="border-t">
-        <div className="page-container flex flex-wrap items-center justify-between gap-4 py-6 text-xs text-muted-foreground">
-          <p>© CronTicket</p>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <nav aria-label="Legal" className="flex flex-wrap gap-x-5 gap-y-2">
-              {LEGAL.map((link) => (
-                <Link key={link.href} href={link.href} className="hover:text-foreground">
-                  {link.label}
-                </Link>
-              ))}
-            </nav>
-            <ThemeToggle />
-          </div>
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap justify-between gap-2 px-4 py-6 text-xs text-muted-foreground sm:px-6">
+          <p>CronTicket · Discover. Book. Attend.</p>
+          <nav aria-label="Legal" className="flex flex-wrap gap-x-4 gap-y-2">
+            {LEGAL.map((link) => (
+              <Link key={link.href} href={link.href} className="hover:text-foreground">
+                {link.label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </div>
     </footer>

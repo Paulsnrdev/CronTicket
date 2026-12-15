@@ -83,7 +83,7 @@ export function ImageUpload({ kind, eventId, currentUrl, pendingUrl, label, hint
         )}
       </div>
       {pendingUrl && (
-        <div className="flex max-w-xl flex-col gap-3 rounded-xl border border-dashed border-foreground/15 p-4">
+        <div className="flex max-w-xl flex-col gap-3 rounded-xl border border-dashed p-4">
           <p className="text-sm">
             <span className="font-semibold">Waiting for review.</span> We check new images before they go live. Your
             current {label.toLowerCase()} stays up until then.

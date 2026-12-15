@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { EmptyState } from "@/components/shared/empty-state";
 import { ActionButton } from "@/components/shared/action-button";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
@@ -48,7 +47,7 @@ async function Transactions({ searchParams }: Pick<PageProps<"/ocean/transaction
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold text-balance sm:text-3xl">Transactions</h1>
+        <h1 className="text-3xl font-bold">Transactions</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Every Paystack payment attempt. An order can have several: a buyer who retries gets a new one each time.
         </p>
@@ -69,7 +68,7 @@ async function Transactions({ searchParams }: Pick<PageProps<"/ocean/transaction
             key={key}
             href={link({ view: key as typeof filters.view })}
             aria-current={key === filters.view ? "page" : undefined}
-            className={cn("inline-flex h-9 items-center rounded-md border px-3.5 text-sm font-medium", key === filters.view ? "border-foreground bg-foreground text-background" : "bg-card hover:border-foreground/30")}
+            className={cn("rounded-full border px-3 py-1 text-sm", key === filters.view ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}
           >
             {label}
           </Link>
@@ -77,9 +76,9 @@ async function Transactions({ searchParams }: Pick<PageProps<"/ocean/transaction
       </nav>
 
       {transactions.length === 0 ? (
-        <EmptyState title="No transactions match." className="py-10" />
+        <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No transactions match.</p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-xl border bg-card overflow-hidden">
+        <ul className="flex flex-col divide-y rounded-xl border">
           {transactions.map((payment) => (
             <li key={payment.id} className="flex flex-col gap-2 p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">

@@ -44,16 +44,13 @@ export function TicketPanel({ event, preview = false, action }: { event: PublicE
   const closed = preview || event.badges.includes("cancelled") || event.badges.includes("ended");
 
   return (
-    <section id="tickets" aria-labelledby="tickets-heading" className="panel scroll-mt-24 overflow-hidden shadow-[0_24px_48px_-32px_rgb(22_20_15/0.35)]">
-      <div className="flex items-baseline justify-between gap-4 border-b px-5 py-4 sm:px-6">
-        <h2 id="tickets-heading" className="text-lg font-semibold">
-          Tickets
-        </h2>
-        {!closed && event.tiers.length > 0 && <p className="text-xs text-muted-foreground">Prices in naira</p>}
-      </div>
+    <section id="tickets" aria-labelledby="tickets-heading" className="scroll-mt-20 rounded-xl bg-card p-5 ring-1 ring-foreground/10">
+      <h2 id="tickets-heading" className="text-xl font-bold">
+        Tickets
+      </h2>
 
       {event.tiers.length === 0 ? (
-        <p className="px-5 py-6 text-sm text-muted-foreground sm:px-6">Tickets for this event haven&apos;t been released yet.</p>
+        <p className="mt-3 text-sm text-muted-foreground">Tickets for this event haven&apos;t been released yet.</p>
       ) : closed ? (
         <TicketPicker eventId={event.id} currency={event.currency} tiers={pickerTiers(event)} state="closed" />
       ) : (

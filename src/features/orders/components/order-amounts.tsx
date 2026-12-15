@@ -18,14 +18,14 @@ export function OrderAmounts({ order }: { order: Amounts }) {
   const processing = order.buyerFeeMinor - serviceFee;
 
   return (
-    <dl className="flex flex-col gap-2.5 text-sm tabular-nums [&_dt]:text-muted-foreground">
+    <dl className="flex flex-col gap-2 text-sm">
       <Row label="Tickets" value={money(order.subtotalMinor)} />
       {order.discountMinor > 0 && <Row label="Discount" value={`−${money(order.discountMinor)}`} />}
       {serviceFee > 0 && <Row label="Service fee" value={money(serviceFee)} />}
       {processing > 0 && <Row label="Payment processing" value={money(processing)} />}
-      <div className="mt-1 flex items-baseline justify-between border-t pt-3">
-        <dt className="font-semibold text-foreground!">Total paid</dt>
-        <dd className="text-lg font-semibold">{order.totalMinor === 0 ? "Free" : money(order.totalMinor)}</dd>
+      <div className="flex justify-between border-t pt-2 text-base font-bold">
+        <dt>Total</dt>
+        <dd>{order.totalMinor === 0 ? "Free" : money(order.totalMinor)}</dd>
       </div>
     </dl>
   );

@@ -1,6 +1,17 @@
 "use client";
 
-import { LogOutIcon, MenuIcon, SearchIcon } from "lucide-react";
+import {
+  BellIcon,
+  LayoutDashboardIcon,
+  LogOutIcon,
+  MenuIcon,
+  ReceiptTextIcon,
+  SearchIcon,
+  SettingsIcon,
+  ShieldIcon,
+  TicketIcon,
+  type LucideIcon,
+} from "lucide-react";
 import Form from "next/form";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
@@ -9,13 +20,33 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetClose, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useSignOut } from "@/features/auth/components/sign-out-button";
+import type { Role } from "@/server/access";
 
-import { accountLinks, initials, type HeaderUser } from "./header-menus";
 import { ThemeToggle } from "./theme-toggle";
 
+export type HeaderUser = { name: string; email: string; role: Role; unread: number };
 type MenuLink = { href: string; label: string };
 
-// Phones and small tablets: everything the desktop header offers, in a sheet from the right.
+function accountLinks(user: HeaderUser): (MenuLink & { icon: LucideIcon })[] {
+  return [
+    { href: "/account/tickets", label: "My tickets", icon: TicketIcon },
+    { href: "/account/orders", label: "Orders", icon: ReceiptTextIcon },
+    { href: "/account/notifications", label: user.unread > 0 ? `Notifications (${user.unread})` : "Notifications", icon: BellIcon },
+    { href: "/account/settings", label: "Settings", icon: SettingsIcon },
+    ...(user.role === "organizer" ? [{ href: "/organizer", label: "Organizer dashboard", icon: LayoutDashboardIcon }] : []),
+    ...(user.role === "admin" ? [{ href: "/ocean", label: "Admin", icon: ShieldIcon }] : []),
+  ];
+}
+
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase())
+    .join("");
+}
+
+// Phones: everything the header offers on larger screens, plus discovery links, in a sheet from the right.
 // Every link closes it (SheetClose); so does searching.
 export function MobileNav({
   user,
@@ -34,7 +65,7 @@ export function MobileNav({
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Open menu">
+        <Button variant="ghost" size="icon" className="size-10" aria-label="Open menu">
           <MenuIcon className="size-5" aria-hidden />
         </Button>
       </SheetTrigger>
@@ -70,10 +101,10 @@ export function MobileNav({
             </Section>
           ) : (
             <div className="grid grid-cols-2 gap-3">
-              <Button asChild variant="outline" size="lg">
+              <Button asChild variant="outline" size="lg" className="h-12">
                 <Link href="/login">Sign in</Link>
               </Button>
-              <Button asChild variant="ink" size="lg">
+              <Button asChild size="lg" className="h-12 bg-foreground text-background hover:bg-foreground/85">
                 <Link href="/register">Create account</Link>
               </Button>
             </div>
@@ -121,7 +152,7 @@ export function MobileNav({
           </div>
 
           {user && (
-            <Button variant="outline" size="lg" disabled={pending} onClick={() => void signOut()}>
+            <Button variant="outline" size="lg" className="h-12" disabled={pending} onClick={() => void signOut()}>
               <LogOutIcon aria-hidden />
               {pending ? "Signing out…" : "Sign out"}
             </Button>
@@ -135,7 +166,7 @@ export function MobileNav({
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col">
-      <h2 className="eyebrow mb-2 text-muted-foreground">{title}</h2>
+      <h2 className="mb-2 text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase">{title}</h2>
       {children}
     </section>
   );

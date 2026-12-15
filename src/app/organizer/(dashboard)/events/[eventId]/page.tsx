@@ -7,7 +7,6 @@ import { z } from "zod";
 
 import { ActionButton } from "@/components/shared/action-button";
 import { PageSkeleton } from "@/components/shared/skeletons";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { REFUND_POLICIES } from "@/features/checkout/refund-policy";
@@ -59,13 +58,12 @@ async function Event({ params }: Pick<PageProps<"/organizer/events/[eventId]">, 
       </Link>
       <div className="flex flex-col gap-2">
         <EventStatusBadge status={event.status} />
-        <h1 className="text-2xl font-semibold text-balance sm:text-3xl">{event.title}</h1>
+        <h1 className="text-3xl font-bold">{event.title}</h1>
         <p className="text-sm text-muted-foreground">{EVENT_STATUS[event.status].detail}</p>
         {event.reviewNote && (event.status === "rejected" || event.status === "suspended") && (
-          <Alert variant="destructive" role="note" className="mt-2">
-            <AlertTitle>Note from CronTicket</AlertTitle>
-            <AlertDescription>{event.reviewNote}</AlertDescription>
-          </Alert>
+          <p role="note" className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm">
+            <span className="font-semibold">Note from CronTicket:</span> {event.reviewNote}
+          </p>
         )}
       </div>
 
@@ -121,7 +119,7 @@ async function Event({ params }: Pick<PageProps<"/organizer/events/[eventId]">, 
         )}
       </div>
 
-      <section className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6 bg-card">
+      <section className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6">
         <div className="flex items-center justify-between gap-4">
           <h2 className="text-xl font-semibold">Details</h2>
           {editable && (
@@ -162,7 +160,7 @@ async function Event({ params }: Pick<PageProps<"/organizer/events/[eventId]">, 
         </dl>
       </section>
 
-      <section className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6 bg-card">
+      <section className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6">
         <div className="flex items-center justify-between gap-4">
           <h2 className="text-xl font-semibold">Tickets</h2>
           <Button asChild variant="outline" size="sm">
@@ -190,7 +188,7 @@ async function Event({ params }: Pick<PageProps<"/organizer/events/[eventId]">, 
         )}
       </section>
 
-      <section className="flex items-center justify-between gap-4 rounded-xl border p-4 sm:p-6 bg-card">
+      <section className="flex items-center justify-between gap-4 rounded-xl border p-4 sm:p-6">
         <div>
           <h2 className="text-xl font-semibold">Promo codes</h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -206,7 +204,7 @@ async function Event({ params }: Pick<PageProps<"/organizer/events/[eventId]">, 
       </section>
 
       {event.status !== "cancelled" && (
-        <section className="flex items-center justify-between gap-4 rounded-xl border p-4 sm:p-6 bg-card">
+        <section className="flex items-center justify-between gap-4 rounded-xl border p-4 sm:p-6">
           <div>
             <h2 className="text-xl font-semibold">Sell on your website</h2>
             <p className="mt-1 text-sm text-muted-foreground">A ticket box for your own site, in two lines of code.</p>
@@ -221,7 +219,7 @@ async function Event({ params }: Pick<PageProps<"/organizer/events/[eventId]">, 
       )}
 
       {event.status !== "cancelled" && (
-        <section className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6 bg-card">
+        <section className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6">
           <div>
             <h2 className="text-xl font-semibold">Repeat weekly</h2>
             <p className="mt-1 text-sm text-muted-foreground">

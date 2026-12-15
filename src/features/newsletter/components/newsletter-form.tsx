@@ -35,9 +35,9 @@ export function NewsletterForm() {
             maxLength={254}
             autoComplete="email"
             placeholder="you@example.com"
-            className="h-12"
+            className="h-10 bg-background"
           />
-          <Button type="submit" size="lg" variant="ink" disabled={pending}>
+          <Button type="submit" size="lg" className="h-10 px-5" disabled={pending}>
             {pending ? "Subscribing…" : "Subscribe"}
           </Button>
         </div>

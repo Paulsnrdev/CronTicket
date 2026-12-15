@@ -36,9 +36,6 @@ const STATUS_STYLES: Record<TierStatus, string> = {
   ended: "text-muted-foreground",
 };
 
-// VIP and table tiers get the gold marker, read from the name the organizer gave the tier.
-const isPremium = (name: string) => /\b(v?vip|tables?)\b/i.test(name);
-
 // "open" takes orders; "loading" is the placeholder shown until live availability arrives;
 // "closed" is a cancelled or past event, where only the prices are listed.
 type PickerState = "open" | "loading" | "closed";
@@ -69,65 +66,45 @@ export function TicketPicker({
   const presaleChosen = tiers.some((t) => t.presale && (selected[t.id] ?? 0) > 0);
 
   return (
-    <form action={formAction} className="flex flex-col">
+    <form action={formAction} className="mt-4 flex flex-col gap-5">
       <input type="hidden" name="eventId" value={eventId} />
-      <ul className="flex flex-col">
-        {tiers.map((tier) => {
-          const chosen = (selected[tier.id] ?? 0) > 0;
-          const unavailable = state !== "closed" && tier.choices.length === 0;
-          return (
-            <li
-              key={tier.id}
-              className={cn(
-                "flex items-start justify-between gap-4 border-b border-l-[3px] border-l-transparent px-5 py-4 transition-colors sm:pr-6",
-                chosen && "border-l-primary bg-primary/4",
-                unavailable && "bg-muted/40",
-              )}
-            >
-              <div className="flex min-w-0 flex-col gap-1">
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className={cn("font-semibold", unavailable && "text-muted-foreground")}>{tier.name}</span>
-                  {isPremium(tier.name) && (
-                    <span className="rounded-sm bg-vip px-1.5 py-0.5 text-[0.625rem] leading-none font-bold tracking-wide text-vip-foreground uppercase">
-                      VIP
-                    </span>
-                  )}
-                </span>
-                <span className="text-[1.0625rem] font-semibold tabular-nums">
-                  {tier.priceMinor === 0 ? "Free" : formatMoney(tier.priceMinor, currency)}
-                </span>
-                {tier.description && <p className="text-sm text-muted-foreground">{tier.description}</p>}
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                  <span className={cn(STATUS_STYLES[tier.status])}>{tier.statusLabel}</span>
-                  {tier.ticketsPerUnit > 1 && (
-                    <span className="flex items-center gap-1 text-muted-foreground">
-                      <UsersIcon className="size-3" aria-hidden />
-                      Admits {tier.ticketsPerUnit}
-                    </span>
-                  )}
-                  {tier.presale && (
-                    <span className="flex items-center gap-1 text-muted-foreground">
-                      <LockIcon className="size-3" aria-hidden />
-                      Presale code needed
-                    </span>
-                  )}
-                </div>
+      <ul className="flex flex-col divide-y">
+        {tiers.map((tier) => (
+          <li key={tier.id} className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="font-semibold">{tier.name}</span>
+              <span className="font-semibold">{tier.priceMinor === 0 ? "Free" : formatMoney(tier.priceMinor, currency)}</span>
+              {tier.description && <p className="text-sm text-muted-foreground">{tier.description}</p>}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                <span className={cn(STATUS_STYLES[tier.status])}>{tier.statusLabel}</span>
+                {tier.ticketsPerUnit > 1 && (
+                  <span className="flex items-center gap-1 text-muted-foreground">
+                    <UsersIcon className="size-3" aria-hidden />
+                    Admits {tier.ticketsPerUnit}
+                  </span>
+                )}
+                {tier.presale && (
+                  <span className="flex items-center gap-1 text-muted-foreground">
+                    <LockIcon className="size-3" aria-hidden />
+                    Presale code needed
+                  </span>
+                )}
               </div>
-              {state !== "closed" && tier.choices.length > 0 && (
-                <QuantityStepper
-                  tier={tier}
-                  value={selected[tier.id] ?? 0}
-                  disabled={state === "loading" || pending}
-                  onChange={(quantity) => setSelected((current) => ({ ...current, [tier.id]: quantity }))}
-                />
-              )}
-            </li>
-          );
-        })}
+            </div>
+            {state !== "closed" && tier.choices.length > 0 && (
+              <QuantityStepper
+                tier={tier}
+                value={selected[tier.id] ?? 0}
+                disabled={state === "loading" || pending}
+                onChange={(quantity) => setSelected((current) => ({ ...current, [tier.id]: quantity }))}
+              />
+            )}
+          </li>
+        ))}
       </ul>
 
       {state !== "closed" && (
-        <div className="flex flex-col gap-4 p-5 sm:p-6">
+        <>
           {presaleOnSale && (
             <Field>
               <FieldLabel htmlFor="presale-code">Presale code</FieldLabel>
@@ -138,34 +115,33 @@ export function TicketPicker({
                 autoCapitalize="characters"
                 maxLength={64}
                 required={presaleChosen}
+                className="h-10"
               />
             </Field>
           )}
 
           <FormAlert message={result && !result.ok ? result.error.message : null} />
 
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2">
             {/* Announced as the buyer changes quantities. */}
-            <p className="flex min-h-6 items-baseline justify-between" aria-live="polite">
-              {count > 0 ? (
+            <p className="flex min-h-5 justify-between text-sm" aria-live="polite">
+              {count > 0 && (
                 <>
-                  <span className="text-sm text-muted-foreground">
-                    {count} {count === 1 ? "item" : "items"} · subtotal
+                  <span>
+                    {count} {count === 1 ? "item" : "items"}
                   </span>
-                  <span className="text-lg font-semibold tabular-nums">{subtotal === 0 ? "Free" : formatMoney(subtotal, currency)}</span>
+                  <span className="font-semibold">{subtotal === 0 ? "Free" : formatMoney(subtotal, currency)}</span>
                 </>
-              ) : (
-                <span className="text-sm text-muted-foreground">Choose how many tickets you need.</span>
               )}
             </p>
-            <Button type="submit" size="lg" className="w-full" disabled={pending || state === "loading" || count === 0}>
+            <Button type="submit" size="lg" className="h-11" disabled={pending || state === "loading" || count === 0}>
               {pending ? "Holding your tickets…" : "Get tickets"}
             </Button>
             <p className="text-center text-xs text-muted-foreground">
-              {subtotal > 0 ? "Fees shown before you pay. " : ""}Tickets are held for 10 minutes while you check out.
+              {subtotal > 0 ? "Fees shown at checkout. " : ""}Tickets are held for 10 minutes while you check out.
             </p>
           </div>
-        </div>
+        </>
       )}
     </form>
   );
@@ -192,8 +168,8 @@ function QuantityStepper({
       <Button
         type="button"
         variant="outline"
-        size="icon"
-        className="rounded-full"
+        size="icon-lg"
+        className="size-10"
         disabled={disabled || index === 0}
         onClick={() => onChange(steps[index - 1])}
         aria-label={`Remove one ${tier.name}`}
@@ -205,9 +181,9 @@ function QuantityStepper({
       </span>
       <Button
         type="button"
-        variant={index === 0 ? "ink" : "outline"}
-        size="icon"
-        className="rounded-full"
+        variant="outline"
+        size="icon-lg"
+        className="size-10"
         disabled={disabled || index === steps.length - 1}
         onClick={() => onChange(steps[index + 1])}
         aria-label={`Add one ${tier.name}`}

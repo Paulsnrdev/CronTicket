@@ -1,4 +1,3 @@
-import { CircleCheckIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -70,15 +69,15 @@ async function AdminOverview({ searchParams }: Pick<PageProps<"/ocean">, "search
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-balance sm:text-3xl">Platform overview</h1>
-        <nav aria-label="Date range" className="flex gap-1 rounded-lg border bg-card p-1 text-sm">
+        <h1 className="text-3xl font-bold">Platform overview</h1>
+        <nav aria-label="Date range" className="flex gap-1 rounded-lg border p-1 text-sm">
           {RANGES.map((option) => (
             <Link
               key={option}
               href={option === "30" ? "/ocean" : `/ocean?range=${option}`}
               aria-current={option === range ? "page" : undefined}
               scroll={false}
-              className={cn("inline-flex h-8 items-center rounded-md px-3", option === range ? "bg-foreground font-medium text-background" : "text-muted-foreground hover:text-foreground")}
+              className={cn("rounded-md px-3 py-1", option === range ? "bg-muted font-medium" : "text-muted-foreground hover:text-foreground")}
             >
               {RANGE_LABEL[option]}
             </Link>
@@ -91,19 +90,14 @@ async function AdminOverview({ searchParams }: Pick<PageProps<"/ocean">, "search
           Needs attention
         </h2>
         {waiting.length === 0 ? (
-          <p className="flex items-center gap-2 rounded-xl border border-success/30 bg-success/5 p-4 text-sm">
-            <CircleCheckIcon className="size-4 text-success" aria-hidden />
-            Nothing waiting.
-          </p>
+          <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">Nothing waiting.</p>
         ) : (
-          <ul className="flex flex-col divide-y rounded-xl border bg-card overflow-hidden">
+          <ul className="flex flex-col divide-y rounded-xl border">
             {waiting.map((item) => (
               <li key={item.label}>
-                <Link href={item.href} className="flex items-center justify-between gap-3 px-5 py-3.5 text-sm hover:bg-muted/50">
+                <Link href={item.href} className="flex items-center justify-between gap-3 p-4 hover:bg-muted">
                   <span>{item.label}</span>
-                  <span className="inline-flex min-w-7 justify-center rounded-sm bg-warning px-1.5 py-0.5 text-xs font-semibold text-warning-foreground tabular-nums">
-                    {count(item.n)}
-                  </span>
+                  <span className="font-semibold tabular-nums">{count(item.n)}</span>
                 </Link>
               </li>
             ))}
@@ -115,7 +109,7 @@ async function AdminOverview({ searchParams }: Pick<PageProps<"/ocean">, "search
         <h2 id="revenue" className="text-sm text-muted-foreground">
           CronTicket commission
         </h2>
-        <p className="text-5xl font-semibold tracking-tight tabular-nums">{formatMoney(totals.commissionMinor)}</p>
+        <p className="text-5xl font-semibold">{formatMoney(totals.commissionMinor)}</p>
         <p className="text-sm text-muted-foreground">{period}, on Lagos time. Paid orders only; refunded orders drop out.</p>
       </section>
 
@@ -134,7 +128,7 @@ async function AdminOverview({ searchParams }: Pick<PageProps<"/ocean">, "search
           </h2>
           <p className="text-sm text-muted-foreground">Gross ticket sales per day, on Lagos time.</p>
         </div>
-        <div className="rounded-xl border p-4 pt-12 sm:p-6 sm:pt-12 bg-card">
+        <div className="rounded-xl border p-4 pt-12 sm:p-6 sm:pt-12">
           {totals.orders === 0 ? (
             <p className="py-12 text-center text-sm text-muted-foreground">No sales in this period.</p>
           ) : (

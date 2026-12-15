@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { AreaGate } from "@/components/shared/area-gate";
-import { DashboardShell } from "@/components/shared/dashboard-shell";
 import { SiteHeader } from "@/components/shared/site-header";
 import { PageSkeleton } from "@/components/shared/skeletons";
 
@@ -16,17 +15,14 @@ export default function AdminLayout({ children }: LayoutProps<"/ocean">) {
   return (
     <div className="flex flex-1 flex-col">
       <SiteHeader />
-      <Suspense
-        fallback={
-          <div className="page-container py-10">
-            <PageSkeleton />
-          </div>
-        }
-      >
-        <AreaGate area="admin">
-          <DashboardShell sidebar={<AdminNav />}>{children}</DashboardShell>
-        </AreaGate>
-      </Suspense>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
+        <Suspense fallback={<PageSkeleton />}>
+          <AreaGate area="admin">
+            <AdminNav />
+            {children}
+          </AreaGate>
+        </Suspense>
+      </main>
     </div>
   );
 }

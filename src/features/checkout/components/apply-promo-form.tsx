@@ -1,4 +1,3 @@
-import { TagIcon } from "lucide-react";
 import Form from "next/form";
 import Link from "next/link";
 
@@ -22,11 +21,8 @@ export function ApplyPromoForm({
     const query = new URLSearchParams(keep).toString();
     return (
       <p className="flex items-center justify-between gap-2 text-sm">
-        <span className="flex items-center gap-2">
-          <TagIcon className="size-4 text-success" aria-hidden />
-          <span>
-            <span className="font-mono font-semibold">{appliedCode}</span> applied
-          </span>
+        <span>
+          Promo code <span className="font-semibold">{appliedCode}</span> applied
         </span>
         <Link href={query ? `${path}?${query}` : path} className="font-medium text-primary hover:underline">
           Remove
@@ -52,10 +48,9 @@ export function ApplyPromoForm({
           maxLength={32}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? "promo-error" : undefined}
-          className="uppercase placeholder:normal-case"
-          placeholder="Enter code"
+          className="h-10"
         />
-        <Button type="submit" variant="outline">
+        <Button type="submit" variant="outline" className="h-10">
           Apply
         </Button>
       </div>

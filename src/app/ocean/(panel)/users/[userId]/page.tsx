@@ -51,14 +51,14 @@ async function User({ params }: Pick<PageProps<"/ocean/users/[userId]">, "params
         Users
       </Link>
       <div>
-        <h1 className="text-2xl font-semibold break-words text-balance sm:text-3xl">{user.name}</h1>
+        <h1 className="text-3xl font-bold break-words">{user.name}</h1>
         <p className="mt-1 text-sm break-all text-muted-foreground">{user.email}</p>
         {user.banned && (
           <p className="mt-2 text-sm font-semibold text-destructive">Suspended{user.banReason ? `: ${user.banReason}` : ""}</p>
         )}
       </div>
 
-      <dl className="grid gap-x-6 gap-y-3 rounded-xl border p-4 text-sm sm:grid-cols-[auto_1fr] sm:p-6 bg-card">
+      <dl className="grid gap-x-6 gap-y-3 rounded-xl border p-4 text-sm sm:grid-cols-[auto_1fr] sm:p-6">
         <dt className="text-muted-foreground">Role</dt>
         <dd>{ROLE[user.role]}</dd>
         <dt className="text-muted-foreground">Email</dt>
@@ -89,7 +89,7 @@ async function User({ params }: Pick<PageProps<"/ocean/users/[userId]">, "params
       ) : (
         <>
           {user.role !== "organizer" && !user.banned && (
-            <section className="flex flex-col gap-3 rounded-xl border p-4 sm:p-6 bg-card">
+            <section className="flex flex-col gap-3 rounded-xl border p-4 sm:p-6">
               <h2 className="text-xl font-semibold">Admin access</h2>
               <p className="text-sm text-muted-foreground">
                 {user.role === "admin"
@@ -106,7 +106,7 @@ async function User({ params }: Pick<PageProps<"/ocean/users/[userId]">, "params
             </section>
           )}
 
-          <section className="flex flex-col gap-3 rounded-xl border p-4 sm:p-6 bg-card">
+          <section className="flex flex-col gap-3 rounded-xl border p-4 sm:p-6">
             <h2 className="text-xl font-semibold">{user.banned ? "Reactivate" : "Suspend"}</h2>
             {user.banned ? (
               <ActionButton
@@ -128,7 +128,7 @@ async function User({ params }: Pick<PageProps<"/ocean/users/[userId]">, "params
       {history.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-semibold">History</h2>
-          <ul className="flex flex-col divide-y rounded-xl border text-sm bg-card overflow-hidden">
+          <ul className="flex flex-col divide-y rounded-xl border text-sm">
             {history.map((entry, index) => (
               <li key={index} className="flex flex-wrap justify-between gap-2 p-3">
                 <span>

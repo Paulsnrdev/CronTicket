@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { EmptyState } from "@/components/shared/empty-state";
 import { ActionButton } from "@/components/shared/action-button";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { getDb } from "@/db";
@@ -46,7 +45,7 @@ async function Payouts({ searchParams }: Pick<PageProps<"/ocean/payouts">, "sear
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold text-balance sm:text-3xl">Payouts</h1>
+        <h1 className="text-3xl font-bold">Payouts</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Approve a request, then send it. Sending pays from the Paystack balance to the organizer&apos;s bank.
         </p>
@@ -58,7 +57,7 @@ async function Payouts({ searchParams }: Pick<PageProps<"/ocean/payouts">, "sear
             key={key}
             href={key === "open" ? "/ocean/payouts" : `/ocean/payouts?view=${key}`}
             aria-current={key === view ? "page" : undefined}
-            className={cn("inline-flex h-9 items-center rounded-md border px-3.5 text-sm font-medium", key === view ? "border-foreground bg-foreground text-background" : "bg-card hover:border-foreground/30")}
+            className={cn("rounded-full border px-3 py-1 text-sm", key === view ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}
           >
             {label}
           </Link>
@@ -66,9 +65,11 @@ async function Payouts({ searchParams }: Pick<PageProps<"/ocean/payouts">, "sear
       </nav>
 
       {payouts.length === 0 ? (
-        <EmptyState title={view === "open" ? "No payouts waiting" : "No payouts here"} className="py-10" />
+        <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
+          {view === "open" ? "No payouts waiting." : "No payouts here."}
+        </p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-xl border bg-card overflow-hidden">
+        <ul className="flex flex-col divide-y rounded-xl border">
           {payouts.map((payout) => (
             <li key={payout.id} className="flex flex-col gap-3 p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">

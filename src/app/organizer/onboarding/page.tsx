@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { FormAlert } from "@/components/shared/form-alert";
 import { FormSkeleton } from "@/components/shared/skeletons";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ResendVerification } from "@/features/auth/components/resend-verification";
 import { OrganizerRegistrationForm } from "@/features/organizers/components/registration-form";
 import { requireArea } from "@/server/session";
@@ -28,20 +29,21 @@ async function Onboarding() {
 
 export default function OrganizerOnboardingPage() {
   return (
-    <main className="page-container grid flex-1 gap-12 py-12 sm:py-16 lg:grid-cols-12">
-      <header className="flex flex-col gap-5 lg:col-span-5">
-        <p className="eyebrow text-primary">For organizers</p>
-        <h1 className="display text-5xl sm:text-6xl">Become an organizer</h1>
-        <p className="text-lg text-pretty text-muted-foreground">
-          Create events and sell tickets on CronTicket. You can add verification documents later, before your first
-          payout.
-        </p>
-      </header>
-      <div className="panel p-6 sm:p-8 lg:col-span-6 lg:col-start-7">
+    <Card className="mx-auto max-w-xl">
+      <CardHeader>
+        <CardTitle>
+          <h1 className="text-2xl font-bold">Become an organizer</h1>
+        </CardTitle>
+        <CardDescription>
+          Create events and sell tickets on CronTicket. You can add verification documents later, before
+          your first payout.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
         <Suspense fallback={<FormSkeleton fields={5} />}>
           <Onboarding />
         </Suspense>
-      </div>
-    </main>
+      </CardContent>
+    </Card>
   );
 }

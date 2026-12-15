@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { EmptyState } from "@/components/shared/empty-state";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -115,7 +114,7 @@ async function AuditLog({ searchParams }: Pick<PageProps<"/ocean/audit">, "searc
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold text-balance sm:text-3xl">Audit log</h1>
+        <h1 className="text-3xl font-bold">Audit log</h1>
         <p className="mt-1 text-sm text-muted-foreground">Every admin action and money movement, newest first. Entries can&apos;t be edited or deleted.</p>
       </div>
 
@@ -148,9 +147,9 @@ async function AuditLog({ searchParams }: Pick<PageProps<"/ocean/audit">, "searc
       )}
 
       {entries.length === 0 ? (
-        <EmptyState title="Nothing recorded matches." className="py-10" />
+        <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">Nothing recorded matches.</p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-xl border bg-card overflow-hidden">
+        <ul className="flex flex-col divide-y rounded-xl border">
           {entries.map((entry) => {
             const targetLink = TARGET_LINK[entry.targetType]?.(entry.targetId);
             return (

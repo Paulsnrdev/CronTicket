@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
-// The heading and form of each sign-in page. No box around it: the page is the surface.
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
 export function AuthCard({
   title,
   description,
@@ -11,12 +12,14 @@ export function AuthCard({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-3">
-        <h1 className="display text-5xl">{title}</h1>
-        {description && <p className="text-pretty text-muted-foreground">{description}</p>}
-      </header>
-      {children}
-    </div>
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h1 className="text-2xl font-bold">{title}</h1>
+        </CardTitle>
+        {description && <CardDescription>{description}</CardDescription>}
+      </CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
   );
 }

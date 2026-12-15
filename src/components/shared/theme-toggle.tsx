@@ -8,8 +8,7 @@ import { Button } from "@/components/ui/button";
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
 
-  // Icons follow the class on <html>, not `dark:`, because this button also sits inside dark
-  // sections (the footer) while the page itself is light. The first render matches the server.
+  // Icons swap through the `dark` class, so the first render matches the server without a mount check.
   return (
     <Button
       variant="ghost"
@@ -17,8 +16,8 @@ export function ThemeToggle() {
       aria-label="Toggle dark mode"
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
     >
-      <SunIcon className="hidden [html.dark_&]:block" />
-      <MoonIcon className="[html.dark_&]:hidden" />
+      <SunIcon className="hidden dark:block" />
+      <MoonIcon className="dark:hidden" />
     </Button>
   );
 }

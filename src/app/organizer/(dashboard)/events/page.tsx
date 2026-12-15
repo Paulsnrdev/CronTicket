@@ -3,8 +3,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { EmptyState } from "@/components/shared/empty-state";
-import { PageHeader } from "@/components/shared/page-header";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
@@ -29,25 +27,25 @@ async function Events() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Your events"
-        description="Drafts, events in review, live events and past ones."
-        actions={
-          <Button asChild>
-            <Link href="/organizer/events/new">
-              <CalendarPlusIcon aria-hidden />
-              New event
-            </Link>
-          </Button>
-        }
-      />
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-3xl font-bold">Your events</h1>
+        <Button asChild>
+          <Link href="/organizer/events/new">
+            <CalendarPlusIcon aria-hidden />
+            New event
+          </Link>
+        </Button>
+      </div>
 
       {events.length === 0 ? (
-        <EmptyState icon={CalendarPlusIcon} title="No events yet">
-          Create your first event. It stays a private draft until you add tickets and submit it for review.
-        </EmptyState>
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-12 text-center">
+          <p className="font-medium">No events yet</p>
+          <p className="max-w-sm text-sm text-muted-foreground">
+            Create your first event. It stays a private draft until you add tickets and submit it for review.
+          </p>
+        </div>
       ) : (
-        <ul className="flex flex-col divide-y rounded-xl border bg-card overflow-hidden">
+        <ul className="flex flex-col divide-y rounded-xl border">
           {events.map((event) => (
             <li key={event.id}>
               <Link href={`/organizer/events/${event.id}`} className="flex items-center gap-4 px-4 py-4 hover:bg-muted/50">
@@ -61,13 +59,8 @@ async function Events() {
                     {event.format === "online" ? "Online" : event.city}
                   </span>
                   {event.capacity > 0 && (
-                    <span className="mt-1 flex max-w-xs items-center gap-3 text-xs text-muted-foreground">
-                      <span className="h-1 flex-1 overflow-hidden rounded-full bg-foreground/10" aria-hidden>
-                        <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (event.sold / event.capacity) * 100)}%` }} />
-                      </span>
-                      <span className="tabular-nums">
-                        {event.sold.toLocaleString("en-NG")} of {event.capacity.toLocaleString("en-NG")} sold
-                      </span>
+                    <span className="text-sm text-muted-foreground">
+                      {event.sold.toLocaleString("en-NG")} of {event.capacity.toLocaleString("en-NG")} sold
                     </span>
                   )}
                 </div>

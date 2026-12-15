@@ -57,7 +57,7 @@ async function AdminEvent({ params }: Pick<PageProps<"/ocean/events/[eventId]">,
       </Link>
       <div className="flex flex-col gap-2">
         <EventStatusBadge status={event.status} />
-        <h1 className="text-2xl font-semibold break-words text-balance sm:text-3xl">{event.title}</h1>
+        <h1 className="text-3xl font-bold break-words">{event.title}</h1>
         <p className="text-sm text-muted-foreground">
           By{" "}
           <Link href={`/ocean/users/${organizer.userId}`} className="underline-offset-4 hover:underline">
@@ -79,7 +79,7 @@ async function AdminEvent({ params }: Pick<PageProps<"/ocean/events/[eventId]">,
         </Link>
       </Button>
 
-      <dl className="grid gap-x-6 gap-y-3 rounded-xl border p-4 text-sm sm:grid-cols-[auto_1fr] sm:p-6 bg-card">
+      <dl className="grid gap-x-6 gap-y-3 rounded-xl border p-4 text-sm sm:grid-cols-[auto_1fr] sm:p-6">
         <dt className="text-muted-foreground">When</dt>
         <dd>{formatEventRange(event.startsAt, event.endsAt, TZ)}</dd>
         <dt className="text-muted-foreground">Where</dt>
@@ -108,7 +108,7 @@ async function AdminEvent({ params }: Pick<PageProps<"/ocean/events/[eventId]">,
       </dl>
 
       {event.status === "pending_review" && (
-        <section className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6 bg-card">
+        <section className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6">
           <h2 className="text-xl font-semibold">Decision</h2>
           <ActionButton
             action={decideEventAction.bind(null, event.id, { action: "approve" })}
@@ -124,7 +124,7 @@ async function AdminEvent({ params }: Pick<PageProps<"/ocean/events/[eventId]">,
       )}
 
       {event.status === "published" && (
-        <section className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6 bg-card">
+        <section className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6">
           <h2 className="text-xl font-semibold">Homepage</h2>
           <ActionButton
             action={setFeaturedAction.bind(null, event.id, !event.isFeatured)}
@@ -139,7 +139,7 @@ async function AdminEvent({ params }: Pick<PageProps<"/ocean/events/[eventId]">,
       )}
 
       {event.status === "suspended" && (
-        <section className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6 bg-card">
+        <section className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6">
           <h2 className="text-xl font-semibold">Reinstate</h2>
           <ActionButton
             action={decideEventAction.bind(null, event.id, { action: "reinstate" })}
@@ -154,7 +154,7 @@ async function AdminEvent({ params }: Pick<PageProps<"/ocean/events/[eventId]">,
       {history.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-semibold">History</h2>
-          <ul className="flex flex-col divide-y rounded-xl border text-sm bg-card overflow-hidden">
+          <ul className="flex flex-col divide-y rounded-xl border text-sm">
             {history.map((entry, index) => (
               <li key={index} className="flex flex-wrap justify-between gap-2 p-3">
                 <span>
