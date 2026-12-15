@@ -1,0 +1,38 @@
+diff --git a/errors.cjs b/errors.cjs
+index b593f0da263a7ad7904f44e89f1c0992c39c4aad..3365dd2e26af380e8550d7aa026fd502d7b5ab24 100644
+--- a/errors.cjs
++++ b/errors.cjs
+@@ -34,10 +34,11 @@ class DrizzleError extends Error {
+ }
+ class DrizzleQueryError extends Error {
+   constructor(query, params, cause) {
+-    super(`Failed query: ${query}
+-params: ${params}`);
++    super(`Failed query: ${query}`);
++    // Patched: parameter values (session tokens, emails, account numbers) stay out of the
++    // message and out of anything that prints this error. Code can still read error.params.
+     this.query = query;
+-    this.params = params;
++    Object.defineProperty(this, "params", { value: params, enumerable: false });
+     this.cause = cause;
+     Error.captureStackTrace(this, DrizzleQueryError);
+     if (cause) this.cause = cause;
+diff --git a/errors.js b/errors.js
+index 6db8b6365e30f239bf2738504937ed81733e82dd..07e0629fdf7a4c49690a57072a8de656aee26494 100644
+--- a/errors.js
++++ b/errors.js
+@@ -9,10 +9,11 @@ class DrizzleError extends Error {
+ }
+ class DrizzleQueryError extends Error {
+   constructor(query, params, cause) {
+-    super(`Failed query: ${query}
+-params: ${params}`);
++    super(`Failed query: ${query}`);
++    // Patched: parameter values (session tokens, emails, account numbers) stay out of the
++    // message and out of anything that prints this error. Code can still read error.params.
+     this.query = query;
+-    this.params = params;
++    Object.defineProperty(this, "params", { value: params, enumerable: false });
+     this.cause = cause;
+     Error.captureStackTrace(this, DrizzleQueryError);
+     if (cause) this.cause = cause;

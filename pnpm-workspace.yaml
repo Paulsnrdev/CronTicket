@@ -3,4 +3,5 @@ allowBuilds:
   sharp: false
   unrs-resolver: false
 patchedDependencies:
+  drizzle-orm@0.45.4: patches/drizzle-orm@0.45.4.patch
   postgres@3.4.7: patches/postgres@3.4.7.patch
