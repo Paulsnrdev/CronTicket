@@ -3,10 +3,25 @@
 Event discovery and ticketing for Nigeria and West Africa. **Discover. Book. Attend.**
 
 - Architecture, data model and every settled decision: [`docs/architecture.md`](docs/architecture.md)
+- HTTP routes (webhooks, jobs, scanner, downloads): [`docs/api.md`](docs/api.md)
+- When something goes wrong, and routine jobs: [`docs/RUNBOOK.md`](docs/RUNBOOK.md)
 - Product spec: [`prompt.txt`](prompt.txt)
 - Engineering rules: [`CLAUDE.md`](CLAUDE.md) and [`.claude/handbook/`](.claude/handbook)
 
-**Status:** Phase 5 (attendee dashboard) of 10 complete.
+**Status:** all ten phases built; Phase 10 (hardening and launch) in progress. Live on Paystack **test**
+keys at <https://cronticket.vercel.app> until launch.
+
+## What it does
+
+- **Buyers:** find events (search, filters, categories, trending), hold tickets for 10 minutes, pay with
+  Paystack (or check out free tickets), get QR tickets by email and PDF, transfer them, ask for refunds
+  under the event's policy. No account needed to buy.
+- **Organizers:** create events with several ticket types, presale codes, promo codes and complimentary
+  tickets; review before going live; sales analytics; attendee lists with CSV export; door staff with a
+  phone scanner; a wallet with payouts to a Nigerian bank account; an embeddable ticket box for their
+  own site.
+- **Admins** (`/ocean`): event, image and organizer verification review, refunds, payouts, transactions,
+  users, commission and settlement settings, an audit log.
 
 ## Stack
 
@@ -19,7 +34,7 @@ Requirements: Node 24, pnpm (`npm install -g pnpm`). Use **pnpm only**; never `n
 
 ```bash
 pnpm install
-cp .env.example .env.local   # then fill in the values
+cp .env.example .env.local   # then fill in the values (each one is explained in the file)
 pnpm db:migrate              # apply migrations (uses DIRECT_DATABASE_URL)
 pnpm db:seed                 # demo categories, organizers, events, a presale tier and a promo code
 pnpm dev                     # http://localhost:3000
@@ -67,7 +82,7 @@ which ones. `GET /api/health` reports whether Postgres and Redis are reachable.
 | `pnpm build` / `pnpm start` | Production build and server (the build needs no secrets) |
 | `pnpm lint` | ESLint |
 | `pnpm typecheck` | Generates route types, then runs `tsc` |
-| `pnpm test` | Vitest. Database tests run the real migrations on PGlite, an in-process Postgres, so no Docker or Supabase is needed. The ticket-hold tests need the Upstash Redis in `.env.local` and are skipped without it |
+| `pnpm test` | Vitest. Database tests run the real migrations on PGlite, an in-process Postgres, so no Docker or Supabase is needed. The ticket-hold tests need the Upstash Redis in `.env.local` (they use throwaway keys and delete them) and are skipped without it |
 | `pnpm db:generate` | Create a migration from schema changes in `src/db/schema/` |
 | `pnpm db:migrate` | Apply migrations |
 | `pnpm db:seed` | Load demo data (safe to re-run) |
@@ -81,3 +96,33 @@ which ones. `GET /api/health` reports whether Postgres and Redis are reachable.
 3. A new table needs RLS enabled in a migration; `tests/integration/schema.test.ts` fails otherwise.
 4. Things Drizzle can't express (triggers, extensions, RLS) go in a custom migration:
    `pnpm drizzle-kit generate --custom --name <what>`.
+
+## Deployment
+
+Vercel, region Dublin (`dub1`, next to Supabase in eu-west-1), Node 24. Pushing to `main` deploys to
+production; GitHub Actions runs lint, types, tests and build on each push to `main` and each pull request
+(`.github/workflows/ci.yml`).
+
+- **Environment variables** are set in Vercel for **Production only**. Preview deployments fail at
+  startup on purpose: giving them the same variables would point them at the live database and
+  Paystack account. They need their own Supabase project, Redis and test keys first.
+- After changing a variable in Vercel, **redeploy**: it only applies to new deployments.
+- **Scheduled jobs:** Vercel Cron (`vercel.json`) calls `/api/cron/*` daily with `CRON_SECRET`; QStash
+  calls `/api/jobs/release-reservation` when a ticket hold ends. Both are listed in
+  [`docs/api.md`](docs/api.md).
+- **Paystack:** set the webhook URL to `https://<domain>/api/webhooks/paystack` and turn transfer OTP off
+  (Settings → Preferences), or payouts wait for a code. The app refuses a live key (`sk_live_…`) outside
+  production. Switching to the live key is a launch-day step in [`docs/RUNBOOK.md`](docs/RUNBOOK.md).
+- **Before launch:** a domain verified in Resend (`EMAIL_FROM`), the Resend key, the Paystack live key,
+  and a lawyer's review of `/terms` and `/privacy`.
+
+## Patched dependencies
+
+Two packages carry small patches (`patches/`, applied by pnpm through `pnpm-workspace.yaml`). Re-check
+both before upgrading either package:
+
+- **`postgres@3.4.7`:** with `max_pipeline: 0` (needed for Supabase's transaction pooler), upstream
+  skipped reserving the connection in `sql.begin`, so every transaction failed with
+  `UNSAFE_TRANSACTION`. Without the patch, checkout breaks.
+- **`drizzle-orm@0.45.4`:** query errors no longer print their parameter values, which kept session
+  tokens out of the logs. `tests/integration/query-errors.test.ts` guards it.

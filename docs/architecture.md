@@ -329,7 +329,7 @@ Enforcement happens in layers:
 
 Following the spec and the handbook, **UI mutations use server actions** (each validated with Zod, authorized and rate-limited). **Route handlers** are for callers that aren't our own pages: webhooks, jobs, cron, the scanner, file downloads and the embed loader.
 
-Every route handler returns the same JSON envelope: `{ data, meta: { requestId } }` on success, and `{ error: { code, message, requestId, details? } }` on failure.
+Every route handler returns the same JSON envelope: `{ data, meta: { requestId } }` on success, and `{ error: { code, message, requestId, fields? } }` on failure. Each route's request, response and limits: [`docs/api.md`](api.md).
 
 ### Route handlers
 
