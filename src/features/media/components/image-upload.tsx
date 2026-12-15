@@ -5,11 +5,13 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { FormAlert } from "@/components/shared/form-alert";
+import { UploadProgress } from "@/components/shared/upload-progress";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { removeImageAction, saveUploadAction, startUploadAction } from "../actions";
 import type { ImageKind } from "../service";
+import { uploadToCloudinary } from "../upload";
 
 const TYPES = ["image/jpeg", "image/png", "image/webp"];
 // Cloudinary's limit for an image on the free plan.
@@ -33,6 +35,7 @@ export function ImageUpload({ kind, eventId, currentUrl, pendingUrl, label, hint
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<"uploading" | "current" | "pending" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState(0);
 
   async function upload(file: File) {
     setError(null);
@@ -40,22 +43,15 @@ export function ImageUpload({ kind, eventId, currentUrl, pendingUrl, label, hint
     if (file.size > MAX_BYTES) return setError("That image is over 10 MB. Use a smaller one.");
 
     setBusy("uploading");
+    setProgress(0);
     try {
       const signed = await startUploadAction(kind, eventId);
       if (!signed.ok) return setError(signed.error.message);
 
-      const form = new FormData();
-      for (const [name, value] of Object.entries(signed.data.fields)) form.append(name, value);
-      form.append("file", file);
-      const response = await fetch(signed.data.url, { method: "POST", body: form }).catch(() => null);
-      const body: unknown = await response?.json().catch(() => null);
-      const result = body as { public_id?: unknown; version?: unknown; error?: { message?: unknown } } | null;
-      if (!response?.ok || typeof result?.public_id !== "string" || typeof result.version !== "number") {
-        const reason = typeof result?.error?.message === "string" ? ` (${result.error.message})` : "";
-        return setError(`The upload didn't go through${reason}. Check your connection and try again.`);
-      }
+      const result = await uploadToCloudinary(signed.data.url, signed.data.fields, file, setProgress);
+      if (!result.ok) return setError(result.message);
 
-      const saved = await saveUploadAction(kind, eventId, { publicId: result.public_id, version: result.version });
+      const saved = await saveUploadAction(kind, eventId, { publicId: result.publicId, version: result.version });
       if (!saved.ok) return setError(saved.error.message);
       toast.success(saved.data.pending ? `${label} sent for review.` : `${label} updated.`);
     } finally {
@@ -100,6 +96,7 @@ export function ImageUpload({ kind, eventId, currentUrl, pendingUrl, label, hint
           </Button>
         </div>
       )}
+      {busy === "uploading" && <UploadProgress percent={progress} label={`Uploading ${label.toLowerCase()}…`} />}
       <p className="text-sm text-muted-foreground">{hint}</p>
       <div className="flex flex-wrap gap-2">
         <input

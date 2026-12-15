@@ -5,7 +5,10 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { FormAlert } from "@/components/shared/form-alert";
+import { UploadProgress } from "@/components/shared/upload-progress";
 import { Button } from "@/components/ui/button";
+
+import { uploadToCloudinary } from "@/features/media/upload";
 
 import { startDocumentUploadAction, submitVerificationAction } from "../actions";
 import { DOCUMENT_KINDS, type DocumentKind } from "../schemas";
@@ -20,6 +23,7 @@ export function VerificationForm() {
   const [uploaded, setUploaded] = useState<Partial<Record<DocumentKind, Uploaded>>>({});
   const [busy, setBusy] = useState<DocumentKind | "submitting" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState(0);
 
   async function upload(kind: DocumentKind, file: File) {
     setError(null);
@@ -27,19 +31,13 @@ export function VerificationForm() {
     if (file.size > MAX_BYTES) return setError("That file is over 10 MB. Use a smaller one.");
 
     setBusy(kind);
+    setProgress(0);
     try {
       const signed = await startDocumentUploadAction(kind);
       if (!signed.ok) return setError(signed.error.message);
-      const form = new FormData();
-      for (const [name, value] of Object.entries(signed.data.fields)) form.append(name, value);
-      form.append("file", file);
-      const response = await fetch(signed.data.url, { method: "POST", body: form }).catch(() => null);
-      const body = (await response?.json().catch(() => null)) as { public_id?: unknown; error?: { message?: unknown } } | null;
-      if (!response?.ok || typeof body?.public_id !== "string") {
-        const reason = typeof body?.error?.message === "string" ? ` (${body.error.message})` : "";
-        return setError(`The upload didn't go through${reason}. Check your connection and try again.`);
-      }
-      const publicId = body.public_id;
+      const result = await uploadToCloudinary(signed.data.url, signed.data.fields, file, setProgress);
+      if (!result.ok) return setError(result.message);
+      const publicId = result.publicId;
       setUploaded((current) => ({ ...current, [kind]: { publicId, fileName: file.name } }));
     } finally {
       setBusy(null);
@@ -61,7 +59,7 @@ export function VerificationForm() {
       <FormAlert message={error} />
       <ul className="flex flex-col gap-3">
         {(Object.keys(DOCUMENT_KINDS) as DocumentKind[]).map((kind) => (
-          <DocumentSlot key={kind} kind={kind} uploaded={uploaded[kind]} busy={busy} onFile={(file) => void upload(kind, file)} />
+          <DocumentSlot key={kind} kind={kind} uploaded={uploaded[kind]} busy={busy} progress={progress} onFile={(file) => void upload(kind, file)} />
         ))}
       </ul>
       <p className="text-sm text-muted-foreground">
@@ -74,16 +72,23 @@ export function VerificationForm() {
   );
 }
 
-function DocumentSlot({ kind, uploaded, busy, onFile }: { kind: DocumentKind; uploaded: Uploaded | undefined; busy: DocumentKind | "submitting" | null; onFile: (file: File) => void }) {
+type SlotProps = { kind: DocumentKind; uploaded: Uploaded | undefined; busy: DocumentKind | "submitting" | null; progress: number; onFile: (file: File) => void };
+
+function DocumentSlot({ kind, uploaded, busy, progress, onFile }: SlotProps) {
   const input = useRef<HTMLInputElement>(null);
   const { label, hint } = DOCUMENT_KINDS[kind];
 
   return (
     <li className="flex flex-col gap-2 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex flex-col gap-0.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="font-medium">{label}</span>
         <span className="text-sm text-muted-foreground">{hint}</span>
-        {uploaded && (
+        {busy === kind && (
+          <div className="mt-2">
+            <UploadProgress percent={progress} label={`Uploading ${label.toLowerCase()}…`} />
+          </div>
+        )}
+        {uploaded && busy !== kind && (
           <span className="flex items-center gap-1 text-sm">
             <CheckCircle2Icon className="size-4 shrink-0 text-success" aria-hidden />
             <span className="break-all">{uploaded.fileName}</span>
