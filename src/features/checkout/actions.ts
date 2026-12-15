@@ -1,7 +1,6 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { z } from "zod";
 
 import { getDb } from "@/db";
 import { paymentDeps } from "@/features/payments/deps";
@@ -11,13 +10,8 @@ import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { fail, toResult, type Result } from "@/lib/result";
 import { getCurrentUser } from "@/server/session";
 
-import { checkoutSchema } from "./schemas";
+import { readCheckoutForm } from "./form";
 import { startCheckout } from "./service";
-
-const field = (formData: FormData, name: string) => {
-  const value = formData.get(name);
-  return typeof value === "string" && value.trim() !== "" ? value : undefined;
-};
 
 // React resets a form after its action runs, so a failed submit hands back what was typed.
 export type CheckoutState = { result: Result<null>; values: Record<string, string> };
@@ -25,22 +19,12 @@ export type CheckoutState = { result: Result<null>; values: Record<string, strin
 // The checkout form. Creates the order and sends the buyer to Paystack's payment page (or, for
 // free tickets, straight to the confirmation).
 export async function startCheckoutAction(_previous: CheckoutState | null, formData: FormData): Promise<CheckoutState> {
-  const raw = {
-    reservationId: field(formData, "reservationId"),
-    buyerName: field(formData, "buyerName"),
-    buyerEmail: field(formData, "buyerEmail"),
-    buyerPhone: field(formData, "buyerPhone"),
-    promoCode: field(formData, "promoCode"),
-  };
-  const values = Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, string] => entry[1] !== undefined));
+  const { values, input } = readCheckoutForm(formData);
   const failed = (result: Result<null>) => ({ result, values });
 
-  const parsed = checkoutSchema.safeParse(raw);
-  if (!parsed.success) {
-    return failed(fail("VALIDATION_ERROR", "Some fields need attention.", z.flattenError(parsed.error).fieldErrors));
-  }
+  if (!input.ok) return failed(input);
   // Only the browser holding the tickets can pay for them.
-  if ((await readHoldCookie()) !== parsed.data.reservationId) {
+  if ((await readHoldCookie()) !== input.data.reservationId) {
     return failed(fail("NOT_FOUND", "Your ticket hold has ended. Choose your tickets again."));
   }
   if (!(await rateLimit("checkout-ip", await clientIp(), 10, "10 m"))) {
@@ -54,7 +38,7 @@ export async function startCheckoutAction(_previous: CheckoutState | null, formD
     ({ redirectUrl } = await startCheckout(
       getDb(),
       { ...paymentDeps(), secret: BETTER_AUTH_SECRET, appUrl: NEXT_PUBLIC_APP_URL },
-      { ...parsed.data, userId: user?.id ?? null },
+      { ...input.data, userId: user?.id ?? null },
       new Date(),
     ));
   } catch (error) {

@@ -334,16 +334,14 @@ Every route handler returns the same JSON envelope: `{ data, meta: { requestId }
 | Method | Path | Caller | Purpose |
 |---|---|---|---|
 | `GET/POST` | `/api/auth/[...all]` | Better Auth | Sign in/up, OAuth callback, verification, reset, admin |
-| `GET` | `/api/v1/events` | Embed (Phase 9) | Search with cursor pagination. The explore page doesn't need it: it renders results on the server from the URL's filters |
 | `POST` | `/api/v1/events/:id/views` | Event page (`sendBeacon`) | Counts a view for Trending: one per visitor per event per day, in Redis. Always 204 |
 | `GET` | `/api/newsletter/confirm` | Newsletter email link | Double opt-in confirmation (HMAC of the email), then redirects to `/newsletter` |
-| `GET` | `/api/v1/events/:slug/availability` | Embed (Phase 9) | Live remaining count per tier, from Redis. The event page doesn't need it: its ticket list streams live counts from the server behind `<Suspense>` |
 | `POST` | `/api/v1/scan` | Scanner | Validate a QR token or manual code and check in |
 | `GET` | `/api/v1/scan/:eventId/stats` | Scanner | Checked-in vs total, polled |
 | `GET` | `/api/v1/tickets/:id/pdf` | Attendee, guest link | Ticket PDF, rendered on demand |
 | `GET` | `/api/v1/orders/:reference/tickets.pdf` | Guest link (`?key=`) | All valid tickets in an order, one A5 page each. Rate limited per IP |
 | `GET` | `/api/v1/organizer/events/:id/attendees.csv` | Organizer | CSV export |
-| `GET` | `/api/v1/orders/:reference/status` | Embed iframe | Poll payment result |
+| `GET` | `/api/v1/orders/:reference/status?key=` | Embed iframe | The order's status while the buyer pays in another tab. Authorised by the order link key; 40 a minute per order; reads the database only |
 | `POST` | `/api/webhooks/paystack` | Paystack | `charge.success`, `transfer.*`, `refund.*` |
 | `POST` | `/api/jobs/:job` | QStash | `fulfil-order`, `release-reservation`, `send-email`, `process-payout`… |
 | `GET` | `/api/cron/:task` | Vercel Cron | `release-settlements`, `flush-views`, `reconcile-inventory`, `event-reminders` |
@@ -355,6 +353,7 @@ Every route handler returns the same JSON envelope: `{ data, meta: { requestId }
 - **events:** `createEventDraft`, `updateEvent`, `submitEventForReview`, `cancelEvent`, `duplicateEvent`
 - **ticket-tiers:** `createTier`, `updateTier`, `deleteTier` (only while nothing is sold)
 - **promo-codes:** `createPromoCode`, `updatePromoCode` (a used code keeps its name; the limit can't drop below its uses), `setPromoCodeActive` (codes are switched off, never deleted, as orders point at them)
+- **embed:** `reserveEmbed`, `releaseEmbed`, `startEmbedCheckout` (guest only; returns the Paystack URL instead of redirecting)
 - **tickets / transfers:** `startTransfer`, `acceptTransfer`, `cancelTransfer`
 - **attendees:** `listAttendees`, `attendeeSummary`, CSV export (cells starting `= + - @` are prefixed with `'` so spreadsheets don't run them), `issueComplimentaryTickets` (takes stock like a sale: Redis counter first, then Postgres; audit-logged)
 - **account:** `updateProfile`, `updatePreferences` (password changes and signing out other devices go straight to Better Auth from the browser)
@@ -676,6 +675,19 @@ Test mode is fine for all of them.
   - Documents are kept after a decision, as the record of what was checked. There is no "revoke verification" yet; suspending the account stops a bad organizer meanwhile.
 - **Images** (`features/admin/images.ts`, `/ocean/images`): new logos and new banners for live events, current and new side by side, with a link to the full uncropped file. Approving checks the waiting image is still the one the admin saw (the organizer may have uploaded another since) and refuses otherwise, so nobody can approve an image they haven't looked at. Rejecting takes a reason that goes to the organizer as an in-app notification (`image_review`); their current image stays. Both are audited, and the overview counts the queue.
 - **Audit log** (`features/admin/audit.ts`, `/ocean/audit`): every audit row, newest first, 50 per page, with readable action names. Filter by area (users, events, money, settings), by who did it (name or email) and by record ("history" shows everything done to one target). Rows with no actor were automatic (webhooks). Nothing in the metadata is sensitive: bank accounts appear as their last 4 digits only.
+
+### Phase 9 notes
+
+- **How it works** (`features/embed/`, `app/embed/`, `public/embed.js`): the organizer pastes `<div data-cronticket-event="<slug>" data-theme="light|dark">` and `<script src="<app>/embed.js" async>`. The script puts an iframe of `/embed/<slug>` in the div; the page inside reports its height with `postMessage` (`cronticket:resize`, height only, so sent to any origin) and the script sizes the frame, accepting the message only from the CronTicket origin and from its own frame. Plain ES5, no dependencies.
+- **Pages:** `/embed/<slug>` shows the event in one line and the same ticket picker as the event page (live stock, presale codes). `/embed/<slug>/checkout/<hold>` has the hold timer, order summary, promo codes and buyer details. Their own layout: no site header, not indexed. Unknown or unpublished events show "Tickets aren't available here".
+- **Embed checkout is guest-only:** a frame on another site gets no CronTicket cookies in most browsers, so it never reads a session and orders have no user.
+- **Who owns a hold:** the site uses the `ct_hold` cookie; the embed can't, so its checkout URL carries `key = HMAC(BETTER_AUTH_SECRET, "embed-hold:<hold id>")` (`features/embed/hold-key.ts`). Derived, not stored. The host page can't read a cross-origin frame's URL. Holding, checkout and release refuse a wrong key. Anyone who got the key within the 12-minute hold could only pay for those tickets.
+- **Paying:** the details are submitted in the frame (same `startCheckout`, prices from the server). A blank tab opens during the click, since browsers block tabs opened later, and is sent to Paystack when the action answers, or closed if it failed; Paystack's tab has no `opener`. If the tab was blocked, the frame offers a link. Paystack returns the buyer to `/checkout/result` in that tab, which confirms the payment as usual. The frame asks `/api/v1/orders/:reference/status` every 3 seconds while visible, using the order link key, and shows "You're going!" with a link to the tickets (new tab) once paid. Free orders skip Paystack. Reopening the checkout after paying shows the tickets.
+- **Theme:** `?theme=light|dark`, else the visitor's device. An inline script in the embed layout sets the class before the page paints and stores the choice where next-themes reads it, so it doesn't flip on hydration. (Reading the path in the root theme provider would make every dynamic page suspend under Cache Components.)
+- **Framing** (`next.config.ts`): every page except `/embed/*` sends `frame-ancestors 'none'` and `X-Frame-Options: DENY`, so no site can frame a sign-in or checkout page to trick clicks. Any site may frame the embed (decided 2026-12-15): the money still goes through Paystack to the organizer, so a copied box can't divert it.
+- **Organizers** get the code, a theme choice, a copy button and a live preview at `/organizer/events/<id>/embed`.
+- **Checked** 2026-12-15 on a plain HTML page served from another port: the box loads with live stock, sizes itself, both themes work; `/ocean/login` refused to load in a frame. Not yet checked end to end in a browser: holding, paying in the new tab and the frame picking up the result (needs a test purchase).
+- Dropped from the plan: `GET /api/v1/events` and `/availability`. The embed renders on the server like the site, so nothing calls them.
 
 ---
 

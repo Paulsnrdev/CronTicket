@@ -7,6 +7,7 @@ import { FormAlert } from "@/components/shared/form-alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import type { FieldErrors } from "@/lib/errors";
 
 import { startCheckoutAction } from "../actions";
 
@@ -15,8 +16,10 @@ type Props = {
   promoCode: string | null;
   payLabel: string;
   free: boolean;
-  defaults: { buyerName: string; buyerEmail: string; buyerPhone: string };
+  defaults: BuyerDetails;
 };
+
+type BuyerDetails = { buyerName: string; buyerEmail: string; buyerPhone: string };
 
 const FIELDS = [
   { name: "buyerName", label: "Full name", type: "text", autoComplete: "name", hint: null },
@@ -35,45 +38,51 @@ export function CheckoutForm({ reservationId, promoCode, payLabel, free, default
       <input type="hidden" name="reservationId" value={reservationId} />
       {promoCode && <input type="hidden" name="promoCode" value={promoCode} />}
       <FormAlert message={error?.message ?? null} />
-
-      {FIELDS.map((field) => {
-        const message = error?.fields?.[field.name]?.[0];
-        const describedBy = message ? `${field.name}-error` : field.hint ? `${field.name}-hint` : undefined;
-        return (
-          <Field key={field.name} data-invalid={Boolean(message)}>
-            <FieldLabel htmlFor={field.name}>{field.label}</FieldLabel>
-            <Input
-              id={field.name}
-              name={field.name}
-              type={field.type}
-              autoComplete={field.autoComplete}
-              required
-              maxLength={field.name === "buyerEmail" ? 254 : 100}
-              defaultValue={state?.values[field.name] ?? defaults[field.name]}
-              aria-invalid={Boolean(message)}
-              aria-describedby={describedBy}
-              className="h-10"
-            />
-            {message ? (
-              <FieldError id={`${field.name}-error`}>{message}</FieldError>
-            ) : (
-              field.hint && (
-                <FieldDescription id={`${field.name}-hint`}>{field.hint}</FieldDescription>
-              )
-            )}
-          </Field>
-        );
-      })}
+      <BuyerFields fields={error?.fields} values={state?.values} defaults={defaults} />
 
       <Button type="submit" size="lg" className="h-11" disabled={pending}>
         {!free && <LockIcon aria-hidden />}
         {pending ? (free ? "Booking…" : "Opening secure payment…") : payLabel}
       </Button>
-      {!free && (
-        <p className="text-center text-xs text-muted-foreground">
-          You&apos;ll pay on Paystack&apos;s secure page by card, bank transfer or USSD.
-        </p>
-      )}
+      {!free && <PaystackNote />}
     </form>
+  );
+}
+
+// The name, email and phone inputs, shared with the embed's checkout.
+export function BuyerFields({ fields, values, defaults }: { fields?: FieldErrors; values?: Record<string, string>; defaults: BuyerDetails }) {
+  return FIELDS.map((field) => {
+    const message = fields?.[field.name]?.[0];
+    const describedBy = message ? `${field.name}-error` : field.hint ? `${field.name}-hint` : undefined;
+    return (
+      <Field key={field.name} data-invalid={Boolean(message)}>
+        <FieldLabel htmlFor={field.name}>{field.label}</FieldLabel>
+        <Input
+          id={field.name}
+          name={field.name}
+          type={field.type}
+          autoComplete={field.autoComplete}
+          required
+          maxLength={field.name === "buyerEmail" ? 254 : 100}
+          defaultValue={values?.[field.name] ?? defaults[field.name]}
+          aria-invalid={Boolean(message)}
+          aria-describedby={describedBy}
+          className="h-10"
+        />
+        {message ? (
+          <FieldError id={`${field.name}-error`}>{message}</FieldError>
+        ) : (
+          field.hint && <FieldDescription id={`${field.name}-hint`}>{field.hint}</FieldDescription>
+        )}
+      </Field>
+    );
+  });
+}
+
+export function PaystackNote() {
+  return (
+    <p className="text-center text-xs text-muted-foreground">
+      You&apos;ll pay on Paystack&apos;s secure page by card, bank transfer or USSD.
+    </p>
   );
 }

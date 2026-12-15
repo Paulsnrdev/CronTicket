@@ -71,7 +71,7 @@ export async function startCheckout(
   deps: Deps,
   input: CheckoutInput & { userId: string | null },
   now: Date,
-): Promise<{ redirectUrl: string }> {
+): Promise<{ redirectUrl: string; orderReference: string; free: boolean }> {
   const prepared = await db.transaction(async (tx): Promise<Prepared> => {
     // Locks the hold, so two submits for it run one after the other.
     const [reservation] = await tx
@@ -194,7 +194,7 @@ export async function startCheckout(
     );
     deps.orderPaid(prepared.orderId);
     resultUrl.searchParams.set("order", prepared.orderReference);
-    return { redirectUrl: resultUrl.toString() };
+    return { redirectUrl: resultUrl.toString(), orderReference: prepared.orderReference, free: true };
   }
 
   // No query string: Paystack appends `?trxref=…&reference=…` itself, and a reference of our own
@@ -208,7 +208,7 @@ export async function startCheckout(
       callbackUrl: resultUrl.toString(),
       metadata: { orderReference: prepared.orderReference },
     });
-    return { redirectUrl: authorizationUrl };
+    return { redirectUrl: authorizationUrl, orderReference: prepared.orderReference, free: false };
   } catch (error) {
     // Paystack never saw this attempt, so it can't be paid; the buyer can simply try again.
     await db

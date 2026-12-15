@@ -10,6 +10,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { TierStatus } from "@/features/discovery/badges";
 import { formatMoney } from "@/lib/money";
+import type { Result } from "@/lib/result";
 
 import { reserveAction } from "../actions";
 
@@ -39,6 +40,9 @@ const STATUS_STYLES: Record<TierStatus, string> = {
 // "closed" is a cancelled or past event, where only the prices are listed.
 type PickerState = "open" | "loading" | "closed";
 
+// The event page holds tickets with reserveAction; the embed passes its own.
+export type ReserveAction = (previous: Result<null> | null, formData: FormData) => Promise<Result<null>>;
+
 // − / + steppers over each tier's allowed quantities, so nothing outside them (a negative number,
 // more than the per-order limit) can be picked. The server checks every quantity again anyway.
 export function TicketPicker({
@@ -46,13 +50,15 @@ export function TicketPicker({
   currency,
   tiers,
   state,
+  action = reserveAction,
 }: {
   eventId: string;
   currency: string;
   tiers: PickerTier[];
   state: PickerState;
+  action?: ReserveAction;
 }) {
-  const [result, formAction, pending] = useActionState(reserveAction, null);
+  const [result, formAction, pending] = useActionState(action, null);
   const [selected, setSelected] = useState<Record<string, number>>({});
   const count = tiers.reduce((sum, t) => sum + (selected[t.id] ?? 0), 0);
   const subtotal = tiers.reduce((sum, t) => sum + t.priceMinor * (selected[t.id] ?? 0), 0);

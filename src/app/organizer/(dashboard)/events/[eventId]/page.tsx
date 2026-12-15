@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, ChartColumnIcon, EyeIcon, PencilIcon, ScanLineIcon, TagIcon, TicketIcon, UsersIcon } from "lucide-react";
+import { ArrowLeftIcon, ChartColumnIcon, CodeIcon, EyeIcon, PencilIcon, ScanLineIcon, TagIcon, TicketIcon, UsersIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -192,6 +192,21 @@ async function Event({ params }: Pick<PageProps<"/organizer/events/[eventId]">, 
           </Link>
         </Button>
       </section>
+
+      {event.status !== "cancelled" && (
+        <section className="flex items-center justify-between gap-4 rounded-xl border p-4 sm:p-6">
+          <div>
+            <h2 className="text-xl font-semibold">Sell on your website</h2>
+            <p className="mt-1 text-sm text-muted-foreground">A ticket box for your own site, in two lines of code.</p>
+          </div>
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/organizer/events/${event.id}/embed`}>
+              <CodeIcon aria-hidden />
+              Get the code
+            </Link>
+          </Button>
+        </section>
+      )}
 
       {event.status !== "cancelled" && (
         <section className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6">

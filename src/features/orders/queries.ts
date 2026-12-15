@@ -90,6 +90,25 @@ export async function getGuestOrder(db: Db, reference: string, key: string): Pro
   return getOrderWithTickets(db, order.id);
 }
 
+// Just the status, for the embed waiting on a payment. Same key as the order link.
+export async function getGuestOrderStatus(db: Db, reference: string, key: string) {
+  const [order] = await db
+    .select({ status: orders.status, accessKeyHash: orders.accessKeyHash })
+    .from(orders)
+    .where(eq(orders.reference, reference));
+  return order && accessKeyMatches(key, order.accessKeyHash) ? order.status : null;
+}
+
+// The order a hold became, if any: the embed's checkout reopened after paying shows the tickets
+// rather than "this hold has ended".
+export async function getReservationOrder(db: Db, reservationId: string) {
+  const [order] = await db
+    .select({ reference: orders.reference, status: orders.status })
+    .from(orders)
+    .where(eq(orders.reservationId, reservationId));
+  return order ?? null;
+}
+
 // The signed-in user's order and payment history, newest first. Checkouts that were never paid
 // (still pending, or expired) are left out: nothing happened to the buyer's money.
 export async function listMyOrders(db: Db, userId: string) {

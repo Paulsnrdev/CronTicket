@@ -7,7 +7,7 @@ import { formatShortDate } from "@/lib/dates";
 import { getRedis } from "@/lib/redis";
 
 import { liveAvailability } from "../queries";
-import { TicketPicker, type PickerTier } from "./ticket-picker";
+import { TicketPicker, type PickerTier, type ReserveAction } from "./ticket-picker";
 
 // Builds the picker rows. `live` comes from Redis at request time; without it (the cached
 // placeholder, or a closed event) the statuses and counts are the cached page data's.
@@ -40,7 +40,7 @@ const range = (from: number, to: number) => Array.from({ length: to - from + 1 }
 // so live availability streams in behind its own boundary; until it arrives the list shows the
 // cached counts with the form disabled.
 // A preview (the organizer's draft) lists the tickets without live stock or a way to buy.
-export function TicketPanel({ event, preview = false }: { event: PublicEvent; preview?: boolean }) {
+export function TicketPanel({ event, preview = false, action }: { event: PublicEvent; preview?: boolean; action?: ReserveAction }) {
   const closed = preview || event.badges.includes("cancelled") || event.badges.includes("ended");
 
   return (
@@ -59,16 +59,16 @@ export function TicketPanel({ event, preview = false }: { event: PublicEvent; pr
             <TicketPicker eventId={event.id} currency={event.currency} tiers={pickerTiers(event)} state="loading" />
           }
         >
-          <LiveTickets event={event} />
+          <LiveTickets event={event} action={action} />
         </Suspense>
       )}
     </section>
   );
 }
 
-async function LiveTickets({ event }: { event: PublicEvent }) {
+async function LiveTickets({ event, action }: { event: PublicEvent; action?: ReserveAction }) {
   await connection();
   const now = new Date();
   const remaining = await liveAvailability(getRedis(), event.id, event.tiers, now);
-  return <TicketPicker eventId={event.id} currency={event.currency} tiers={pickerTiers(event, { now, remaining })} state="open" />;
+  return <TicketPicker eventId={event.id} currency={event.currency} tiers={pickerTiers(event, { now, remaining })} state="open" action={action} />;
 }
