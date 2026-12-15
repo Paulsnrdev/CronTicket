@@ -1,26 +1,24 @@
 "use client";
 
 import { CopyIcon, Share2Icon } from "lucide-react";
-import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 
-const noSubscription = () => () => {};
-
 // WhatsApp first: it's how most event links travel in Nigeria. The links work without
-// JavaScript; "Share" (the phone's share sheet) and "Copy link" need it.
+// JavaScript; "Share" and "Copy link" need it. "Share" is always shown, so the row doesn't
+// rewrap (and push the page down) once the browser says whether it has a share sheet.
 export function ShareButtons({ url, title }: { url: string; title: string }) {
   const text = `${title} on CronTicket`;
-  // Known only in the browser; false on the server so both render the same HTML.
-  const canShare = useSyncExternalStore(noSubscription, () => "share" in navigator, () => false);
   const links = [
     { label: "WhatsApp", href: `https://wa.me/?text=${encodeURIComponent(`${text}: ${url}`)}` },
     { label: "X", href: `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}` },
     { label: "Facebook", href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}` },
   ];
 
+  // The phone's share sheet, or the link copied where there isn't one.
   async function share() {
+    if (!("share" in navigator)) return copy();
     try {
       await navigator.share({ title: text, url });
     } catch {
@@ -40,12 +38,10 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-sm font-medium">Share:</span>
-      {canShare && (
-        <Button variant="outline" size="sm" onClick={share}>
-          <Share2Icon aria-hidden />
-          Share
-        </Button>
-      )}
+      <Button variant="outline" size="sm" onClick={share}>
+        <Share2Icon aria-hidden />
+        Share
+      </Button>
       {links.map((link) => (
         <Button key={link.label} variant="outline" size="sm" asChild>
           <a href={link.href} target="_blank" rel="noopener noreferrer">

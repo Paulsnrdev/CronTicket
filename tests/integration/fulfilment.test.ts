@@ -85,22 +85,20 @@ async function checkedOut(
     .values({ eventId: event.id, items: [{ tierId: tier.id, quantity: options.quantity ?? 2 }], expiresAt: new Date(now.getTime() + HOLD_MS) })
     .returning();
 
+  const { order, payment, redirectUrl } = await checkoutHold(s, reservation.id, options.promo ? "LAGOS10" : undefined);
+  return { event, tier, reservation, order, payment, redirectUrl };
+}
+
+async function checkoutHold(s: ReturnType<typeof services>, reservationId: string, promoCode?: string) {
   const { redirectUrl } = await startCheckout(
     db,
     { ...s.deps, secret: "s".repeat(32), appUrl: "https://cronticket.test" },
-    {
-      reservationId: reservation.id,
-      buyerName: "Tunde Bakare",
-      buyerEmail: "tunde@example.com",
-      buyerPhone: "+2348098765432",
-      promoCode: options.promo ? "LAGOS10" : undefined,
-      userId: null,
-    },
+    { reservationId, buyerName: "Tunde Bakare", buyerEmail: "tunde@example.com", buyerPhone: "+2348098765432", promoCode, userId: null },
     now,
   );
-  const [order] = await db.select().from(orders).where(eq(orders.reservationId, reservation.id));
+  const [order] = await db.select().from(orders).where(eq(orders.reservationId, reservationId));
   const [payment] = await db.select().from(payments).where(eq(payments.orderId, order.id));
-  return { event, tier, reservation, order, payment, redirectUrl };
+  return { order, payment, redirectUrl };
 }
 
 const ticketsOf = (orderId: string) =>
@@ -170,6 +168,28 @@ describe("fulfilPayment", () => {
     expect(await db.select().from(ledgerEntries).where(eq(ledgerEntries.orderId, order.id))).toHaveLength(1);
     expect((await tierOf(tier.id)).soldCount).toBe(3);
     expect(await db.select().from(orders).where(eq(orders.reservationId, order.reservationId))).toHaveLength(1);
+  });
+
+  // Phase 10 load test. Redis normally stops more holds than there are tickets; this is the case
+  // where it didn't, so only Postgres's conditional update stands between buyers and overselling.
+  it("never sells more than the stock when many payments land at once", async () => {
+    const s = services();
+    const first = await checkedOut(s, { quantity: 1, stock: 10 });
+    const others = await db
+      .insert(bookingReservations)
+      .values(Array.from({ length: 24 }, () => ({ eventId: first.event.id, items: [{ tierId: first.tier.id, quantity: 1 }], expiresAt: new Date(now.getTime() + HOLD_MS) })))
+      .returning();
+    const buyers = [first, ...(await Promise.all(others.map((r) => checkoutHold(s, r.id))))];
+    for (const { payment } of buyers) s.paystack.pay(payment.reference, payment.amountMinor);
+
+    const outcomes = await Promise.all(buyers.map(({ payment }) => fulfilPayment(db, s.deps, payment.reference, now)));
+
+    expect(outcomes.filter((o) => o === "paid")).toHaveLength(10);
+    expect(outcomes.filter((o) => o === "refunding")).toHaveLength(15);
+    expect((await tierOf(first.tier.id)).soldCount).toBe(10);
+    const issued = await Promise.all(buyers.map(({ order }) => ticketsOf(order.id)));
+    expect(issued.flat()).toHaveLength(10);
+    expect(s.paystack.refunded).toHaveLength(15);
   });
 
   it("waits while Paystack hasn't settled the payment, and changes nothing", async () => {

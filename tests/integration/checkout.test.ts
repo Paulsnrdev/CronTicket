@@ -145,6 +145,25 @@ describe("startCheckout", () => {
     expect(await db.select().from(orders).where(eq(orders.reservationId, reservation.id))).toHaveLength(0);
   });
 
+  // Phase 10 load test: the use is claimed by a conditional update, so a rush can't overshoot the limit.
+  it("gives a limited promo code to exactly as many buyers as it allows when many try at once", async () => {
+    const paystack = fakePaystack();
+    const { event, tier } = await hold();
+    const code = await promo(event.id, { maxUses: 5 });
+    const holds = await db
+      .insert(bookingReservations)
+      .values(Array.from({ length: 20 }, () => ({ eventId: event.id, items: [{ tierId: tier.id, quantity: 1 }], expiresAt: new Date(now.getTime() + HOLD_MS) })))
+      .returning();
+
+    const results = await Promise.all(holds.map((r) => errorCode(checkout(r.id, paystack, { promoCode: "LAGOS10" }))));
+
+    expect(results.filter((r) => r === null)).toHaveLength(5);
+    expect(results.filter((r) => r === "VALIDATION_ERROR")).toHaveLength(15);
+    const [stored] = await db.select().from(promoCodes).where(eq(promoCodes.id, code.id));
+    expect(stored.usedCount).toBe(5);
+    expect(await db.select().from(orders).where(eq(orders.promoCodeId, code.id))).toHaveLength(5);
+  });
+
   it("refuses a hold that has ended or was released", async () => {
     const ended = await hold(1, new Date(now.getTime() + 60_000));
     const released = await hold(1);

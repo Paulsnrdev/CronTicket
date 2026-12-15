@@ -49,7 +49,11 @@ async function Explore({ searchParams }: Pick<PageProps<"/events">, "searchParam
         <FiltersForm filters={filters} categories={categories} idPrefix="d" />
       </aside>
 
-      <section className="flex flex-col gap-4 lg:col-span-3" aria-label="Results">
+      <section className="flex flex-col gap-4 lg:col-span-3" aria-labelledby="results-heading">
+        {/* Keeps the headings in order (page title, then this, then each event) for screen readers. */}
+        <h2 id="results-heading" className="sr-only">
+          Results
+        </h2>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {total === 1 ? "1 event" : `${total.toLocaleString("en-NG")} events`}
           {filters.q && <> for &ldquo;{filters.q}&rdquo;</>}
@@ -61,7 +65,7 @@ async function Explore({ searchParams }: Pick<PageProps<"/events">, "searchParam
           <NoResults />
         ) : (
           <>
-            <EventGrid events={events} columns={3} />
+            <EventGrid events={events} columns={3} leadsPage />
             {pages > 1 && <Pagination filters={filters} pages={pages} />}
           </>
         )}

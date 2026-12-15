@@ -14,7 +14,7 @@ export function priceLabel(event: { isFree: boolean; priceFrom: number | null; c
   return `From ${formatMoney(event.priceFrom, event.currency)}`;
 }
 
-export function EventCard({ event }: { event: EventCardData }) {
+export function EventCard({ event, priority = false }: { event: EventCardData; priority?: boolean }) {
   const price = priceLabel(event);
 
   return (
@@ -23,6 +23,7 @@ export function EventCard({ event }: { event: EventCardData }) {
         <EventBanner
           bannerUrl={event.bannerUrl}
           categorySlug={event.categorySlug}
+          priority={priority}
           sizes="(min-width: 1024px) 280px, (min-width: 640px) 45vw, 90vw"
           className="aspect-video"
         />

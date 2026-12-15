@@ -38,7 +38,8 @@ export function CategoryIcon({ slug, className }: { slug: string; className?: st
 type EventBannerProps = {
   bannerUrl: string | null;
   categorySlug: string;
-  // Set on the one banner above the fold, so it loads first (LCP).
+  // Set on the one banner most likely to be the largest thing on screen (LCP), so it loads first.
+  // Pages stream, so a <head> preload can't name it in time; a high fetch priority can.
   priority?: boolean;
   sizes: string;
   className?: string;
@@ -50,7 +51,15 @@ export function EventBanner({ bannerUrl, categorySlug, priority = false, sizes, 
   if (bannerUrl) {
     return (
       <div className={cn("relative overflow-hidden bg-muted", className)}>
-        <Image src={bannerUrl} alt="" fill sizes={sizes} priority={priority} className="object-cover" />
+        <Image
+          src={bannerUrl}
+          alt=""
+          fill
+          sizes={sizes}
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
+          className="object-cover"
+        />
       </div>
     );
   }

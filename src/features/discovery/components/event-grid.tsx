@@ -7,12 +7,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { EventCard as EventCardData } from "../data";
 import { EventCard } from "./event-card";
 
-export function EventGrid({ events, columns = 4 }: { events: EventCardData[]; columns?: 3 | 4 }) {
+// `leadsPage` when the grid is the first thing on the page: its first picture then loads first.
+export function EventGrid({ events, columns = 4, leadsPage = false }: { events: EventCardData[]; columns?: 3 | 4; leadsPage?: boolean }) {
   return (
     <ul className={columns === 3 ? "grid gap-4 sm:grid-cols-2 xl:grid-cols-3" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-4"}>
-      {events.map((event) => (
+      {events.map((event, i) => (
         <li key={event.id}>
-          <EventCard event={event} />
+          <EventCard event={event} priority={leadsPage && i === 0} />
         </li>
       ))}
     </ul>
