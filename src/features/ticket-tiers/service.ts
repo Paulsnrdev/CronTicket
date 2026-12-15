@@ -1,5 +1,5 @@
 import { and, eq, gt, sql } from "drizzle-orm";
-import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import type { PgDatabase, PgInsertValue, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 import * as schema from "@/db/schema";
 import { LOCKED_MESSAGE } from "@/features/events/service";
@@ -63,19 +63,31 @@ function columns(input: Tier, event: { timezone: string; endsAt: Date }) {
   };
 }
 
-export async function createTier(db: Db, organizerId: string, eventId: string, input: Tier): Promise<TierChange> {
+// Adds ticket types in one insert: all of them or none. A field error names the ticket type it's
+// on ("tiers.1.price"), matching the add form's field names.
+export async function createTiers(db: Db, organizerId: string, eventId: string, inputs: Tier[]): Promise<TierChange> {
   const event = await ownedEvent(db, organizerId, eventId);
-  if (input.visibility === "presale" && !input.presaleCode) fieldError("presaleCode", "Choose the code buyers will enter.");
-  const values = columns(input, event);
-  const presalePasswordHash = input.visibility === "presale" ? await hashPresaleCode(input.presaleCode) : null;
+  const rows: PgInsertValue<typeof ticketTiers>[] = [];
+  for (const [index, input] of inputs.entries()) {
+    try {
+      if (input.visibility === "presale" && !input.presaleCode) fieldError("presaleCode", "Choose the code buyers will enter.");
+      const values = columns(input, event);
+      const presalePasswordHash = input.visibility === "presale" ? await hashPresaleCode(input.presaleCode) : null;
+      rows.push({
+        ...values,
+        eventId: event.id,
+        presalePasswordHash,
+        // New tiers go to the end of the list, in the order they were entered.
+        sortOrder: sql`(select coalesce(max(${ticketTiers.sortOrder}), -1) + ${index + 1} from ${ticketTiers} where ${ticketTiers.eventId} = ${event.id})`,
+      });
+    } catch (error) {
+      if (!(error instanceof AppError) || !error.fields) throw error;
+      const fields = Object.fromEntries(Object.entries(error.fields).map(([field, messages]) => [`tiers.${index}.${field}`, messages]));
+      throw new AppError(error.code, `Ticket type ${index + 1}: ${error.message}`, fields);
+    }
+  }
 
-  await db.insert(ticketTiers).values({
-    ...values,
-    eventId: event.id,
-    presalePasswordHash,
-    // New tiers go to the end of the list.
-    sortOrder: sql`(select coalesce(max(${ticketTiers.sortOrder}), -1) + 1 from ${ticketTiers} where ${ticketTiers.eventId} = ${event.id})`,
-  });
+  await db.insert(ticketTiers).values(rows);
   return { eventSlug: event.slug, live: event.status === "published" };
 }
 

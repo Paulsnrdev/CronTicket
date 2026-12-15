@@ -4,8 +4,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { bookingReservations, events, ticketTiers } from "@/db/schema";
 import type { AdjustResult } from "@/features/reservations/inventory";
 import { listEventTiers } from "@/features/ticket-tiers/queries";
-import { tierSchema, type TierInput } from "@/features/ticket-tiers/schemas";
-import { createTier, deleteTier, updateTier } from "@/features/ticket-tiers/service";
+import { tierListSchema, tierSchema, type TierInput } from "@/features/ticket-tiers/schemas";
+import { createTiers, deleteTier, updateTier } from "@/features/ticket-tiers/service";
 
 import { createEvent, createOrganizer } from "../helpers/factories";
 import { createTestDb, type TestDb } from "../helpers/test-db";
@@ -17,8 +17,7 @@ beforeAll(async () => {
 });
 
 // The factory's events run 14 March 2027, 7pm to midnight Lagos time.
-const input = (overrides: Partial<TierInput> = {}) =>
-  tierSchema.parse({
+const rawInput = (overrides: Partial<TierInput> = {}): TierInput => ({
     name: "VIP",
     description: "",
     price: "25000",
@@ -34,7 +33,8 @@ const input = (overrides: Partial<TierInput> = {}) =>
     presaleCode: "",
     isTransferable: true,
     ...overrides,
-  } satisfies TierInput);
+  });
+const input = (overrides: Partial<TierInput> = {}) => tierSchema.parse(rawInput(overrides));
 
 const errorOf = (promise: Promise<unknown>) =>
   promise.then(
@@ -56,8 +56,8 @@ async function tierOf(eventId: string) {
 describe("adding a ticket type", () => {
   it("stores the price in kobo and the sales window on the event's clock", async () => {
     const { event, organizer } = await createEvent(db);
-    await createTier(db, organizer.id, event.id, input({ salesStartDate: "2027-01-01", salesStartTime: "09:00", salesEndDate: "2027-03-14", salesEndTime: "18:00" }));
-    await createTier(db, organizer.id, event.id, input({ name: "Table for 10", ticketsPerUnit: "10" }));
+    await createTiers(db, organizer.id, event.id, [input({ salesStartDate: "2027-01-01", salesStartTime: "09:00", salesEndDate: "2027-03-14", salesEndTime: "18:00" })]);
+    await createTiers(db, organizer.id, event.id, [input({ name: "Table for 10", ticketsPerUnit: "10" })]);
 
     const tiers = await listEventTiers(db, organizer.id, event.id);
     expect(tiers.map((t) => t.name)).toEqual(["VIP", "Table for 10"]);
@@ -70,25 +70,51 @@ describe("adding a ticket type", () => {
 
   it("needs a presale code, sales that end by the event, and an event the organizer owns and can change", async () => {
     const { event, organizer } = await createEvent(db);
-    expect(await errorOf(createTier(db, organizer.id, event.id, input({ visibility: "presale" })))).toEqual({ code: "VALIDATION_ERROR", fields: ["presaleCode"] });
-    expect(await errorOf(createTier(db, organizer.id, event.id, input({ salesEndDate: "2027-03-16", salesEndTime: "12:00" })))).toEqual({
+    expect(await errorOf(createTiers(db, organizer.id, event.id, [input({ visibility: "presale" })]))).toEqual({ code: "VALIDATION_ERROR", fields: ["tiers.0.presaleCode"] });
+    expect(await errorOf(createTiers(db, organizer.id, event.id, [input({ salesEndDate: "2027-03-16", salesEndTime: "12:00" })]))).toEqual({
       code: "VALIDATION_ERROR",
-      fields: ["salesEndDate"],
+      fields: ["tiers.0.salesEndDate"],
     });
 
     const other = await createOrganizer(db);
-    expect((await errorOf(createTier(db, other.id, event.id, input())))?.code).toBe("NOT_FOUND");
+    expect((await errorOf(createTiers(db, other.id, event.id, [input()])))?.code).toBe("NOT_FOUND");
 
     await db.update(events).set({ status: "pending_review" }).where(eq(events.id, event.id));
-    expect((await errorOf(createTier(db, organizer.id, event.id, input())))?.code).toBe("CONFLICT");
+    expect((await errorOf(createTiers(db, organizer.id, event.id, [input()])))?.code).toBe("CONFLICT");
     expect(await listEventTiers(db, organizer.id, event.id)).toHaveLength(0);
+  });
+});
+
+describe("adding several ticket types at once", () => {
+  it("saves them in the order entered, after the ones already there", async () => {
+    const { event, organizer } = await createEvent(db);
+    await createTiers(db, organizer.id, event.id, [input({ name: "Early Bird" })]);
+    await createTiers(db, organizer.id, event.id, [input({ name: "Regular" }), input({ name: "VIP" }), input({ name: "Table for 5", ticketsPerUnit: "5" })]);
+
+    const tiers = await listEventTiers(db, organizer.id, event.id);
+    expect(tiers.map((t) => t.name)).toEqual(["Early Bird", "Regular", "VIP", "Table for 5"]);
+  });
+
+  it("saves none when one has a mistake, and names the one at fault", async () => {
+    const { event, organizer } = await createEvent(db);
+    const failed = createTiers(db, organizer.id, event.id, [input({ name: "Regular" }), input({ name: "VIP", visibility: "presale" })]);
+    expect(await errorOf(failed)).toEqual({ code: "VALIDATION_ERROR", fields: ["tiers.1.presaleCode"] });
+    expect(await listEventTiers(db, organizer.id, event.id)).toHaveLength(0);
+  });
+
+  it("puts form mistakes on the right ticket type", () => {
+    const blank = { ...rawInput(), price: "", quantity: "" };
+    const parsed = tierListSchema.safeParse({ tiers: [rawInput(), blank] });
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues.map((issue) => issue.path.join("."))).toEqual(["tiers.1.price", "tiers.1.quantity"]);
+    expect(tierListSchema.safeParse({ tiers: [] }).success).toBe(false);
   });
 });
 
 describe("changing a ticket type", () => {
   it("fixes the price and group size once tickets have sold, and keeps the quantity above sales", async () => {
     const { event, organizer } = await createEvent(db);
-    await createTier(db, organizer.id, event.id, input());
+    await createTiers(db, organizer.id, event.id, [input()]);
     const tier = await tierOf(event.id);
     await db.update(ticketTiers).set({ soldCount: 40 }).where(eq(ticketTiers.id, tier.id));
     const stock = fakeStock();
@@ -105,7 +131,7 @@ describe("changing a ticket type", () => {
 
   it("moves the live counter by the change, and refuses a cut into tickets in carts", async () => {
     const { event, organizer } = await createEvent(db);
-    await createTier(db, organizer.id, event.id, input());
+    await createTiers(db, organizer.id, event.id, [input()]);
     await db.update(events).set({ status: "published" }).where(eq(events.id, event.id));
     const tier = await tierOf(event.id);
 
@@ -132,7 +158,7 @@ describe("changing a ticket type", () => {
 
   it("puts the counter back when the row can't be saved", async () => {
     const { event, organizer } = await createEvent(db);
-    await createTier(db, organizer.id, event.id, input());
+    await createTiers(db, organizer.id, event.id, [input()]);
     await db.update(events).set({ status: "published" }).where(eq(events.id, event.id));
     const tier = await tierOf(event.id);
 
@@ -151,7 +177,7 @@ describe("changing a ticket type", () => {
 
   it("keeps the presale code when the form leaves it blank", async () => {
     const { event, organizer } = await createEvent(db);
-    await createTier(db, organizer.id, event.id, input());
+    await createTiers(db, organizer.id, event.id, [input()]);
     const tier = await tierOf(event.id);
     const stock = fakeStock();
 
@@ -166,7 +192,7 @@ describe("changing a ticket type", () => {
 describe("deleting a ticket type", () => {
   it("works only when nobody has bought or is holding one", async () => {
     const { event, organizer } = await createEvent(db);
-    await createTier(db, organizer.id, event.id, input());
+    await createTiers(db, organizer.id, event.id, [input()]);
     const tier = await tierOf(event.id);
 
     await db.update(ticketTiers).set({ soldCount: 1 }).where(eq(ticketTiers.id, tier.id));

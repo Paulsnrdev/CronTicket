@@ -50,7 +50,7 @@ async function Tiers({ params }: Pick<PageProps<"/organizer/events/[eventId]/tic
           <Button asChild>
             <Link href={`/organizer/events/${event.id}/tickets/new`}>
               <PlusIcon aria-hidden />
-              Add ticket type
+              Add ticket types
             </Link>
           </Button>
         )}

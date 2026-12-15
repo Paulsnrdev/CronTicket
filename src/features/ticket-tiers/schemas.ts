@@ -56,6 +56,16 @@ export const tierSchema = z
 export type TierInput = z.input<typeof tierSchema>;
 export type Tier = z.output<typeof tierSchema>;
 
+export const MAX_NEW_TIERS = 20;
+
+// The add page saves several ticket types at once. The edit page uses the same shape with one.
+export const tierListSchema = z.object({
+  tiers: z.array(tierSchema).min(1, "Add at least one ticket type.").max(MAX_NEW_TIERS, `Add up to ${MAX_NEW_TIERS} at a time.`),
+});
+
+export type TierListInput = z.input<typeof tierListSchema>;
+export type TierList = z.output<typeof tierListSchema>;
+
 // Starting points for the name and group size; organizers can still type anything.
 export const TIER_PRESETS = [
   { name: "Early Bird", ticketsPerUnit: 1 },
