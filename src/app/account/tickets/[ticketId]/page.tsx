@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { REFUND_POLICIES } from "@/features/checkout/refund-policy";
 import { TicketQr } from "@/features/orders/components/ticket-qr";
+import { TicketStub } from "@/features/orders/components/ticket-stub";
 import { ResendVerification } from "@/features/auth/components/resend-verification";
 import { getMyTicket, type MyTicket } from "@/features/tickets/queries";
 import { ticketStatusLabel } from "@/features/tickets/status";
@@ -54,24 +55,25 @@ async function Ticket({ params, searchParams }: PageProps<"/account/tickets/[tic
         My tickets
       </Link>
       {received && (
-        <p role="status" className="flex items-center gap-2 rounded-lg bg-muted p-3 text-sm font-medium">
-          <CircleCheckIcon className="size-4 text-primary" aria-hidden />
+        <p role="status" className="flex items-center gap-2 rounded-lg border border-success/30 bg-success/5 p-3 text-sm font-medium">
+          <CircleCheckIcon className="size-4 text-success" aria-hidden />
           This ticket is now yours, in your name.
         </p>
       )}
 
-      <div className="grid gap-8 md:grid-cols-[minmax(0,20rem)_1fr]">
-        <section aria-label="Ticket" className="flex flex-col items-center gap-3 rounded-xl bg-card p-6 ring-1 ring-foreground/10">
-          {usable ? (
-            <div className="w-full max-w-64">
-              <TicketQr token={signTicketToken(ticket.id, ticket.tokenVersion, env().TICKET_SIGNING_SECRET)} label={`QR code for your ${ticket.tierName} ticket`} />
-            </div>
-          ) : (
-            <p className="flex aspect-square w-full max-w-64 items-center justify-center rounded-md bg-muted font-semibold">{status}</p>
-          )}
-          <p className="font-mono text-2xl font-bold tracking-widest">{ticket.code}</p>
-          <p className="font-semibold">{ticket.tierName}</p>
-          {usable && status && <p className="text-sm text-muted-foreground">{status}</p>}
+      <div className="grid gap-10 md:grid-cols-[minmax(0,21rem)_1fr] lg:gap-14">
+        {/* First on phones: at the door, the QR is the only thing that matters. */}
+        <section aria-label="Ticket" className="flex flex-col gap-3">
+          <TicketStub
+            eventTitle={event.title}
+            tierName={ticket.tierName}
+            holder={ticket.holderName}
+            code={ticket.code}
+            checkedIn={Boolean(ticket.checkedInAt)}
+            unusable={usable ? null : status}
+          >
+            <TicketQr token={signTicketToken(ticket.id, ticket.tokenVersion, env().TICKET_SIGNING_SECRET)} label={`QR code for your ${ticket.tierName} ticket`} />
+          </TicketStub>
           {usable && (
             <Button asChild variant="outline" className="w-full">
               <a href={`/api/v1/tickets/${ticket.id}/pdf`} download>
@@ -82,17 +84,17 @@ async function Ticket({ params, searchParams }: PageProps<"/account/tickets/[tic
           )}
         </section>
 
-        <div className="flex flex-col gap-6">
-          <header className="flex flex-col gap-1">
-            <h1 className="text-3xl font-bold">{event.title}</h1>
-            <p className="text-muted-foreground">{formatEventRange(event.startsAt, event.endsAt, event.timezone)}</p>
+        <div className="flex flex-col gap-8">
+          <header className="flex flex-col gap-2">
+            <h1 className="display text-5xl">{event.title}</h1>
+            <p className="text-lg text-muted-foreground">{formatEventRange(event.startsAt, event.endsAt, event.timezone)}</p>
             <p className="text-muted-foreground">{where}</p>
-            <Link href={`/events/${event.slug}`} className="text-sm font-medium text-primary hover:underline">
+            <Link href={`/events/${event.slug}`} className="text-sm font-medium underline underline-offset-4 hover:text-primary">
               Event details
             </Link>
           </header>
 
-          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 border-y py-4 text-sm">
             <dt className="text-muted-foreground">Name on ticket</dt>
             <dd>{ticket.holderName}</dd>
             <dt className="text-muted-foreground">Order</dt>
@@ -156,8 +158,8 @@ function Transfer({
   if (closed === null) return null;
 
   return (
-    <section aria-labelledby="transfer-heading" className="flex flex-col gap-3 rounded-xl bg-card p-5 ring-1 ring-foreground/10">
-      <h2 id="transfer-heading" className="text-lg font-bold">
+    <section aria-labelledby="transfer-heading" className="panel flex flex-col gap-3 p-6">
+      <h2 id="transfer-heading" className="text-lg font-semibold">
         Give this ticket to someone
       </h2>
       {closed ? (

@@ -11,6 +11,7 @@ import { getDb } from "@/db";
 import { REFUND_POLICIES } from "@/features/checkout/refund-policy";
 import { OrderAmounts } from "@/features/orders/components/order-amounts";
 import { TicketQr } from "@/features/orders/components/ticket-qr";
+import { TicketStub } from "@/features/orders/components/ticket-stub";
 import { getGuestOrder, type OrderWithTickets } from "@/features/orders/queries";
 import { orderLinkSchema } from "@/features/orders/schemas";
 import { requestRefundAction } from "@/features/refunds/actions";
@@ -28,7 +29,7 @@ export const metadata: Metadata = { title: "Your tickets", robots: { index: fals
 // A buyer's tickets, opened from the link in their confirmation email. No account needed.
 export default function OrderPage(props: PageProps<"/orders/[reference]">) {
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6">
+    <div className="page-container py-10 sm:py-14">
       <Suspense fallback={<PageSkeleton />}>
         <Order params={props.params} searchParams={props.searchParams} />
       </Suspense>
@@ -47,17 +48,17 @@ async function Order({ params, searchParams }: PageProps<"/orders/[reference]">)
   const pdfUrl = `/api/v1/orders/${order.reference}/tickets.pdf?key=${encodeURIComponent(link.data.key)}`;
 
   return (
-    <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-2">
-        <p className="text-sm text-muted-foreground">
-          Order <span className="font-mono font-semibold text-foreground">{order.reference}</span>
+    <div className="flex flex-col gap-12">
+      <header className="flex flex-col gap-3">
+        <p className="eyebrow text-muted-foreground">
+          Order <span className="font-mono text-foreground">{order.reference}</span>
         </p>
-        <h1 className="text-3xl font-bold">{event.title}</h1>
-        <p className="text-muted-foreground">
+        <h1 className="display text-5xl sm:text-6xl">{event.title}</h1>
+        <p className="text-lg text-muted-foreground">
           {formatEventRange(event.startsAt, event.endsAt, event.timezone)} · {where}
         </p>
         <p>
-          <Link href={`/events/${event.slug}`} className="text-sm font-medium text-primary hover:underline">
+          <Link href={`/events/${event.slug}`} className="text-sm font-medium underline underline-offset-4 hover:text-primary">
             Event details
           </Link>
         </p>
@@ -69,8 +70,8 @@ async function Order({ params, searchParams }: PageProps<"/orders/[reference]">)
 
       <div className="grid gap-6 md:grid-cols-2">
         <Summary order={order} />
-        <section aria-labelledby="good-to-know" className="flex flex-col gap-3 rounded-xl bg-card p-5 text-sm ring-1 ring-foreground/10">
-          <h2 id="good-to-know" className="text-lg font-bold">
+        <section aria-labelledby="good-to-know" className="panel flex flex-col gap-3 p-6 text-sm">
+          <h2 id="good-to-know" className="text-lg font-semibold">
             Good to know
           </h2>
           {event.minAge && (
@@ -103,7 +104,7 @@ function Tickets({ order, pdfUrl }: { order: OrderWithTickets; pdfUrl: string })
   return (
     <section aria-labelledby="tickets-heading" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="tickets-heading" className="text-xl font-bold">
+        <h2 id="tickets-heading" className="display text-4xl">
           {order.tickets.length === 1 ? "Your ticket" : `Your ${order.tickets.length} tickets`}
         </h2>
         {order.tickets.some((ticket) => ticket.status === "valid" && !ticket.transferred) && (
@@ -127,32 +128,28 @@ function Tickets({ order, pdfUrl }: { order: OrderWithTickets; pdfUrl: string })
           </a>
         </p>
       )}
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {order.tickets.map((ticket, index) => {
           // A ticket given away shows neither its QR nor its code: they're the new owner's.
           const usable = ticket.status === "valid" && !ticket.transferred;
           return (
-            <li key={ticket.id} className="flex flex-col items-center gap-3 rounded-xl bg-card p-5 ring-1 ring-foreground/10">
-              {usable ? (
-                <div className="w-full max-w-56">
+            <li key={ticket.id}>
+              <TicketStub
+                eventTitle={event.title}
+                tierName={ticket.tierName}
+                holder={ticket.transferred ? "Given to someone else" : ticket.holderName}
+                position={`Ticket ${index + 1} of ${order.tickets.length}`}
+                code={usable ? ticket.code : null}
+                checkedIn={Boolean(ticket.checkedInAt)}
+                unusable={usable ? null : ticket.transferred ? "Transferred" : ticket.status === "refunded" ? "Refunded" : "Cancelled"}
+              >
+                {usable && (
                   <TicketQr
                     token={signTicketToken(ticket.id, ticket.tokenVersion, secret)}
                     label={`QR code for ticket ${index + 1}, ${ticket.tierName}`}
                   />
-                </div>
-              ) : (
-                <p className="flex aspect-square w-full max-w-56 items-center justify-center rounded-md bg-muted text-sm font-semibold">
-                  {ticket.transferred ? "Transferred" : ticket.status === "refunded" ? "Refunded" : "Cancelled"}
-                </p>
-              )}
-              {usable && <p className="font-mono text-xl font-bold tracking-widest">{ticket.code}</p>}
-              <div className="text-center text-sm">
-                <p className="font-semibold">{ticket.tierName}</p>
-                <p className="text-muted-foreground">
-                  {ticket.transferred ? "Given to someone else" : ticket.holderName} · Ticket {index + 1} of {order.tickets.length}
-                </p>
-                {ticket.checkedInAt && <p className="text-muted-foreground">Checked in</p>}
-              </div>
+                )}
+              </TicketStub>
             </li>
           );
         })}
@@ -182,10 +179,10 @@ function NotIssued({ status }: { status: OrderWithTickets["status"] }) {
   };
 
   return (
-    <section className="flex items-start gap-3 rounded-xl bg-card p-5 ring-1 ring-foreground/10">
+    <section className="panel flex items-start gap-4 p-6">
       {message.icon}
       <div>
-        <h2 className="font-bold">{message.title}</h2>
+        <h2 className="font-semibold">{message.title}</h2>
         <p className="text-sm text-muted-foreground">{message.body}</p>
       </div>
     </section>
@@ -201,8 +198,8 @@ async function RefundRequest({ order, linkKey }: { order: OrderWithTickets; link
   const amount = formatMoney(refundableMinor(order), order.currency);
 
   return (
-    <section aria-labelledby="refund-heading" className="flex flex-col gap-3 rounded-xl bg-card p-5 text-sm ring-1 ring-foreground/10">
-      <h2 id="refund-heading" className="text-lg font-bold">
+    <section aria-labelledby="refund-heading" className="panel flex flex-col gap-3 p-6 text-sm">
+      <h2 id="refund-heading" className="text-lg font-semibold">
         Can&apos;t make it?
       </h2>
       {request?.status === "pending" ? (
@@ -243,8 +240,8 @@ async function RefundRequest({ order, linkKey }: { order: OrderWithTickets; link
 
 function Summary({ order }: { order: OrderWithTickets }) {
   return (
-    <section aria-labelledby="summary-heading" className="flex flex-col gap-3 rounded-xl bg-card p-5 text-sm ring-1 ring-foreground/10">
-      <h2 id="summary-heading" className="text-lg font-bold">
+    <section aria-labelledby="summary-heading" className="panel flex flex-col gap-4 p-6 text-sm">
+      <h2 id="summary-heading" className="text-lg font-semibold">
         Payment
       </h2>
       <OrderAmounts order={order} />

@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { useConfirm } from "@/components/shared/confirm-dialog";
 import { FormAlert } from "@/components/shared/form-alert";
 import { FormField } from "@/components/shared/form-field";
 import { Button } from "@/components/ui/button";
@@ -28,11 +29,12 @@ const COPY = {
 // Rejecting or suspending an event: the reason goes to the organizer by email and on their event page.
 export function ReasonForm({ eventId, action }: { eventId: string; action: "reject" | "suspend" }) {
   const [error, setError] = useState<string | null>(null);
+  const { confirm, dialog } = useConfirm();
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { reason: "" } });
   const copy = COPY[action];
 
   async function onSubmit(values: Values) {
-    if (!window.confirm(copy.confirm)) return;
+    if (!(await confirm(copy.confirm))) return;
     setError(null);
     const result = await decideEventAction(eventId, { action, reason: values.reason });
     if (!result.ok) {
@@ -50,6 +52,7 @@ export function ReasonForm({ eventId, action }: { eventId: string; action: "reje
       <Button type="submit" variant="destructive" className="self-start" disabled={form.formState.isSubmitting}>
         {form.formState.isSubmitting ? copy.pending : copy.button}
       </Button>
+      {dialog}
     </form>
   );
 }

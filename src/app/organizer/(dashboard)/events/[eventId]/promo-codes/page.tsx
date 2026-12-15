@@ -1,10 +1,11 @@
-import { ArrowLeftIcon, PencilIcon, PlusIcon } from "lucide-react";
+import { ArrowLeftIcon, PencilIcon, PlusIcon, TagIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { ActionButton } from "@/components/shared/action-button";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
@@ -62,7 +63,7 @@ async function PromoCodes({ params }: Pick<PageProps<"/organizer/events/[eventId
         {event.title}
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold">Promo codes</h1>
+        <h1 className="text-2xl font-semibold text-balance sm:text-3xl">Promo codes</h1>
         {open && (
           <Button asChild>
             <Link href={`/organizer/events/${event.id}/promo-codes/new`}>
@@ -74,12 +75,11 @@ async function PromoCodes({ params }: Pick<PageProps<"/organizer/events/[eventId
       </div>
 
       {codes.length === 0 ? (
-        <div className="rounded-xl border border-dashed px-6 py-12 text-center">
-          <p className="font-medium">No promo codes yet</p>
-          <p className="mt-1 text-sm text-muted-foreground">Give fans, partners or groups a discount, e.g. 10% off with EARLYBIRD.</p>
-        </div>
+        <EmptyState icon={TagIcon} title="No promo codes yet">
+          Give fans, partners or groups a discount, e.g. 10% off with EARLYBIRD.
+        </EmptyState>
       ) : (
-        <ul className="flex flex-col divide-y rounded-xl border">
+        <ul className="flex flex-col divide-y rounded-xl border bg-card overflow-hidden">
           {codes.map((code) => {
             const state = codeState(code, now);
             return (
@@ -87,8 +87,8 @@ async function PromoCodes({ params }: Pick<PageProps<"/organizer/events/[eventId
                 <div className="flex min-w-0 flex-col gap-1 text-sm">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-base font-semibold">{code.code}</span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap">
-                      <span className={cn("size-2 rounded-full", state.dot)} aria-hidden />
+                    <span className="inline-flex items-center gap-1.5 rounded-sm border bg-card px-2 py-0.5 text-xs font-medium whitespace-nowrap">
+                      <span className={cn("size-1.5 rounded-full", state.dot)} aria-hidden />
                       {state.label}
                     </span>
                   </span>

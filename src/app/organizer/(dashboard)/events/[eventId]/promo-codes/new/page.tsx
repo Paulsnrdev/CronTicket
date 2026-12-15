@@ -34,7 +34,7 @@ async function NewPromo({ params }: Pick<PageProps<"/organizer/events/[eventId]/
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <div>
-        <h1 className="text-3xl font-bold">Add promo code</h1>
+        <h1 className="text-2xl font-semibold text-balance sm:text-3xl">Add promo code</h1>
         <p className="mt-1 text-muted-foreground">{event.title}</p>
       </div>
       <PromoForm

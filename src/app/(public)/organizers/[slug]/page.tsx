@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EventGrid, SectionHeading } from "@/features/discovery/components/event-grid";
 import { OrganizerAvatar } from "@/features/discovery/components/organizer-avatar";
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: PageProps<"/organizers/[slug]
 
 export default function OrganizerPage(props: PageProps<"/organizers/[slug]">) {
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+    <div className="page-container py-10 sm:py-14">
       <Suspense fallback={<OrganizerSkeleton />}>
         <OrganizerProfile params={props.params} />
       </Suspense>
@@ -40,38 +41,50 @@ async function OrganizerProfile({ params }: Pick<PageProps<"/organizers/[slug]">
   const { organizer, upcoming, past } = page;
 
   return (
-    <div className="flex flex-col gap-12">
-      <header className="flex flex-col gap-5 sm:flex-row sm:items-center">
-        <OrganizerAvatar name={organizer.displayName} logoUrl={organizer.logoUrl} size="lg" />
-        <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-extrabold sm:text-4xl">{organizer.displayName}</h1>
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            {organizer.verified && (
-              <span className="flex items-center gap-1 font-semibold text-primary">
-                <BadgeCheckIcon className="size-4" aria-hidden />
-                Verified organizer
-              </span>
-            )}
-            <span>On CronTicket since {since.format(organizer.createdAt)}</span>
-          </p>
-          {organizer.description && <p className="max-w-2xl whitespace-pre-line">{organizer.description}</p>}
+    <div className="flex flex-col gap-20">
+      <header className="grid gap-8 lg:grid-cols-12 lg:items-end">
+        <div className="flex flex-col gap-6 lg:col-span-8">
+          <OrganizerAvatar name={organizer.displayName} logoUrl={organizer.logoUrl} size="lg" />
+          <div className="flex flex-col gap-3">
+            <p className="eyebrow text-primary">Organizer</p>
+            <h1 className="display text-5xl sm:text-6xl">{organizer.displayName}</h1>
+            {organizer.description && <p className="max-w-2xl text-lg text-pretty whitespace-pre-line text-muted-foreground">{organizer.description}</p>}
+          </div>
         </div>
+        <dl className="grid grid-cols-2 gap-6 border-t pt-6 lg:col-span-4">
+          <div className="flex flex-col gap-1">
+            <dt className="eyebrow text-muted-foreground">Status</dt>
+            <dd className="flex items-center gap-1.5 font-medium">
+              {organizer.verified ? (
+                <>
+                  <BadgeCheckIcon className="size-4 text-primary" aria-hidden />
+                  Verified
+                </>
+              ) : (
+                "Not verified yet"
+              )}
+            </dd>
+          </div>
+          <div className="flex flex-col gap-1">
+            <dt className="eyebrow text-muted-foreground">On CronTicket since</dt>
+            <dd className="font-medium">{since.format(organizer.createdAt)}</dd>
+          </div>
+        </dl>
       </header>
 
-      <section className="flex flex-col gap-4">
+      <section className="flex flex-col gap-8">
         <SectionHeading title="Upcoming events" />
         {upcoming.length > 0 ? (
           <EventGrid events={upcoming} />
         ) : (
-          <p className="flex items-center gap-2 rounded-xl border border-dashed px-6 py-10 text-muted-foreground">
-            <CalendarXIcon className="size-5" aria-hidden />
-            No upcoming events right now. Check back soon.
-          </p>
+          <EmptyState icon={CalendarXIcon} title="No upcoming events right now">
+            Check back soon.
+          </EmptyState>
         )}
       </section>
 
       {past.length > 0 && (
-        <section className="flex flex-col gap-4">
+        <section className="flex flex-col gap-8">
           <SectionHeading title="Past events" />
           <EventGrid events={past} />
         </section>

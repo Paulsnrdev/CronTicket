@@ -2,13 +2,14 @@
 
 import { LogOutIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
-export function SignOutButton() {
+// Shared by the button below and the header's account and mobile menus.
+export function useSignOut() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
 
@@ -24,8 +25,14 @@ export function SignOutButton() {
     router.refresh();
   }
 
+  return { pending, signOut };
+}
+
+export function SignOutButton({ variant = "outline", className }: Pick<ComponentProps<typeof Button>, "variant" | "className">) {
+  const { pending, signOut } = useSignOut();
+
   return (
-    <Button variant="outline" disabled={pending} onClick={signOut}>
+    <Button variant={variant} className={className} disabled={pending} onClick={signOut}>
       <LogOutIcon aria-hidden />
       {pending ? "Signing out…" : "Sign out"}
     </Button>

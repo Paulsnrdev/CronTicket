@@ -43,9 +43,10 @@ Handbook docs 11 (Express), 12 (MongoDB) and 14 (Prisma) do not apply to this pr
 The admin area's URL is **`/ocean`**, never `/admin` (so bots probing `/admin` get a 404). Internally the
 role and code still say "admin". Every new admin page goes under `src/app/ocean/`.
 
-**Palette** (tokens in `src/app/globals.css`, contrast-checked): Obsidian + Electric Cobalt. Use tokens, never raw hex.
+**Palette** (tokens in `src/app/globals.css`, contrast-checked; design system in `docs/redesign.md`): warm paper + ink,
+Electric Cobalt accent, Obsidian "dark islands" (add the `dark` class to a section). Use tokens, never raw hex.
 `highlight` (Ice Cyan) for Presale/Featured tags; `vip` (Warm Gold) sparingly, VIP/Table badges only;
-`success` / `destructive` for scanner results — white text on `success` is large text only (3.3:1).
+Scanner results: `success` admits, `warning` (ink text) for already used / wrong event, `destructive` refuses.
 
 ## 3. Non-negotiables
 

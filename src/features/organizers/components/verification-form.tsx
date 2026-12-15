@@ -79,7 +79,7 @@ function DocumentSlot({ kind, uploaded, busy, progress, onFile }: SlotProps) {
   const { label, hint } = DOCUMENT_KINDS[kind];
 
   return (
-    <li className="flex flex-col gap-2 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between">
+    <li className="flex flex-col gap-2 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between bg-card">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="font-medium">{label}</span>
         <span className="text-sm text-muted-foreground">{hint}</span>

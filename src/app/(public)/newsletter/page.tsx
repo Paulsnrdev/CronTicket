@@ -13,7 +13,7 @@ async function Status({ searchParams }: Pick<PageProps<"/newsletter">, "searchPa
 
   return (
     <>
-      <h1 className="text-3xl font-bold">{confirmed ? "You're subscribed" : "This link didn't work"}</h1>
+      <h1 className="display text-4xl sm:text-5xl">{confirmed ? "You're subscribed" : "This link didn't work"}</h1>
       <p className="mt-3 text-muted-foreground">
         {confirmed
           ? "Thanks for confirming. We'll send you new events, early tickets and offers near you."
@@ -25,7 +25,7 @@ async function Status({ searchParams }: Pick<PageProps<"/newsletter">, "searchPa
 
 export default function NewsletterPage(props: PageProps<"/newsletter">) {
   return (
-    <div className="mx-auto w-full max-w-xl px-4 py-20 text-center sm:px-6">
+    <div className="mx-auto w-full max-w-xl px-4 py-20 text-center sm:px-6 sm:py-28">
       <Suspense fallback={<Skeleton className="mx-auto h-9 w-64" />}>
         <Status searchParams={props.searchParams} />
       </Suspense>

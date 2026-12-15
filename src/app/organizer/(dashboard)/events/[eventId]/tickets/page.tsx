@@ -1,10 +1,11 @@
-import { ArrowLeftIcon, PencilIcon, PlusIcon } from "lucide-react";
+import { ArrowLeftIcon, PencilIcon, PlusIcon, TicketIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { ActionButton } from "@/components/shared/action-button";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
@@ -45,7 +46,7 @@ async function Tiers({ params }: Pick<PageProps<"/organizer/events/[eventId]/tic
         {event.title}
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold">Tickets</h1>
+        <h1 className="text-2xl font-semibold text-balance sm:text-3xl">Tickets</h1>
         {editable && (
           <Button asChild>
             <Link href={`/organizer/events/${event.id}/tickets/new`}>
@@ -57,12 +58,11 @@ async function Tiers({ params }: Pick<PageProps<"/organizer/events/[eventId]/tic
       </div>
 
       {tiers.length === 0 ? (
-        <div className="rounded-xl border border-dashed px-6 py-12 text-center">
-          <p className="font-medium">No ticket types yet</p>
-          <p className="mt-1 text-sm text-muted-foreground">Add at least one, e.g. Regular or VIP. Free tickets work too.</p>
-        </div>
+        <EmptyState icon={TicketIcon} title="No ticket types yet">
+          Add at least one, e.g. Regular or VIP. Free tickets work too.
+        </EmptyState>
       ) : (
-        <ul className="flex flex-col divide-y rounded-xl border">
+        <ul className="flex flex-col divide-y rounded-xl border bg-card overflow-hidden">
           {tiers.map((tier) => (
             <li key={tier.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex min-w-0 flex-col gap-1 text-sm">

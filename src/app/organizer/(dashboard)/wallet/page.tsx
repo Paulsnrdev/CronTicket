@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { ActionButton } from "@/components/shared/action-button";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
@@ -97,7 +98,7 @@ async function Wallet({ searchParams }: Pick<PageProps<"/organizer/wallet">, "se
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Wallet</h1>
+          <h1 className="text-2xl font-semibold text-balance sm:text-3xl">Wallet</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Ticket sales become available the next business day after payment, once Paystack has settled them.
           </p>
@@ -117,7 +118,7 @@ async function Wallet({ searchParams }: Pick<PageProps<"/organizer/wallet">, "se
         <Balance label="Paid out" value={balances.paidOutMinor} note="Sent to your bank" />
       </dl>
 
-      <section aria-labelledby="request" className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6">
+      <section aria-labelledby="request" className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6 bg-card">
         <h2 id="request" className="text-xl font-semibold">
           Request a payout
         </h2>
@@ -148,9 +149,9 @@ async function Wallet({ searchParams }: Pick<PageProps<"/organizer/wallet">, "se
           Payouts
         </h2>
         {payouts.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No payouts yet.</p>
+          <EmptyState title="No payouts yet." className="py-10" />
         ) : (
-          <ul className="flex flex-col divide-y rounded-xl border">
+          <ul className="flex flex-col divide-y rounded-xl border bg-card overflow-hidden">
             {payouts.map((payout) => (
               <li key={payout.id} className="flex flex-wrap items-start justify-between gap-3 p-4 text-sm">
                 <div className="flex flex-col gap-0.5">
@@ -184,11 +185,11 @@ async function Wallet({ searchParams }: Pick<PageProps<"/organizer/wallet">, "se
           History
         </h2>
         {shown.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">Sales and payouts will show here.</p>
+          <EmptyState title="Sales and payouts will show here." className="py-10" />
         ) : (
-          <div className="overflow-x-auto rounded-xl border">
+          <div className="overflow-x-auto rounded-xl border bg-card">
             <table className="w-full text-left text-sm">
-              <thead className="bg-muted">
+              <thead className="border-b bg-muted/50 text-xs text-muted-foreground">
                 <tr>
                   <th scope="col" className="px-4 py-2 font-medium">
                     When

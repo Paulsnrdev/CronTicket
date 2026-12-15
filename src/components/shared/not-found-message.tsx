@@ -4,16 +4,21 @@ import { Button } from "@/components/ui/button";
 
 export function NotFoundMessage() {
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center px-4 py-20 text-center">
-      <p className="text-sm font-semibold text-primary">404</p>
-      <h1 className="mt-2 text-3xl font-extrabold">Page not found</h1>
-      <p className="mt-3 text-muted-foreground">
-        The page you&apos;re looking for doesn&apos;t exist or is no longer available. The event may have
-        been removed, or the link may be mistyped.
+    <div className="page-container flex flex-1 flex-col items-start justify-center gap-6 py-20 sm:py-28">
+      <p className="eyebrow text-primary">Error 404</p>
+      <h1 className="display max-w-3xl text-6xl sm:text-7xl">This page isn&apos;t on the guest list.</h1>
+      <p className="max-w-xl text-lg text-muted-foreground">
+        The page you&apos;re looking for doesn&apos;t exist or is no longer available. The event may have been removed, or the link
+        may be mistyped.
       </p>
-      <Button asChild size="lg" className="mt-8">
-        <Link href="/events">Explore events</Link>
-      </Button>
+      <div className="flex flex-wrap gap-3">
+        <Button asChild size="lg">
+          <Link href="/events">Explore events</Link>
+        </Button>
+        <Button asChild size="lg" variant="outline">
+          <Link href="/">Go to the homepage</Link>
+        </Button>
+      </div>
     </div>
   );
 }

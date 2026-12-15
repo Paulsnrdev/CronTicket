@@ -3,7 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { PageHeader } from "@/components/shared/page-header";
 import { PageSkeleton } from "@/components/shared/skeletons";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDb } from "@/db";
 import { DeleteAccountForm } from "@/features/account/components/delete-account-form";
@@ -42,8 +44,8 @@ async function Settings() {
   const otherDevices = settings.devices.filter((device) => device.id !== currentSessionId).length;
 
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
-      <h1 className="text-3xl font-bold">Settings</h1>
+    <div className="flex max-w-3xl flex-col gap-6">
+      <PageHeader title="Settings" description="Your profile, sign-in, notifications and devices." className="mb-2" />
 
       <Card>
         <CardHeader>
@@ -99,7 +101,9 @@ async function Settings() {
                   <p className="font-medium">
                     {describeDevice(device.userAgent)}
                     {device.id === currentSessionId && (
-                      <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">This device</span>
+                      <StatusBadge tone="primary" className="ml-2">
+                        This device
+                      </StatusBadge>
                     )}
                   </p>
                   <p className="text-muted-foreground">
@@ -114,9 +118,9 @@ async function Settings() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="border-destructive/30">
         <CardHeader>
-          <CardTitle>Delete account</CardTitle>
+          <CardTitle className="text-destructive">Delete account</CardTitle>
           <CardDescription>Permanently delete your CronTicket account.</CardDescription>
         </CardHeader>
         <CardContent>

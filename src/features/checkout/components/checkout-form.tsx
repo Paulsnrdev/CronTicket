@@ -1,6 +1,6 @@
 "use client";
 
-import { LockIcon } from "lucide-react";
+import { LockIcon, ShieldCheckIcon } from "lucide-react";
 import { useActionState } from "react";
 
 import { FormAlert } from "@/components/shared/form-alert";
@@ -34,17 +34,19 @@ export function CheckoutForm({ reservationId, promoCode, payLabel, free, default
   const error = state && !state.result.ok ? state.result.error : null;
 
   return (
-    <form action={formAction} className="flex flex-col gap-5">
+    <form action={formAction} className="flex flex-col gap-6">
       <input type="hidden" name="reservationId" value={reservationId} />
       {promoCode && <input type="hidden" name="promoCode" value={promoCode} />}
       <FormAlert message={error?.message ?? null} />
       <BuyerFields fields={error?.fields} values={state?.values} defaults={defaults} />
 
-      <Button type="submit" size="lg" className="h-11" disabled={pending}>
-        {!free && <LockIcon aria-hidden />}
-        {pending ? (free ? "Booking…" : "Opening secure payment…") : payLabel}
-      </Button>
-      {!free && <PaystackNote />}
+      <div className="flex flex-col gap-3 border-t pt-6">
+        <Button type="submit" size="lg" className="w-full" disabled={pending}>
+          {!free && <LockIcon aria-hidden />}
+          {pending ? (free ? "Booking…" : "Opening secure payment…") : payLabel}
+        </Button>
+        {!free && <PaystackNote />}
+      </div>
     </form>
   );
 }
@@ -67,7 +69,6 @@ export function BuyerFields({ fields, values, defaults }: { fields?: FieldErrors
           defaultValue={values?.[field.name] ?? defaults[field.name]}
           aria-invalid={Boolean(message)}
           aria-describedby={describedBy}
-          className="h-10"
         />
         {message ? (
           <FieldError id={`${field.name}-error`}>{message}</FieldError>
@@ -81,7 +82,8 @@ export function BuyerFields({ fields, values, defaults }: { fields?: FieldErrors
 
 export function PaystackNote() {
   return (
-    <p className="text-center text-xs text-muted-foreground">
+    <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
+      <ShieldCheckIcon className="size-3.5 shrink-0" aria-hidden />
       You&apos;ll pay on Paystack&apos;s secure page by card, bank transfer or USSD.
     </p>
   );

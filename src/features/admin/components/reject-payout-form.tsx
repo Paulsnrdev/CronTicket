@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type { z } from "zod";
 
+import { useConfirm } from "@/components/shared/confirm-dialog";
 import { FormAlert } from "@/components/shared/form-alert";
 import { FormField } from "@/components/shared/form-field";
 import { Button } from "@/components/ui/button";
@@ -18,10 +19,11 @@ type Values = z.input<typeof payoutRejectSchema>;
 // Rejecting a payout: the reason goes to the organizer, and the money back to their balance.
 export function RejectPayoutForm({ payoutId }: { payoutId: string }) {
   const [error, setError] = useState<string | null>(null);
+  const { confirm, dialog } = useConfirm();
   const form = useForm<Values>({ resolver: zodResolver(payoutRejectSchema), defaultValues: { reason: "" } });
 
   async function onSubmit(values: Values) {
-    if (!window.confirm("Reject this payout? The money goes back to the organizer's balance and they're emailed your note.")) return;
+    if (!(await confirm("Reject this payout? The money goes back to the organizer's balance and they're emailed your note."))) return;
     setError(null);
     const result = await rejectPayoutAction(payoutId, values);
     if (!result.ok) {
@@ -38,6 +40,7 @@ export function RejectPayoutForm({ payoutId }: { payoutId: string }) {
       <Button type="submit" variant="destructive" size="sm" className="self-start" disabled={form.formState.isSubmitting}>
         {form.formState.isSubmitting ? "Rejecting…" : "Reject payout"}
       </Button>
+      {dialog}
     </form>
   );
 }

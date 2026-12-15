@@ -27,7 +27,7 @@ async function Profile() {
   return (
     <div className="flex max-w-3xl flex-col gap-8">
       <div>
-        <h1 className="text-3xl font-bold">Profile</h1>
+        <h1 className="text-2xl font-semibold text-balance sm:text-3xl">Profile</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           How buyers see you on{" "}
           <Link href={`/organizers/${organizer.slug}`} className="font-medium text-primary hover:underline">

@@ -45,7 +45,7 @@ type EventBannerProps = {
   className?: string;
 };
 
-// The event's image, or a branded placeholder with the category icon until one is uploaded.
+// The event's image, or an obsidian placeholder with the category icon until one is uploaded.
 // Decorative either way: the event title is always right next to it.
 export function EventBanner({ bannerUrl, categorySlug, priority = false, sizes, className }: EventBannerProps) {
   if (bannerUrl) {
@@ -65,14 +65,8 @@ export function EventBanner({ bannerUrl, categorySlug, priority = false, sizes, 
   }
 
   return (
-    <div
-      className={cn(
-        "flex items-center justify-center bg-linear-to-br from-primary/90 via-primary/60 to-highlight/70",
-        className,
-      )}
-      aria-hidden
-    >
-      <CategoryIcon slug={categorySlug} className="size-12 text-primary-foreground/90" />
+    <div className={cn("dark flex items-center justify-center bg-card", className)} aria-hidden>
+      <CategoryIcon slug={categorySlug} className="size-[22%] max-h-16 max-w-16 min-w-6 stroke-[1.25] text-primary" />
     </div>
   );
 }

@@ -23,9 +23,9 @@ export function FiltersForm({ filters, categories, idPrefix }: FiltersFormProps)
   const id = (name: string) => `${idPrefix}-${name}`;
 
   return (
-    <Form action="/events" className="flex flex-col gap-5">
+    <Form action="/events" className="flex flex-col gap-6">
       <Group label="Search" htmlFor={id("q")}>
-        <Input id={id("q")} name="q" type="search" defaultValue={filters.q} placeholder="Event, artist or venue" className="h-9" />
+        <Input id={id("q")} name="q" type="search" defaultValue={filters.q} placeholder="Event, artist or venue" />
       </Group>
 
       <Group label="City" htmlFor={id("city")}>
@@ -36,7 +36,6 @@ export function FiltersForm({ filters, categories, idPrefix }: FiltersFormProps)
           defaultValue={filters.city}
           placeholder="Any city"
           autoComplete="address-level2"
-          className="h-9"
         />
         <datalist id={id("cities")}>
           {POPULAR_CITIES.map((city) => (
@@ -79,7 +78,7 @@ export function FiltersForm({ filters, categories, idPrefix }: FiltersFormProps)
       </Group>
 
       <Group label="Or a specific date" htmlFor={id("date")}>
-        <Input id={id("date")} name="date" type="date" defaultValue={filters.date} className="h-9" />
+        <Input id={id("date")} name="date" type="date" defaultValue={filters.date} />
       </Group>
 
       <Choice
@@ -101,13 +100,13 @@ export function FiltersForm({ filters, categories, idPrefix }: FiltersFormProps)
             <Label htmlFor={id("min")} className="text-xs text-muted-foreground">
               From
             </Label>
-            <Input id={id("min")} name="minPrice" type="number" inputMode="numeric" min={0} step={500} defaultValue={filters.minPrice} className="h-9" />
+            <Input id={id("min")} name="minPrice" type="number" inputMode="numeric" min={0} step={500} defaultValue={filters.minPrice} />
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor={id("max")} className="text-xs text-muted-foreground">
               To
             </Label>
-            <Input id={id("max")} name="maxPrice" type="number" inputMode="numeric" min={0} step={500} defaultValue={filters.maxPrice} className="h-9" />
+            <Input id={id("max")} name="maxPrice" type="number" inputMode="numeric" min={0} step={500} defaultValue={filters.maxPrice} />
           </div>
         </div>
       </fieldset>
@@ -124,11 +123,11 @@ export function FiltersForm({ filters, categories, idPrefix }: FiltersFormProps)
         ]}
       />
 
-      <div className="flex items-center gap-3">
-        <Button type="submit" size="lg" className="h-10 flex-1">
+      <div className="flex items-center gap-4 border-t pt-5">
+        <Button type="submit" variant="ink" className="flex-1">
           Show events
         </Button>
-        <Link href="/events" className="text-sm font-medium text-primary hover:underline">
+        <Link href="/events" className="text-sm font-medium underline underline-offset-4 hover:text-primary">
           Clear all
         </Link>
       </div>
@@ -161,11 +160,11 @@ function Choice({
   return (
     <fieldset>
       <legend className="mb-2 text-sm font-medium">{legend}</legend>
-      <div className="flex flex-wrap gap-2">
+      <div className="grid auto-cols-fr grid-flow-col rounded-md border border-input bg-card p-0.5">
         {options.map(([optionValue, label]) => {
           const inputId = `${idPrefix}-${name}-${optionValue || "any"}`;
           return (
-            <div key={inputId}>
+            <div key={inputId} className="flex">
               <input
                 type="radio"
                 id={inputId}
@@ -176,7 +175,7 @@ function Choice({
               />
               <label
                 htmlFor={inputId}
-                className="cursor-pointer rounded-full border px-3 py-1 text-sm peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50"
+                className="flex h-9 flex-1 cursor-pointer items-center justify-center rounded-[5px] px-3 text-sm text-muted-foreground hover:text-foreground peer-checked:bg-foreground peer-checked:font-medium peer-checked:text-background peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50"
               >
                 {label}
               </label>

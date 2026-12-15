@@ -79,7 +79,7 @@ export function EmbedSnippet({ appUrl, eventSlug }: { appUrl: string; eventSlug:
           key={theme}
           src={embedUrl(`/embed/${eventSlug}`, theme)}
           title="Preview of your ticket box"
-          className="h-[560px] w-full max-w-[560px] rounded-xl border"
+          className="h-[560px] w-full max-w-[560px] rounded-xl border bg-card"
         />
       </div>
     </div>

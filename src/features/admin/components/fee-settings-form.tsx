@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { useConfirm } from "@/components/shared/confirm-dialog";
 import { FormAlert } from "@/components/shared/form-alert";
 import { FormField } from "@/components/shared/form-field";
 import { Button } from "@/components/ui/button";
@@ -14,10 +15,11 @@ import { feeSettingsSchema, type FeeSettingsInput, type FeeSettingsValues } from
 
 export function FeeSettingsForm({ defaults }: { defaults: FeeSettingsInput }) {
   const [error, setError] = useState<string | null>(null);
+  const { confirm, dialog } = useConfirm();
   const form = useForm<FeeSettingsInput, unknown, FeeSettingsValues>({ resolver: zodResolver(feeSettingsSchema), defaultValues: defaults, mode: "onTouched" });
 
   async function onSubmit() {
-    if (!window.confirm("Save these settings? New checkouts use the commission at once, on every event.")) return;
+    if (!(await confirm("Save these settings? New checkouts use the commission at once, on every event.", { label: "Save settings", destructive: false }))) return;
     setError(null);
     // The form's own text goes to the server, which parses it with the same schema.
     const result = await updateFeeSettingsAction(form.getValues());
@@ -43,6 +45,7 @@ export function FeeSettingsForm({ defaults }: { defaults: FeeSettingsInput }) {
       <Button type="submit" className="self-start" disabled={form.formState.isSubmitting || !form.formState.isDirty}>
         {form.formState.isSubmitting ? "Saving…" : "Save settings"}
       </Button>
+      {dialog}
     </form>
   );
 }

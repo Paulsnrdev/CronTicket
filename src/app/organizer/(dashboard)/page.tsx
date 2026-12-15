@@ -1,11 +1,16 @@
+import { ArrowUpRightIcon, CalendarPlusIcon, CalendarRangeIcon, ShieldAlertIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
+import { PageHeader } from "@/components/shared/page-header";
 import { PageSkeleton } from "@/components/shared/skeletons";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
+import { Stat } from "@/features/analytics/components/stat";
 import { salesByEvent } from "@/features/analytics/queries";
 import { EventStatusBadge } from "@/features/events/components/status-badge";
 import { getOrganizerProfileForUser } from "@/features/organizers/queries";
@@ -32,83 +37,146 @@ async function OrganizerDashboard() {
     (sum, event) => ({ netMinor: sum.netMinor + event.netMinor, grossMinor: sum.grossMinor + event.grossMinor, orders: sum.orders + event.orders }),
     { netMinor: 0, grossMinor: 0, orders: 0 },
   );
+  const now = new Date();
+  const live = events.filter((event) => event.status === "published" && event.startsAt > now).length;
+  const needsVerification = profile.verificationStatus === "unverified" || profile.verificationStatus === "rejected";
 
   return (
-    <div className="flex flex-col gap-8">
-      <div>
-        <p className="text-sm font-semibold tracking-wide text-primary uppercase">Organizer</p>
-        <h1 className="mt-1 text-3xl font-bold">{profile.displayName}</h1>
-      </div>
+    <div className="flex flex-col gap-10">
+      <PageHeader
+        eyebrow="Overview"
+        title={profile.displayName}
+        description="Sales across all your events, and what needs your attention."
+        actions={
+          <>
+            <Button asChild variant="outline">
+              <Link href={`/organizers/${profile.slug}`}>
+                Public page
+                <ArrowUpRightIcon aria-hidden />
+              </Link>
+            </Button>
+            <Button asChild className="lg:hidden">
+              <Link href="/organizer/events/new">
+                <CalendarPlusIcon aria-hidden />
+                New event
+              </Link>
+            </Button>
+          </>
+        }
+      />
 
-      {events.length > 0 && (
-        <section aria-labelledby="sales" className="flex flex-col gap-4">
-          <h2 id="sales" className="text-xl font-semibold">
-            Sales across your events
-          </h2>
-          <dl className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border p-4">
-              <dt className="text-sm text-muted-foreground">Your earnings</dt>
-              <dd className="mt-1 text-2xl font-semibold">{formatMoney(totals.netMinor)}</dd>
-            </div>
-            <div className="rounded-xl border p-4">
-              <dt className="text-sm text-muted-foreground">Gross ticket sales</dt>
-              <dd className="mt-1 text-2xl font-semibold">{formatMoney(totals.grossMinor)}</dd>
-            </div>
-            <div className="rounded-xl border p-4">
-              <dt className="text-sm text-muted-foreground">Orders</dt>
-              <dd className="mt-1 text-2xl font-semibold">{totals.orders.toLocaleString("en-NG")}</dd>
-            </div>
-          </dl>
-          <ul className="flex flex-col divide-y rounded-xl border">
-            {events.map((event) => (
-              <li key={event.id}>
-                <Link
-                  href={`/organizer/events/${event.id}/analytics`}
-                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 p-4 text-sm hover:bg-muted"
-                >
-                  <span className="flex min-w-0 flex-col">
-                    <span className="font-medium">{event.title}</span>
-                    <span className="text-muted-foreground">{formatDate(event.startsAt, event.timezone)}</span>
-                  </span>
-                  <span className="flex items-center gap-3">
-                    <span className="text-right tabular-nums">
-                      <span className="block font-medium">{formatMoney(event.netMinor)}</span>
-                      <span className="block text-muted-foreground">
-                        {event.orders.toLocaleString("en-NG")} {event.orders === 1 ? "order" : "orders"}
-                      </span>
-                    </span>
-                    <EventStatusBadge status={event.status} />
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <Card className="max-w-xl">
-        <CardHeader>
-          <CardTitle>Your organizer profile</CardTitle>
-          <CardDescription>
+      {profile.verificationStatus !== "verified" && (
+        <Alert variant={needsVerification ? "warning" : "default"}>
+          <ShieldAlertIcon aria-hidden />
+          <AlertDescription className="text-foreground">
             {VERIFICATION_COPY[profile.verificationStatus]}{" "}
-            {(profile.verificationStatus === "unverified" || profile.verificationStatus === "rejected") && (
-              <Link href="/organizer/profile#verification" className="font-medium text-primary hover:underline">
+            {needsVerification && (
+              <Link href="/organizer/profile#verification" className="font-semibold">
                 Get verified
               </Link>
             )}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-            <dt className="text-muted-foreground">Profile link</dt>
-            <dd>/organizers/{profile.slug}</dd>
-            <dt className="text-muted-foreground">Contact email</dt>
-            <dd className="break-all">{profile.email}</dd>
-            <dt className="text-muted-foreground">Phone</dt>
-            <dd>{profile.phone}</dd>
-          </dl>
-        </CardContent>
-      </Card>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {events.length === 0 ? (
+        <EmptyState
+          icon={CalendarRangeIcon}
+          title="Create your first event"
+          action={
+            <Button asChild>
+              <Link href="/organizer/events/new">
+                <CalendarPlusIcon aria-hidden />
+                New event
+              </Link>
+            </Button>
+          }
+        >
+          It stays a private draft until you add tickets and submit it for review. Your sales will show here.
+        </EmptyState>
+      ) : (
+        <>
+          <section aria-labelledby="totals-heading" className="flex flex-col gap-4">
+            <h2 id="totals-heading" className="sr-only">
+              Totals
+            </h2>
+            <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <Stat label="Your earnings" value={formatMoney(totals.netMinor)} />
+              <Stat label="Gross ticket sales" value={formatMoney(totals.grossMinor)} />
+              <Stat label="Orders" value={totals.orders.toLocaleString("en-NG")} />
+              <Stat label="Upcoming live events" value={live.toLocaleString("en-NG")} note={`${events.length} events in total`} />
+            </dl>
+          </section>
+
+          <section aria-labelledby="events-heading" className="flex flex-col gap-4">
+            <div className="flex items-baseline justify-between gap-4">
+              <h2 id="events-heading" className="text-lg font-semibold">
+                Sales by event
+              </h2>
+              <Link href="/organizer/events" className="text-sm font-medium hover:text-primary">
+                Manage events
+              </Link>
+            </div>
+            <div className="panel overflow-x-auto">
+              <table className="w-full min-w-xl text-left text-sm">
+                <thead className="border-b bg-muted/50 text-xs text-muted-foreground">
+                  <tr>
+                    <th scope="col" className="px-5 py-3 font-medium">
+                      Event
+                    </th>
+                    <th scope="col" className="px-5 py-3 font-medium">
+                      Status
+                    </th>
+                    <th scope="col" className="px-5 py-3 text-right font-medium">
+                      Orders
+                    </th>
+                    <th scope="col" className="px-5 py-3 text-right font-medium">
+                      Earnings
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {events.map((event) => (
+                    <tr key={event.id} className="hover:bg-muted/40">
+                      <td className="px-5 py-3.5">
+                        <Link href={`/organizer/events/${event.id}/analytics`} className="font-medium hover:text-primary">
+                          {event.title}
+                        </Link>
+                        <span className="block text-muted-foreground">{formatDate(event.startsAt, event.timezone)}</span>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <EventStatusBadge status={event.status} />
+                      </td>
+                      <td className="px-5 py-3.5 text-right tabular-nums">{event.orders.toLocaleString("en-NG")}</td>
+                      <td className="px-5 py-3.5 text-right font-medium tabular-nums">{formatMoney(event.netMinor)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      )}
+
+      <section aria-labelledby="profile-heading" className="flex flex-col gap-4">
+        <h2 id="profile-heading" className="text-lg font-semibold">
+          Organizer profile
+        </h2>
+        <dl className="panel grid gap-x-8 gap-y-3 p-5 text-sm sm:grid-cols-[auto_1fr]">
+          <dt className="text-muted-foreground">Profile link</dt>
+          <dd>
+            <Link href={`/organizers/${profile.slug}`} className="hover:text-primary">
+              /organizers/{profile.slug}
+            </Link>
+          </dd>
+          <dt className="text-muted-foreground">Contact email</dt>
+          <dd className="break-all">{profile.email}</dd>
+          <dt className="text-muted-foreground">Phone</dt>
+          <dd>{profile.phone}</dd>
+          <dt className="text-muted-foreground">Verification</dt>
+          <dd>{VERIFICATION_COPY[profile.verificationStatus]}</dd>
+        </dl>
+      </section>
     </div>
   );
 }

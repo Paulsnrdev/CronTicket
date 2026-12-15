@@ -7,7 +7,7 @@ export function FormAlert({ message, tone = "error" }: { message: string | null;
   if (!message) return null;
   const Icon = tone === "error" ? CircleAlertIcon : CircleCheckIcon;
   return (
-    <Alert variant={tone === "error" ? "destructive" : "default"} role="alert">
+    <Alert variant={tone === "error" ? "destructive" : "success"} role="alert">
       <Icon aria-hidden />
       <AlertDescription>{message}</AlertDescription>
     </Alert>

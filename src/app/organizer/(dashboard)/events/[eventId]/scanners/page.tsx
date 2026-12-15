@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { ActionButton } from "@/components/shared/action-button";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { getDb } from "@/db";
@@ -47,7 +48,7 @@ async function Scanners({ params }: Pick<PageProps<"/organizer/events/[eventId]/
           <ArrowLeftIcon className="size-4" aria-hidden />
           {event.title}
         </Link>
-        <h1 className="text-3xl font-bold">Scanners</h1>
+        <h1 className="text-2xl font-semibold text-balance sm:text-3xl">Scanners</h1>
         <p className="text-sm text-muted-foreground">
           Your door team. Scanners can check tickets in for this event only; they can&apos;t see sales, attendee lists or payouts. You
           can always scan your own events.
@@ -59,9 +60,9 @@ async function Scanners({ params }: Pick<PageProps<"/organizer/events/[eventId]/
           Door team
         </h2>
         {staff.length === 0 && invites.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No scanners yet.</p>
+          <EmptyState title="No scanners yet." className="py-10" />
         ) : (
-          <ul className="flex flex-col divide-y rounded-xl border">
+          <ul className="flex flex-col divide-y rounded-xl border bg-card overflow-hidden">
             {staff.map((member) => (
               <li key={member.id} className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
                 <div className="flex min-w-0 flex-col gap-0.5">
@@ -104,7 +105,7 @@ async function Scanners({ params }: Pick<PageProps<"/organizer/events/[eventId]/
         )}
       </section>
 
-      <section aria-labelledby="invite" className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6">
+      <section aria-labelledby="invite" className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6 bg-card">
         <h2 id="invite" className="text-xl font-semibold">
           Invite a scanner
         </h2>

@@ -3,6 +3,7 @@
 import { useState, useTransition, type ComponentProps } from "react";
 import { toast } from "sonner";
 
+import { useConfirm } from "@/components/shared/confirm-dialog";
 import { FormAlert } from "@/components/shared/form-alert";
 import { Button } from "@/components/ui/button";
 import type { Result } from "@/lib/result";
@@ -24,6 +25,7 @@ type Props = {
 export function ActionButton({ action, label, pendingLabel, confirm, success, variant, size }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const { confirm: ask, dialog } = useConfirm();
 
   return (
     <div className="flex flex-col gap-2">
@@ -33,8 +35,8 @@ export function ActionButton({ action, label, pendingLabel, confirm, success, va
         size={size}
         className="self-start"
         disabled={pending}
-        onClick={() => {
-          if (confirm && !window.confirm(confirm)) return;
+        onClick={async () => {
+          if (confirm && !(await ask(confirm))) return;
           startTransition(async () => {
             const result = await action();
             setError(result.ok ? null : result.error.message);
@@ -45,6 +47,7 @@ export function ActionButton({ action, label, pendingLabel, confirm, success, va
         {pending ? pendingLabel : label}
       </Button>
       <FormAlert message={error} />
+      {dialog}
     </div>
   );
 }

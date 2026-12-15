@@ -1,4 +1,4 @@
-import { CircleAlertIcon, CircleCheckIcon, HourglassIcon } from "lucide-react";
+import { CircleAlertIcon, CircleCheckIcon, HourglassIcon, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -24,7 +24,7 @@ export const metadata: Metadata = { title: "Your order", robots: { index: false 
 // so the buyer sees their tickets even if the webhook is late.
 export default function CheckoutResultPage(props: PageProps<"/checkout/result">) {
   return (
-    <div className="mx-auto w-full max-w-xl px-4 py-16 sm:px-6">
+    <div className="mx-auto w-full max-w-2xl px-4 py-14 sm:px-6 sm:py-20">
       <Suspense fallback={<PageSkeleton />}>
         <Result searchParams={props.searchParams} />
       </Suspense>
@@ -71,19 +71,19 @@ async function Result({ searchParams }: Pick<PageProps<"/checkout/result">, "sea
   switch (outcome) {
     case "paid":
       return (
-        <Status icon={<CircleCheckIcon className="size-10 text-primary" aria-hidden />} title="You're going!">
+        <Status tone="success" icon={CircleCheckIcon} title="You're going!">
           {orderLine}
           <p>
             {order.ticketCount} {order.ticketCount === 1 ? "ticket is" : "tickets are"} booked. We&apos;ve emailed{" "}
             {order.ticketCount === 1 ? "it" : "them"} to {order.maskedEmail}, with a link to open them any time.
           </p>
-          <div className="flex flex-wrap justify-center gap-3">
+          <div className="mt-2 flex flex-wrap justify-center gap-3">
             {isBuyer && (
-              <Button asChild>
+              <Button asChild size="lg">
                 <Link href={orderPath(order.reference, env().BETTER_AUTH_SECRET)}>View your tickets</Link>
               </Button>
             )}
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" size="lg">
               <Link href={`/events/${order.eventSlug}`}>Back to the event</Link>
             </Button>
           </div>
@@ -91,7 +91,7 @@ async function Result({ searchParams }: Pick<PageProps<"/checkout/result">, "sea
       );
     case "pending":
       return (
-        <Status icon={<HourglassIcon className="size-10 text-primary" aria-hidden />} title="Confirming your payment">
+        <Status tone="pending" icon={HourglassIcon} title="Confirming your payment">
           {orderLine}
           <p>This usually takes a few seconds. Your tickets stay held while we wait for the bank.</p>
           <Button asChild>
@@ -101,7 +101,7 @@ async function Result({ searchParams }: Pick<PageProps<"/checkout/result">, "sea
       );
     case "failed":
       return (
-        <Status icon={<CircleAlertIcon className="size-10 text-destructive" aria-hidden />} title="Payment didn't go through">
+        <Status tone="failed" icon={CircleAlertIcon} title="Payment didn't go through">
           {orderLine}
           <p>No money was taken for this attempt.</p>
           <Button asChild>
@@ -115,7 +115,7 @@ async function Result({ searchParams }: Pick<PageProps<"/checkout/result">, "sea
       // Either this was a second payment for an order already paid, or it came in after the
       // hold ran out and the tickets had sold.
       return order.status === "paid" ? (
-        <Status icon={<CircleCheckIcon className="size-10 text-primary" aria-hidden />} title="This order was already paid">
+        <Status tone="success" icon={CircleCheckIcon} title="This order was already paid">
           {orderLine}
           <p>
             Your tickets were booked by an earlier payment, so we&apos;ve started a refund of this extra {total}. Banks can take
@@ -126,7 +126,7 @@ async function Result({ searchParams }: Pick<PageProps<"/checkout/result">, "sea
           </Button>
         </Status>
       ) : (
-        <Status icon={<CircleAlertIcon className="size-10 text-destructive" aria-hidden />} title="We couldn't issue these tickets">
+        <Status tone="failed" icon={CircleAlertIcon} title="We couldn't issue these tickets">
           {orderLine}
           <p>
             Your payment arrived after the tickets were gone, so we&apos;ve started a full refund of {total} to your
@@ -139,7 +139,7 @@ async function Result({ searchParams }: Pick<PageProps<"/checkout/result">, "sea
       );
     case "review":
       return (
-        <Status icon={<HourglassIcon className="size-10 text-primary" aria-hidden />} title="We're checking your payment">
+        <Status tone="pending" icon={HourglassIcon} title="We're checking your payment">
           {orderLine}
           <p>
             Something about this payment needs a manual check before we issue tickets. Keep your order reference; nothing
@@ -150,11 +150,21 @@ async function Result({ searchParams }: Pick<PageProps<"/checkout/result">, "sea
   }
 }
 
-function Status({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+const TONES = {
+  success: { badge: "bg-success text-success-foreground", label: "Confirmed" },
+  pending: { badge: "bg-warning text-warning-foreground", label: "Pending" },
+  failed: { badge: "bg-destructive text-destructive-foreground", label: "Not completed" },
+} as const;
+
+// One outcome of a payment: a coloured mark with its word (never colour alone), the headline and what to do next.
+function Status({ tone, icon: Icon, title, children }: { tone: keyof typeof TONES; icon: LucideIcon; title: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-4 text-center">
-      {icon}
-      <h1 className="text-3xl font-bold">{title}</h1>
+    <div className="panel flex flex-col items-center gap-5 px-6 py-10 text-center sm:px-10 sm:py-14 [&>p]:max-w-md [&>p]:text-pretty">
+      <span className={`flex size-16 items-center justify-center rounded-full ${TONES[tone].badge}`}>
+        <Icon className="size-8" aria-hidden />
+      </span>
+      <p className="eyebrow text-muted-foreground">{TONES[tone].label}</p>
+      <h1 className="display -mt-2 text-5xl sm:text-6xl">{title}</h1>
       {children}
     </div>
   );

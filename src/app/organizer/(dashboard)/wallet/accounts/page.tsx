@@ -49,14 +49,14 @@ async function Accounts() {
           <ArrowLeftIcon className="size-4" aria-hidden />
           Wallet
         </Link>
-        <h1 className="text-3xl font-bold">Payout accounts</h1>
+        <h1 className="text-2xl font-semibold text-balance sm:text-3xl">Payout accounts</h1>
         <p className="text-sm text-muted-foreground">
           Nigerian bank accounts in naira. We email you whenever one is added, and a new account can receive payouts 24 hours after it&apos;s added.
         </p>
       </div>
 
       {accounts.length > 0 && (
-        <ul className="flex flex-col divide-y rounded-xl border">
+        <ul className="flex flex-col divide-y rounded-xl border bg-card overflow-hidden">
           {accounts.map((account) => {
             const readyAt = new Date(account.createdAt.getTime() + NEW_ACCOUNT_WAIT_MS);
             return (
@@ -94,7 +94,7 @@ async function Accounts() {
         </ul>
       )}
 
-      <section aria-labelledby="add" className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6">
+      <section aria-labelledby="add" className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6 bg-card">
         <h2 id="add" className="text-xl font-semibold">
           Add an account
         </h2>

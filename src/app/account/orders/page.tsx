@@ -3,11 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
+import { PageHeader } from "@/components/shared/page-header";
 import { PageSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { orderPath } from "@/features/orders/access";
 import { OrderAmounts } from "@/features/orders/components/order-amounts";
+import { OrderStatusBadge } from "@/features/orders/components/order-status-badge";
 import { listMyOrders } from "@/features/orders/queries";
 import { formatDate } from "@/lib/dates";
 import { env } from "@/lib/env";
@@ -18,13 +21,6 @@ export const metadata: Metadata = { title: "Orders and payments" };
 
 // Payment records are kept in Lagos time, like the events.
 const TIME_ZONE = "Africa/Lagos";
-
-const STATUS: Record<string, string> = {
-  paid: "Paid",
-  refunded: "Refunded",
-  partially_refunded: "Partly refunded",
-  needs_review: "Being checked",
-};
 
 const CHANNELS: Record<string, string> = { card: "card", bank: "bank", bank_transfer: "bank transfer", ussd: "USSD", qr: "QR", mobile_money: "mobile money" };
 
@@ -42,31 +38,33 @@ async function Orders() {
   const secret = env().BETTER_AUTH_SECRET;
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-3xl font-bold">Orders and payments</h1>
+    <div className="flex flex-col gap-8">
+      <PageHeader title="Orders and payments" description="Every order you've placed, what you paid and how." />
 
       {orders.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center">
-          <ReceiptIcon className="size-8 text-muted-foreground" aria-hidden />
-          <p className="font-semibold">No orders yet</p>
-          <Button asChild>
-            <Link href="/events">Find events</Link>
-          </Button>
-        </div>
+        <EmptyState
+          icon={ReceiptIcon}
+          title="No orders yet"
+          action={
+            <Button asChild>
+              <Link href="/events">Find events</Link>
+            </Button>
+          }
+        />
       ) : (
-        <ul className="grid gap-4 lg:grid-cols-2">
+        <ul className="grid gap-5 xl:grid-cols-2">
           {orders.map((order) => (
-            <li key={order.id} className="flex flex-col gap-4 rounded-xl bg-card p-5 ring-1 ring-foreground/10">
+            <li key={order.id} className="panel flex flex-col gap-5 p-6">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex flex-col gap-1">
-                  <Link href={`/events/${order.event.slug}`} className="font-bold hover:underline">
+                  <Link href={`/events/${order.event.slug}`} className="font-semibold hover:underline">
                     {order.event.title}
                   </Link>
                   <p className="text-sm text-muted-foreground">
                     <span className="font-mono">{order.reference}</span> · ordered {formatDate(order.createdAt, TIME_ZONE)}
                   </p>
                 </div>
-                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap">{STATUS[order.status]}</span>
+                <OrderStatusBadge status={order.status} />
               </div>
 
               <OrderAmounts order={order} />

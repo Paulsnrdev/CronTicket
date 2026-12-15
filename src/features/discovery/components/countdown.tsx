@@ -32,11 +32,11 @@ export function Countdown({ startsAt }: { startsAt: string }) {
   const show = now !== null && now < start;
 
   return (
-    <p className="flex min-h-5 items-center gap-2 text-sm font-medium">
+    <p className="flex min-h-5 items-center gap-2 text-sm">
       {show && (
         <>
           <ClockIcon className="size-4 text-primary" aria-hidden />
-          Starts in <span className="font-mono tabular-nums">{remaining(start, now)}</span>
+          Starts in <span className="font-mono font-medium tabular-nums">{remaining(start, now)}</span>
         </>
       )}
     </p>

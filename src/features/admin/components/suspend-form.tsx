@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { useConfirm } from "@/components/shared/confirm-dialog";
 import { FormAlert } from "@/components/shared/form-alert";
 import { FormField } from "@/components/shared/form-field";
 import { Button } from "@/components/ui/button";
@@ -14,10 +15,11 @@ import { suspendSchema, type SuspendInput } from "../schemas";
 
 export function SuspendForm({ userId, name }: { userId: string; name: string }) {
   const [error, setError] = useState<string | null>(null);
+  const { confirm, dialog } = useConfirm();
   const form = useForm<SuspendInput>({ resolver: zodResolver(suspendSchema), defaultValues: { reason: "" } });
 
   async function onSubmit(values: SuspendInput) {
-    if (!window.confirm(`Suspend ${name}? They're signed out everywhere and can't sign in until reactivated.`)) return;
+    if (!(await confirm(`Suspend ${name}? They're signed out everywhere and can't sign in until reactivated.`))) return;
     setError(null);
     const result = await suspendUserAction(userId, values);
     if (!result.ok) {
@@ -35,6 +37,7 @@ export function SuspendForm({ userId, name }: { userId: string; name: string }) 
       <Button type="submit" variant="destructive" className="self-start" disabled={form.formState.isSubmitting}>
         {form.formState.isSubmitting ? "Suspending…" : "Suspend account"}
       </Button>
+      {dialog}
     </form>
   );
 }

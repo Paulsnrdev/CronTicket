@@ -36,7 +36,7 @@ async function Embed({ params }: Pick<PageProps<"/organizer/events/[eventId]/emb
         {event.title}
       </Link>
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold">Sell on your website</h1>
+        <h1 className="text-2xl font-semibold text-balance sm:text-3xl">Sell on your website</h1>
         <p className="text-muted-foreground">
           Add a ticket box to your own website. Buyers pick tickets and enter their details there, then pay on Paystack in a new
           tab. Sales, fees and payouts work the same as on CronTicket.

@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { LogoMark } from "@/components/shared/logo-mark";
 import { FormSkeleton } from "@/components/shared/skeletons";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { AdminSignInForm } from "@/features/admin/components/admin-sign-in-form";
@@ -21,11 +22,12 @@ async function SignIn() {
 // Password only: the account is fixed by ADMIN_EMAIL (features/admin/sign-in.ts).
 export default function AdminSignInPage() {
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-16">
-      <Card className="w-full max-w-sm border-t-4 border-t-primary">
-        <CardHeader className="items-center text-center">
-          <h1 className="text-xl font-bold tracking-widest uppercase">CronTicket</h1>
-          <p className="text-sm font-semibold tracking-widest text-primary uppercase">Admin panel</p>
+    <main className="dark flex flex-1 items-center justify-center px-4 py-16">
+      <Card className="w-full max-w-sm">
+        <CardHeader className="items-center gap-3 text-center">
+          <LogoMark className="size-8" />
+          <h1 className="text-lg font-semibold">CronTicket</h1>
+          <p className="eyebrow text-primary">Admin console</p>
         </CardHeader>
         <CardContent>
           <Suspense fallback={<FormSkeleton />}>

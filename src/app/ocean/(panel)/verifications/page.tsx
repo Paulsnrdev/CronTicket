@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { ActionButton } from "@/components/shared/action-button";
 import { NoteForm } from "@/components/shared/note-form";
 import { PageSkeleton } from "@/components/shared/skeletons";
@@ -35,16 +36,16 @@ async function Verifications() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-3xl font-bold">Verifications</h1>
+        <h1 className="text-2xl font-semibold text-balance sm:text-3xl">Verifications</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Verifying an organizer lets them request payouts and shows a verified badge on their events. Check that the name on
           the ID matches the account and the photo and details are clear.
         </p>
       </div>
       {pending.length === 0 ? (
-        <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No organizers waiting.</p>
+        <EmptyState title="No organizers waiting." className="py-10" />
       ) : (
-        <ul className="flex flex-col divide-y rounded-xl border">
+        <ul className="flex flex-col divide-y rounded-xl border bg-card overflow-hidden">
           {pending.map((verification) => (
             <li key={verification.id} className="flex flex-col gap-4 p-4">
               <div className="flex flex-col gap-0.5">
