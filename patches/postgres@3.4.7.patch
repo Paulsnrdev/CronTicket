@@ -1,0 +1,75 @@
+diff --git a/cf/src/connection.js b/cf/src/connection.js
+index 203af80d072552c32d5f748b8245c0052e2998bc..cebae4daa2033b0a04f73ea577a4bf0472bad990 100644
+--- a/cf/src/connection.js
++++ b/cf/src/connection.js
+@@ -167,11 +167,18 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+         : (query = q, query.active = true)
+ 
+       build(q)
+-      return write(toBuffer(q))
++      const more = write(toBuffer(q))
+         && !q.describeFirst
+         && !q.cursorFn
+         && sent.length < max_pipeline
+-        && (!q.options.onexecute || q.options.onexecute(connection))
++      // Patched: always reserve the connection for sql.begin. Upstream skips
++      // onexecute when max_pipeline is 0, so every transaction failed with
++      // UNSAFE_TRANSACTION. A reserved connection takes no other pool queries.
++      if (q.options.onexecute) {
++        q.options.onexecute(connection)
++        return false
++      }
++      return more
+     } catch (error) {
+       sent.length === 0 && write(Sync)
+       errored(error)
+diff --git a/cjs/src/connection.js b/cjs/src/connection.js
+index 589d36382ca943c90679dbe22aaff06d252f6532..6ea96843ccc315a5060a9df926ac05328afb56b1 100644
+--- a/cjs/src/connection.js
++++ b/cjs/src/connection.js
+@@ -165,11 +165,18 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+         : (query = q, query.active = true)
+ 
+       build(q)
+-      return write(toBuffer(q))
++      const more = write(toBuffer(q))
+         && !q.describeFirst
+         && !q.cursorFn
+         && sent.length < max_pipeline
+-        && (!q.options.onexecute || q.options.onexecute(connection))
++      // Patched: always reserve the connection for sql.begin. Upstream skips
++      // onexecute when max_pipeline is 0, so every transaction failed with
++      // UNSAFE_TRANSACTION. A reserved connection takes no other pool queries.
++      if (q.options.onexecute) {
++        q.options.onexecute(connection)
++        return false
++      }
++      return more
+     } catch (error) {
+       sent.length === 0 && write(Sync)
+       errored(error)
+diff --git a/src/connection.js b/src/connection.js
+index c3f554aada71a79dc3c3cb489b722e9cf53961f3..5c538ea250e040e458c70cbc4dfa72a56bc90756 100644
+--- a/src/connection.js
++++ b/src/connection.js
+@@ -165,11 +165,18 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+         : (query = q, query.active = true)
+ 
+       build(q)
+-      return write(toBuffer(q))
++      const more = write(toBuffer(q))
+         && !q.describeFirst
+         && !q.cursorFn
+         && sent.length < max_pipeline
+-        && (!q.options.onexecute || q.options.onexecute(connection))
++      // Patched: always reserve the connection for sql.begin. Upstream skips
++      // onexecute when max_pipeline is 0, so every transaction failed with
++      // UNSAFE_TRANSACTION. A reserved connection takes no other pool queries.
++      if (q.options.onexecute) {
++        q.options.onexecute(connection)
++        return false
++      }
++      return more
+     } catch (error) {
+       sent.length === 0 && write(Sync)
+       errored(error)
