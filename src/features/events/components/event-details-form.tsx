@@ -54,13 +54,15 @@ type Props = {
   eventId?: string;
   // A live event with sales: the date, place and policies are shown but can't change.
   locked?: boolean;
+  // The wizard step to open on, e.g. "Fees and policies" from the event page's Change link.
+  initialStep?: number;
 };
 
 // The event wizard's first four steps. Each "Next" checks only that step's fields; saving checks
 // everything again on the server. Editing opens with every step reachable.
-export function EventDetailsForm({ categories, feeSettings, defaultValues, eventId, locked = false }: Props) {
+export function EventDetailsForm({ categories, feeSettings, defaultValues, eventId, locked = false, initialStep = 0 }: Props) {
   const router = useRouter();
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(initialStep);
   const [reached, setReached] = useState(eventId ? DETAILS_STEPS.length - 1 : 0);
   const [error, setError] = useState<string | null>(null);
   const form: Form = useForm<EventDetailsInput, unknown, EventDetails>({

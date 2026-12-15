@@ -46,6 +46,8 @@ async function Event({ params }: Pick<PageProps<"/organizer/events/[eventId]">, 
   const series = event.seriesId ? await listSeriesEvents(db, organizer.id, event.seriesId, event.id) : [];
   const editable = event.status === "draft" || event.status === "rejected" || event.status === "published";
   const canSubmit = event.status === "draft" || event.status === "rejected";
+  // Who pays the fee is fixed once tickets have sold (see LIVE_LOCKED).
+  const feeLocked = event.status === "published" && tiers.some((tier) => tier.soldCount > 0);
   const timezone = EVENT_TIMEZONES.find((zone) => zone.value === event.timezone)?.label ?? event.timezone;
 
   return (
@@ -142,7 +144,15 @@ async function Event({ params }: Pick<PageProps<"/organizer/events/[eventId]">, 
               : [event.venueName, event.address, event.city, event.state].filter(Boolean).join(", ")}
           </dd>
           <dt className="text-muted-foreground">Fee</dt>
-          <dd>{event.feeBearer === "buyer" ? "Buyers pay the CronTicket fee" : "You pay the CronTicket fee"}</dd>
+          <dd>
+            {event.feeBearer === "buyer" ? "Buyers pay the CronTicket fee" : "You pay the CronTicket fee"}
+            {editable && !feeLocked && (
+              <Link href={`/organizer/events/${event.id}/edit?step=fees`} className="ml-2 font-medium text-primary hover:underline">
+                Change
+              </Link>
+            )}
+            {feeLocked && <span className="block text-muted-foreground">Fixed: tickets have sold.</span>}
+          </dd>
           <dt className="text-muted-foreground">Refunds</dt>
           <dd>{REFUND_POLICIES[event.refundPolicy].title}</dd>
           <dt className="text-muted-foreground">Age limit</dt>

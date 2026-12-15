@@ -20,12 +20,15 @@ export const metadata: Metadata = { title: "Edit event" };
 export default function EditEventPage(props: PageProps<"/organizer/events/[eventId]/edit">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <EditEvent params={props.params} />
+      <EditEvent params={props.params} searchParams={props.searchParams} />
     </Suspense>
   );
 }
 
-async function EditEvent({ params }: Pick<PageProps<"/organizer/events/[eventId]/edit">, "params">) {
+// ?step=fees opens the wizard on "Fees and policies", linked from the event page.
+const STEP_PARAMS: Record<string, number> = { fees: 3 };
+
+async function EditEvent({ params, searchParams }: Pick<PageProps<"/organizer/events/[eventId]/edit">, "params" | "searchParams">) {
   const { organizer } = await requireOrganizer();
   const id = z.uuid().safeParse((await params).eventId);
   if (!id.success) notFound();
@@ -38,6 +41,8 @@ async function EditEvent({ params }: Pick<PageProps<"/organizer/events/[eventId]
   if (!event) notFound();
   const editable = event.status === "draft" || event.status === "rejected" || event.status === "published";
   const locked = event.status === "published" && (await soldUnits(db, event.id)) > 0;
+  const { step } = await searchParams;
+  const initialStep = (typeof step === "string" && STEP_PARAMS[step]) || 0;
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
@@ -62,7 +67,7 @@ async function EditEvent({ params }: Pick<PageProps<"/organizer/events/[eventId]
         </section>
       )}
       {editable ? (
-        <EventDetailsForm categories={categories} feeSettings={feeSettings} defaultValues={toDetailsInput(event)} eventId={event.id} locked={locked} />
+        <EventDetailsForm categories={categories} feeSettings={feeSettings} defaultValues={toDetailsInput(event)} eventId={event.id} locked={locked} initialStep={initialStep} />
       ) : (
         <p className="rounded-xl border p-6 text-muted-foreground">
           {EVENT_STATUS[event.status].label}: this event can&apos;t be edited right now. {EVENT_STATUS[event.status].detail}
