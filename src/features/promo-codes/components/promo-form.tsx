@@ -38,8 +38,10 @@ export function PromoForm({ eventId, defaultValues, tiers, promoId, used = 0, ti
   const tierIds = useWatch({ control: form.control, name: "tierIds" });
   const back = `/organizer/events/${eventId}/promo-codes`;
 
-  async function onSubmit(values: Promo) {
+  async function onSubmit() {
     setError(null);
+    // The form's own text goes to the server, which parses it with the same schema.
+    const values = form.getValues();
     const result = promoId ? await updatePromoCodeAction(promoId, values) : await createPromoCodeAction(eventId, values);
     if (!result.ok) {
       for (const [field, messages] of Object.entries(result.error.fields ?? {})) {

@@ -34,8 +34,11 @@ export function TierForm({ eventId, defaultValues, tierId, hasPresaleCode = fals
   const visibility = useWatch({ control: form.control, name: "visibility" });
   const back = `/organizer/events/${eventId}/tickets`;
 
-  async function onSubmit(values: Tier) {
+  async function onSubmit() {
     setError(null);
+    // The form's own text goes to the server, which parses it with the same schema. The parsed
+    // values (numbers, kobo) would fail that second parse.
+    const values = form.getValues();
     const result = tierId ? await updateTierAction(tierId, values) : await createTierAction(eventId, values);
     if (!result.ok) {
       for (const [field, messages] of Object.entries(result.error.fields ?? {})) {

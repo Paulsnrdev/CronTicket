@@ -32,7 +32,8 @@ export function ComplimentaryForm({ eventId, tiers }: Props) {
 
   async function onSubmit(values: Complimentary) {
     setError(null);
-    const result = await issueComplimentaryAction(eventId, values);
+    // The form's own text goes to the server, which parses it with the same schema.
+    const result = await issueComplimentaryAction(eventId, form.getValues());
     if (!result.ok) {
       for (const [field, messages] of Object.entries(result.error.fields ?? {})) {
         form.setError(field as keyof ComplimentaryInput, { message: messages[0] });
