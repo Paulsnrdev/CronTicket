@@ -71,7 +71,7 @@ async function Result({ searchParams }: Pick<PageProps<"/checkout/result">, "sea
   switch (outcome) {
     case "paid":
       return (
-        <Status icon={<CircleCheckIcon className="size-10 text-primary" aria-hidden />} title="You're going!">
+        <Status icon={<CircleCheckIcon className="size-8 text-primary" aria-hidden />} title="You're going!">
           {orderLine}
           <p>
             {order.ticketCount} {order.ticketCount === 1 ? "ticket is" : "tickets are"} booked. We&apos;ve emailed{" "}
@@ -91,7 +91,7 @@ async function Result({ searchParams }: Pick<PageProps<"/checkout/result">, "sea
       );
     case "pending":
       return (
-        <Status icon={<HourglassIcon className="size-10 text-primary" aria-hidden />} title="Confirming your payment">
+        <Status icon={<HourglassIcon className="size-8 text-primary" aria-hidden />} title="Confirming your payment">
           {orderLine}
           <p>This usually takes a few seconds. Your tickets stay held while we wait for the bank.</p>
           <Button asChild>
@@ -101,7 +101,7 @@ async function Result({ searchParams }: Pick<PageProps<"/checkout/result">, "sea
       );
     case "failed":
       return (
-        <Status icon={<CircleAlertIcon className="size-10 text-destructive" aria-hidden />} title="Payment didn't go through">
+        <Status icon={<CircleAlertIcon className="size-8 text-destructive" aria-hidden />} title="Payment didn't go through">
           {orderLine}
           <p>No money was taken for this attempt.</p>
           <Button asChild>
@@ -115,7 +115,7 @@ async function Result({ searchParams }: Pick<PageProps<"/checkout/result">, "sea
       // Either this was a second payment for an order already paid, or it came in after the
       // hold ran out and the tickets had sold.
       return order.status === "paid" ? (
-        <Status icon={<CircleCheckIcon className="size-10 text-primary" aria-hidden />} title="This order was already paid">
+        <Status icon={<CircleCheckIcon className="size-8 text-primary" aria-hidden />} title="This order was already paid">
           {orderLine}
           <p>
             Your tickets were booked by an earlier payment, so we&apos;ve started a refund of this extra {total}. Banks can take
@@ -126,7 +126,7 @@ async function Result({ searchParams }: Pick<PageProps<"/checkout/result">, "sea
           </Button>
         </Status>
       ) : (
-        <Status icon={<CircleAlertIcon className="size-10 text-destructive" aria-hidden />} title="We couldn't issue these tickets">
+        <Status icon={<CircleAlertIcon className="size-8 text-destructive" aria-hidden />} title="We couldn't issue these tickets">
           {orderLine}
           <p>
             Your payment arrived after the tickets were gone, so we&apos;ve started a full refund of {total} to your
@@ -139,7 +139,7 @@ async function Result({ searchParams }: Pick<PageProps<"/checkout/result">, "sea
       );
     case "review":
       return (
-        <Status icon={<HourglassIcon className="size-10 text-primary" aria-hidden />} title="We're checking your payment">
+        <Status icon={<HourglassIcon className="size-8 text-primary" aria-hidden />} title="We're checking your payment">
           {orderLine}
           <p>
             Something about this payment needs a manual check before we issue tickets. Keep your order reference; nothing
@@ -152,9 +152,9 @@ async function Result({ searchParams }: Pick<PageProps<"/checkout/result">, "sea
 
 function Status({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-4 text-center">
-      {icon}
-      <h1 className="text-3xl font-bold">{title}</h1>
+    <div className="flex flex-col items-center gap-4 rounded-2xl bg-card p-8 text-center ring-1 ring-foreground/10 sm:p-10">
+      <span className="flex size-16 items-center justify-center rounded-full bg-muted">{icon}</span>
+      <h1 className="text-3xl font-extrabold text-balance">{title}</h1>
       {children}
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { LockIcon } from "lucide-react";
+import { LockIcon, ShieldCheckIcon } from "lucide-react";
 import { useActionState } from "react";
 
 import { FormAlert } from "@/components/shared/form-alert";
@@ -40,7 +40,7 @@ export function CheckoutForm({ reservationId, promoCode, payLabel, free, default
       <FormAlert message={error?.message ?? null} />
       <BuyerFields fields={error?.fields} values={state?.values} defaults={defaults} />
 
-      <Button type="submit" size="lg" className="h-11" disabled={pending}>
+      <Button type="submit" size="lg" className="h-12 text-base" disabled={pending}>
         {!free && <LockIcon aria-hidden />}
         {pending ? (free ? "Booking…" : "Opening secure payment…") : payLabel}
       </Button>
@@ -81,8 +81,11 @@ export function BuyerFields({ fields, values, defaults }: { fields?: FieldErrors
 
 export function PaystackNote() {
   return (
-    <p className="text-center text-xs text-muted-foreground">
-      You&apos;ll pay on Paystack&apos;s secure page by card, bank transfer or USSD.
+    <p className="flex items-start justify-center gap-2 text-center text-xs text-muted-foreground">
+      <ShieldCheckIcon className="size-4 shrink-0 text-primary" aria-hidden />
+      <span>
+        Secure payment by Paystack. You&apos;ll pay on their page by card, bank transfer or USSD.
+      </span>
     </p>
   );
 }

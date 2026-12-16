@@ -12,10 +12,11 @@ import {
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { DateTile } from "@/components/shared/date-tile";
 import { Button } from "@/components/ui/button";
 import { REFUND_POLICIES } from "@/features/checkout/refund-policy";
 import { TicketPanel } from "@/features/reservations/components/ticket-panel";
-import { formatDay, formatLongDate, formatMonth, formatShortDate, formatTime } from "@/lib/dates";
+import { formatLongDate, formatShortDate, formatTime } from "@/lib/dates";
 
 import { eventsHref } from "../filters";
 import type { PublicEvent } from "../data";
@@ -80,14 +81,7 @@ export function EventView({ event, url, preview = false }: { event: PublicEvent;
 
         <ul className="grid gap-4 sm:grid-cols-2" aria-label="Event details">
           <Fact
-            icon={
-              <span className="flex size-12 shrink-0 flex-col items-center justify-center rounded-xl bg-card ring-1 ring-foreground/10">
-                <span className="text-xs leading-none font-bold text-primary uppercase">
-                  {formatMonth(event.startsAt, event.timezone)}
-                </span>
-                <span className="text-lg leading-tight font-extrabold">{formatDay(event.startsAt, event.timezone)}</span>
-              </span>
-            }
+            icon={<DateTile date={event.startsAt} timeZone={event.timezone} />}
             title={<time dateTime={event.startsAt.toISOString()}>{formatLongDate(event.startsAt, event.timezone)}</time>}
             detail={timeRange(event)}
           />
