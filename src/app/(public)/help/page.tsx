@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 
 import { InfoPage, InfoSection } from "@/components/shared/info-page";
@@ -130,7 +131,9 @@ export default function HelpPage() {
   );
 }
 
+// Platform settings change from /ocean, so read them per request rather than at build time.
 async function Commission() {
+  await connection();
   const fees = await getFeeSettings(getDb());
   return (
     <p>
@@ -141,6 +144,7 @@ async function Commission() {
 }
 
 async function Payouts() {
+  await connection();
   const days = await getSettlementDays(getDb());
   return (
     <p>
