@@ -53,7 +53,7 @@ async function Events({ searchParams }: Pick<PageProps<"/ocean/events">, "search
           <NativeSelect name="status" defaultValue={filters.status ?? "all"}>
             <option value="pending_review">Waiting for review</option>
             <option value="all">Any</option>
-            <option value="published">Live</option>
+            <option value="published">Live or ended</option>
             <option value="rejected">Changes needed</option>
             <option value="suspended">Suspended</option>
             <option value="draft">Draft</option>
@@ -81,7 +81,7 @@ async function Events({ searchParams }: Pick<PageProps<"/ocean/events">, "search
                     {event.organizerName} · {formatEventRange(event.startsAt, event.endsAt, event.timezone)}
                   </span>
                 </span>
-                <EventStatusBadge status={event.status} />
+                <EventStatusBadge status={event.status} endsAt={event.endsAt} />
               </Link>
             </li>
           ))}

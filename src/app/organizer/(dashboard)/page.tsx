@@ -142,7 +142,7 @@ async function OrganizerDashboard() {
                       <span className="truncate font-medium">{event.title}</span>
                       <span className="flex flex-wrap items-center gap-2 text-muted-foreground">
                         {formatDate(event.startsAt, event.timezone)}
-                        <EventStatusBadge status={event.status} />
+                        <EventStatusBadge status={event.status} endsAt={event.endsAt} />
                       </span>
                     </span>
                     <span className="text-right tabular-nums">

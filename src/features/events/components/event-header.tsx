@@ -39,7 +39,7 @@ export function EventHeader({ event }: { event: HeaderEvent }) {
         <div className="flex min-w-0 items-start gap-4">
           <DateTile date={event.startsAt} timeZone={event.timezone} />
           <div className="flex min-w-0 flex-col items-start gap-1.5">
-            <EventStatusBadge status={event.status} />
+            <EventStatusBadge status={event.status} endsAt={event.endsAt} />
             <h1 className="text-2xl font-bold text-balance sm:text-3xl">{event.title}</h1>
             <p className="text-sm text-muted-foreground">
               {formatEventRange(event.startsAt, event.endsAt, event.timezone)} · {event.format === "online" ? "Online" : event.city}

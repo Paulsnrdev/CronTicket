@@ -228,7 +228,7 @@ async function Event({ params }: Pick<PageProps<"/organizer/events/[eventId]">, 
                       className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 hover:bg-muted"
                     >
                       {formatEventRange(date.startsAt, date.endsAt, date.timezone)}
-                      <EventStatusBadge status={date.status} />
+                      <EventStatusBadge status={date.status} endsAt={date.endsAt} />
                     </Link>
                   </li>
                 ))}

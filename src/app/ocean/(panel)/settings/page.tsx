@@ -150,7 +150,7 @@ async function Settings() {
                   <span className="text-sm text-muted-foreground">{formatDate(event.startsAt, event.timezone)}</span>
                 </span>
                 <span className="flex items-center gap-3">
-                  <EventStatusBadge status={event.status} />
+                  <EventStatusBadge status={event.status} endsAt={event.endsAt} />
                   <ActionButton action={setFeaturedAction.bind(null, event.id, false)} label="Unfeature" pendingLabel="Saving…" size="sm" variant="outline" />
                 </span>
               </li>

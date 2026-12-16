@@ -99,7 +99,7 @@ export async function dailySales(db: Db, organizerId: string, eventId: string, t
 // Every event of the organizer with its sales, for the dashboard home.
 export async function salesByEvent(db: Db, organizerId: string) {
   return db
-    .select({ id: events.id, title: events.title, status: events.status, startsAt: events.startsAt, timezone: events.timezone, ...money })
+    .select({ id: events.id, title: events.title, status: events.status, startsAt: events.startsAt, endsAt: events.endsAt, timezone: events.timezone, ...money })
     .from(events)
     .leftJoin(orders, and(eq(orders.eventId, events.id), isSale))
     .where(eq(events.organizerId, organizerId))

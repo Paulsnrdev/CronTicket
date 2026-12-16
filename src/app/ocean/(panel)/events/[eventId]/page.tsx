@@ -56,7 +56,7 @@ async function AdminEvent({ params }: Pick<PageProps<"/ocean/events/[eventId]">,
         Events
       </Link>
       <div className="flex flex-col items-start gap-2">
-        <EventStatusBadge status={event.status} />
+        <EventStatusBadge status={event.status} endsAt={event.endsAt} />
         <h1 className="text-3xl font-bold break-words">{event.title}</h1>
         <p className="text-sm text-muted-foreground">
           By{" "}

@@ -106,7 +106,7 @@ async function Events({ searchParams }: Pick<PageProps<"/organizer/events">, "se
                       <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <span className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold">{event.title}</span>
-                          <EventStatusBadge status={event.status} />
+                          <EventStatusBadge status={event.status} endsAt={event.endsAt} />
                         </span>
                         <span className="text-sm text-muted-foreground">
                           {formatEventRange(event.startsAt, event.endsAt, event.timezone)} · {event.format === "online" ? "Online" : event.city}

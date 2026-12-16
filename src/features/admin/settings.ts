@@ -135,7 +135,7 @@ export async function moveCategory(db: Db, actorId: string, categoryId: string, 
 // Featured events, for the settings page: the homepage shows the live, upcoming ones.
 export async function listFeaturedEvents(db: Db) {
   return db
-    .select({ id: events.id, title: events.title, status: events.status, startsAt: events.startsAt, timezone: events.timezone })
+    .select({ id: events.id, title: events.title, status: events.status, startsAt: events.startsAt, endsAt: events.endsAt, timezone: events.timezone })
     .from(events)
     .where(eq(events.isFeatured, true))
     .orderBy(asc(events.startsAt));
