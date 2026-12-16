@@ -43,7 +43,7 @@ Handbook docs 11 (Express), 12 (MongoDB) and 14 (Prisma) do not apply to this pr
 The admin area's URL is **`/ocean`**, never `/admin` (so bots probing `/admin` get a 404). Internally the
 role and code still say "admin". Every new admin page goes under `src/app/ocean/`.
 
-**Palette** (tokens in `src/app/globals.css`, contrast-checked): true neutrals + Tangerine (`#cc430c`; `#ff7a3d` in dark mode).
+**Palette** (tokens in `src/app/globals.css`, contrast-checked): true neutrals + Tangerine (`#c2410c`; `#ff7a3d` in dark mode).
 No blue or cyan, no blue-tinted greys. Use tokens, never raw hex. `highlight` (ink) for Presale/Featured tags; `vip` (Warm Gold) sparingly, VIP/Table badges only;
 `success` / `destructive` for scanner results — white text on `success` is large text only (3.3:1).
 

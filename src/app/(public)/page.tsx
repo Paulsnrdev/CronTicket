@@ -32,7 +32,7 @@ const DEFAULT_CITY = "Lagos";
 export default function HomePage() {
   return (
     <>
-      <section className="border-b bg-muted/60">
+      <section className="border-b">
         <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.15fr_1fr] lg:items-center lg:gap-12 lg:py-20">
           <div>
             <p className="text-sm font-semibold tracking-wide text-primary uppercase">Discover. Book. Attend.</p>

@@ -28,7 +28,7 @@ type DocumentTicket = TicketsDocument["tickets"][number];
 // The light theme's tokens (app/globals.css); a PDF can't read CSS variables.
 const INK = "#171717";
 const MUTED = "#666666";
-const BRAND = "#cc430c";
+const BRAND = "#c2410c";
 const LINE = "#e5e5e5";
 
 const styles = StyleSheet.create({
