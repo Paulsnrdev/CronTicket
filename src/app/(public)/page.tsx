@@ -1,11 +1,13 @@
-import { BadgeCheckIcon } from "lucide-react";
+import { BadgeCheckIcon, BanknoteIcon, CalendarIcon, GlobeIcon, MapPinIcon, ScanLineIcon, TicketPercentIcon } from "lucide-react";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CategoryIcon } from "@/features/discovery/components/event-banner";
+import { EventBadges } from "@/features/discovery/components/event-badges";
+import { priceLabel } from "@/features/discovery/components/event-card";
+import { CategoryIcon, EventBanner } from "@/features/discovery/components/event-banner";
 import { EventGridSkeleton, EventSection, SectionHeading } from "@/features/discovery/components/event-grid";
 import { OrganizerAvatar } from "@/features/discovery/components/organizer-avatar";
 import { SearchForm } from "@/features/discovery/components/search-form";
@@ -20,60 +22,61 @@ import {
   getUpcomingEvents,
 } from "@/features/discovery/queries";
 import { NewsletterForm } from "@/features/newsletter/components/newsletter-form";
+import { formatShortDate, formatTime } from "@/lib/dates";
 
 const HERO_CITIES = ["Lagos", "Abuja", "Ibadan", "Port Harcourt", "Enugu"];
 const DEFAULT_CITY = "Lagos";
 
-// The hero, organizer pitch and newsletter are static and render instantly. Every data
+// The hero text, organizer pitch and newsletter are static and render instantly. Every data
 // section streams in behind its own skeleton, so one slow query never holds up the page.
 export default function HomePage() {
   return (
     <>
-      <section className="border-b bg-linear-to-b from-primary/10 to-background">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-16 sm:px-6 sm:py-24">
-          <div className="max-w-3xl">
+      <section className="border-b bg-muted/60">
+        <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.15fr_1fr] lg:items-center lg:gap-12 lg:py-20">
+          <div>
             <p className="text-sm font-semibold tracking-wide text-primary uppercase">Discover. Book. Attend.</p>
-            <h1 className="mt-4 text-4xl font-extrabold text-balance sm:text-6xl">
+            <h1 className="mt-4 text-4xl font-extrabold text-balance sm:text-5xl lg:text-6xl">
               Find your next experience. Get your ticket.
             </h1>
-            <p className="mt-6 max-w-2xl text-lg text-pretty text-muted-foreground">
-              Discover concerts, parties, conferences, festivals and exciting experiences happening around you.
-              Find your next event and secure your ticket with CronTicket.
+            <p className="mt-5 max-w-xl text-lg text-pretty text-muted-foreground">
+              Concerts, parties, conferences and festivals across Nigeria. Book in minutes, pay in naira and get in with
+              the ticket on your phone.
             </p>
+            <div className="mt-8">
+              <SearchForm />
+              <nav aria-label="Popular cities" className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-muted-foreground">Popular:</span>
+                {HERO_CITIES.map((city) => (
+                  <Link
+                    key={city}
+                    href={eventsHref({ city })}
+                    className="rounded-full border bg-background px-3 py-1 font-medium hover:border-primary hover:text-primary"
+                  >
+                    {city}
+                  </Link>
+                ))}
+              </nav>
+            </div>
           </div>
-          <div className="max-w-3xl">
-            <SearchForm />
-            <nav aria-label="Popular cities" className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-muted-foreground">Popular:</span>
-              {HERO_CITIES.map((city) => (
-                <Link
-                  key={city}
-                  href={eventsHref({ city })}
-                  className="rounded-full border bg-background px-3 py-1 font-medium hover:border-primary hover:text-primary"
-                >
-                  {city}
-                </Link>
-              ))}
-            </nav>
-          </div>
+          <Suspense fallback={<Skeleton className="aspect-[4/3] w-full rounded-2xl" />}>
+            <HeroEvent />
+          </Suspense>
         </div>
       </section>
 
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-4 py-12 sm:px-6">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-4 py-10 sm:px-6 sm:py-12">
+        <Suspense fallback={<CategoriesSkeleton />}>
+          <Categories />
+        </Suspense>
         <Suspense fallback={<EventGridSkeleton />}>
           <FeaturedEvents />
         </Suspense>
         <Suspense fallback={<EventGridSkeleton />}>
           <NearbyEvents />
         </Suspense>
-        <Suspense fallback={<CategoriesSkeleton />}>
-          <Categories />
-        </Suspense>
         <Suspense fallback={null}>
           <TrendingEvents />
-        </Suspense>
-        <Suspense fallback={<EventGridSkeleton />}>
-          <UpcomingEvents />
         </Suspense>
         <Suspense fallback={<EventGridSkeleton />}>
           <FreeEvents />
@@ -88,21 +91,82 @@ export default function HomePage() {
   );
 }
 
+// The first featured event, or the next upcoming one when nothing is featured. Featured events
+// below skip it, so it never appears twice in a row.
+async function heroEvent() {
+  const featured = await getFeaturedEvents();
+  return featured[0] ?? (await getUpcomingEvents())[0];
+}
+
+async function HeroEvent() {
+  const event = await heroEvent();
+  if (!event) return null;
+  const price = priceLabel(event);
+
+  return (
+    // Side by side on tablets, where a full-width 16:9 picture would fill the screen.
+    <article className="group relative overflow-hidden rounded-2xl bg-card shadow-sm ring-1 ring-foreground/10 transition-shadow hover:shadow-md sm:grid sm:grid-cols-2 lg:block">
+      <div className="relative">
+        <EventBanner
+          bannerUrl={event.bannerUrl}
+          categorySlug={event.categorySlug}
+          priority
+          sizes="(min-width: 1024px) 520px, (min-width: 640px) 50vw, 100vw"
+          className="aspect-video sm:aspect-auto sm:h-full lg:aspect-video lg:h-auto"
+        />
+        <EventBadges badges={event.badges} featured={event.isFeatured} className="absolute top-3 left-3" />
+      </div>
+      <div className="flex flex-col justify-center gap-2 p-5 sm:p-6">
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-primary uppercase">
+          <CalendarIcon className="size-3.5" aria-hidden />
+          <time dateTime={event.startsAt.toISOString()}>
+            {formatShortDate(event.startsAt, event.timezone)} · {formatTime(event.startsAt, event.timezone)}
+          </time>
+        </p>
+        <h2 className="text-2xl font-bold text-balance">
+          <Link href={`/events/${event.slug}`} className="outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50">
+            {event.title}
+          </Link>
+        </h2>
+        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          {event.format === "online" ? (
+            <>
+              <GlobeIcon className="size-3.5 shrink-0" aria-hidden />
+              Online
+            </>
+          ) : (
+            <>
+              <MapPinIcon className="size-3.5 shrink-0" aria-hidden />
+              <span className="truncate">
+                {event.venueName}, {event.city}
+              </span>
+            </>
+          )}
+        </p>
+        <div className="mt-3 flex items-center justify-between gap-4">
+          {price && <span className="text-lg font-bold">{price}</span>}
+          {/* The card link above already goes there; this is the visible call to action. */}
+          <span className="ml-auto inline-flex h-10 items-center rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors group-hover:bg-primary/85" aria-hidden>
+            Get tickets
+          </span>
+        </div>
+      </div>
+    </article>
+  );
+}
+
 async function FeaturedEvents() {
-  return <EventSection title="Featured events" href="/events" events={await getFeaturedEvents()} />;
+  const [featured, hero] = await Promise.all([getFeaturedEvents(), heroEvent()]);
+  return <EventSection swipe title="Featured events" href="/events" events={featured.filter((event) => event.id !== hero?.id)} />;
 }
 
 async function TrendingEvents() {
-  return <EventSection title="Trending this week" description="Most viewed in the last 7 days." events={await getTrendingEvents()} />;
-}
-
-async function UpcomingEvents() {
-  return <EventSection title="Coming up soon" href="/events" events={await getUpcomingEvents()} />;
+  return <EventSection swipe title="Trending this week" description="Most viewed in the last 7 days." events={await getTrendingEvents()} />;
 }
 
 async function FreeEvents() {
   return (
-    <EventSection
+    <EventSection swipe
       title="Free events"
       description="No ticket price, just register and go."
       href={eventsHref({ price: "free" })}
@@ -126,7 +190,7 @@ async function NearbyEvents() {
   const events = nearby.length > 0 ? nearby : await getEventsInCity(DEFAULT_CITY);
 
   return (
-    <EventSection
+    <EventSection swipe
       title={`Happening in ${city}`}
       description={nearby.length > 0 ? "Popular events near you." : undefined}
       href={eventsHref({ city })}
@@ -138,32 +202,35 @@ async function NearbyEvents() {
 async function Categories() {
   const categories = await getCategories();
   return (
-    <section className="flex flex-col gap-4">
-      <SectionHeading title="Browse by category" />
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    <nav aria-labelledby="categories-heading" className="flex flex-col gap-3">
+      <h2 id="categories-heading" className="text-sm font-semibold text-muted-foreground">
+        Browse by category
+      </h2>
+      {/* One scrollable row on phones; wraps on wider screens. */}
+      <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
         {categories.map((category) => (
-          <li key={category.slug}>
+          <li key={category.slug} className="shrink-0">
             <Link
               href={eventsHref({ category: category.slug })}
-              className="flex h-full flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10 transition-colors hover:ring-primary"
+              className="inline-flex h-10 items-center gap-2 rounded-full border bg-card px-4 text-sm font-medium whitespace-nowrap transition-colors hover:border-primary hover:text-primary"
             >
-              <CategoryIcon slug={category.slug} className="size-6 text-primary" />
-              <span className="text-sm font-semibold">{category.name}</span>
+              <CategoryIcon slug={category.slug} className="size-4 text-primary" />
+              {category.name}
             </Link>
           </li>
         ))}
       </ul>
-    </section>
+    </nav>
   );
 }
 
 function CategoriesSkeleton() {
   return (
-    <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading categories">
-      <Skeleton className="h-8 w-56" />
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {Array.from({ length: 12 }, (_, i) => (
-          <Skeleton key={i} className="h-24" />
+    <div className="flex flex-col gap-3" aria-busy="true" aria-label="Loading categories">
+      <Skeleton className="h-5 w-40" />
+      <div className="flex gap-2 overflow-hidden sm:flex-wrap">
+        {Array.from({ length: 8 }, (_, i) => (
+          <Skeleton key={i} className="h-10 w-36 shrink-0 rounded-full" />
         ))}
       </div>
     </div>
@@ -202,17 +269,38 @@ async function FeaturedOrganizers() {
   );
 }
 
+const PITCH = [
+  { icon: ScanLineIcon, title: "Check guests in with your phone", text: "Scan QR tickets at the door, with your own door team." },
+  { icon: BanknoteIcon, title: "Get paid in naira", text: "Request payouts to your Nigerian bank account." },
+  { icon: TicketPercentIcon, title: "Sell more", text: "Promo codes, complimentary tickets and live sales figures." },
+];
+
 function OrganizerPitch() {
   return (
-    <section className="flex flex-col items-start gap-4 rounded-2xl bg-primary px-6 py-10 text-primary-foreground sm:px-10">
-      <h2 className="text-3xl font-bold">Hosting an event?</h2>
-      <p className="max-w-2xl text-lg text-pretty">
-        Sell tickets online, check guests in with your phone and get paid to your Nigerian bank account. Buyers
-        pay the fees, so you keep your full ticket price.
-      </p>
-      <Button asChild size="lg" variant="secondary" className="h-11 px-6">
-        <Link href="/organizer/onboarding">Start selling tickets</Link>
-      </Button>
+    <section className="grid gap-10 rounded-2xl bg-primary px-6 py-10 text-primary-foreground sm:px-10 sm:py-12 lg:grid-cols-2 lg:items-center">
+      <div className="flex flex-col items-start gap-4">
+        <h2 className="text-3xl font-bold sm:text-4xl">Hosting an event?</h2>
+        <p className="max-w-lg text-lg text-pretty text-primary-foreground/90">
+          Create your event, sell tickets online and run the door, all from CronTicket. Choose whether buyers pay the
+          booking fee or you cover it.
+        </p>
+        <Button asChild size="lg" variant="secondary" className="mt-2 h-11 px-6">
+          <Link href="/organizer/onboarding">Start selling tickets</Link>
+        </Button>
+      </div>
+      <ul className="flex flex-col gap-5">
+        {PITCH.map(({ icon: Icon, title, text }) => (
+          <li key={title} className="flex gap-4">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15">
+              <Icon className="size-5" aria-hidden />
+            </span>
+            <span>
+              <span className="block font-semibold">{title}</span>
+              <span className="text-primary-foreground/85">{text}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

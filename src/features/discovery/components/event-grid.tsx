@@ -3,16 +3,35 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 import type { EventCard as EventCardData } from "../data";
 import { EventCard } from "./event-card";
 
 // `leadsPage` when the grid is the first thing on the page: its first picture then loads first.
-export function EventGrid({ events, columns = 4, leadsPage = false }: { events: EventCardData[]; columns?: 3 | 4; leadsPage?: boolean }) {
+// `swipe` turns it into a sideways-scrolling row on phones, so a stack of sections stays short.
+export function EventGrid({
+  events,
+  columns = 4,
+  leadsPage = false,
+  swipe = false,
+}: {
+  events: EventCardData[];
+  columns?: 3 | 4;
+  leadsPage?: boolean;
+  swipe?: boolean;
+}) {
+  const grid = columns === 3 ? "grid gap-4 sm:grid-cols-2 xl:grid-cols-3" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-4";
   return (
-    <ul className={columns === 3 ? "grid gap-4 sm:grid-cols-2 xl:grid-cols-3" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-4"}>
+    <ul
+      className={cn(
+        grid,
+        swipe &&
+          "-mx-4 flex snap-x snap-mandatory scroll-px-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:snap-none sm:overflow-visible sm:px-0 sm:pb-0",
+      )}
+    >
       {events.map((event, i) => (
-        <li key={event.id}>
+        <li key={event.id} className={cn(swipe && "w-[80%] shrink-0 snap-start sm:w-auto")}>
           <EventCard event={event} priority={leadsPage && i === 0} />
         </li>
       ))}
@@ -27,17 +46,19 @@ export function EventSection({
   description,
   href,
   events,
+  swipe = false,
 }: {
   title: string;
   description?: ReactNode;
   href?: string;
   events: EventCardData[];
+  swipe?: boolean;
 }) {
   if (events.length === 0) return null;
   return (
     <section className="flex flex-col gap-4">
       <SectionHeading title={title} description={description} href={href} />
-      <EventGrid events={events} />
+      <EventGrid events={events} swipe={swipe} />
     </section>
   );
 }

@@ -103,7 +103,7 @@ export function EventDetailsForm({ categories, feeSettings, defaultValues, event
 
   return (
     <form method="post" onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex flex-col gap-6">
-      <ol id="wizard-steps" className="grid scroll-mt-4 grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Steps">
+      <ol id="wizard-steps" className="grid scroll-mt-20 grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Steps">
         {DETAILS_STEPS.map((s, index) => (
           <li key={s.title}>
             <button

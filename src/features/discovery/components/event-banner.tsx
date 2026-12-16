@@ -65,14 +65,8 @@ export function EventBanner({ bannerUrl, categorySlug, priority = false, sizes, 
   }
 
   return (
-    <div
-      className={cn(
-        "flex items-center justify-center bg-linear-to-br from-primary/90 via-primary/60 to-highlight/70",
-        className,
-      )}
-      aria-hidden
-    >
-      <CategoryIcon slug={categorySlug} className="size-12 text-primary-foreground/90" />
+    <div className={cn("flex items-center justify-center bg-muted", className)} aria-hidden>
+      <CategoryIcon slug={categorySlug} className="size-10 text-primary/70" />
     </div>
   );
 }

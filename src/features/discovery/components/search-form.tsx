@@ -19,9 +19,9 @@ export function SearchForm() {
           Search events
         </label>
         <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <Input id="hero-q" name="q" placeholder="Search events, artists or venues" className="h-11 border-0 pl-9 shadow-none" />
+        <Input id="hero-q" name="q" placeholder="Events, artists or venues" className="h-11 border-0 pl-9 shadow-none" />
       </div>
-      <div className="relative sm:w-48">
+      <div className="relative sm:w-40">
         <label htmlFor="hero-city" className="sr-only">
           City
         </label>

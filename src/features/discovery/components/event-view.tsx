@@ -129,7 +129,7 @@ export function EventView({ event, url, preview = false }: { event: PublicEvent;
       </section>
     </div>
 
-    <aside className="lg:sticky lg:top-6 lg:self-start">
+    <aside className="lg:sticky lg:top-22 lg:self-start">
       <TicketPanel event={event} preview={preview} />
     </aside>
   </div>

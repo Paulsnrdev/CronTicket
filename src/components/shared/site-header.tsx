@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { CategoriesMenu } from "@/components/shared/categories-menu";
 import { LogoMark } from "@/components/shared/logo-mark";
 import { MobileNav } from "@/components/shared/mobile-nav";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CategoryIcon } from "@/features/discovery/components/event-banner";
 import { eventsHref } from "@/features/discovery/filters";
 import { getCategories } from "@/features/discovery/queries";
 import { UnreadCount } from "@/features/notifications/components/unread-count";
@@ -26,9 +28,16 @@ const CITIES = POPULAR_CITIES.slice(0, 8).map((city) => ({ href: eventsHref({ ci
 async function AuthNav() {
   const user = await getCurrentUser();
 
+  const sellTickets = (
+    <Link href="/organizer/onboarding" className="mr-2 hidden text-sm font-medium text-muted-foreground hover:text-foreground lg:block">
+      Sell tickets
+    </Link>
+  );
+
   if (!user) {
     return (
       <>
+        {sellTickets}
         <Button variant="ghost" asChild>
           <Link href="/login">Sign in</Link>
         </Button>
@@ -43,6 +52,7 @@ async function AuthNav() {
 
   return (
     <>
+      {user.role === "attendee" && sellTickets}
       {user.role === "organizer" && (
         <Button variant="ghost" asChild>
           <Link href="/organizer">Organizer</Link>
@@ -63,6 +73,21 @@ async function AuthNav() {
   );
 }
 
+async function CategoriesNav() {
+  const categories = await getCategories();
+  return (
+    <CategoriesMenu
+      categories={categories.map((category) => ({
+        href: eventsHref({ category: category.slug }),
+        label: category.name,
+        icon: <CategoryIcon slug={category.slug} />,
+      }))}
+    />
+  );
+}
+
+const navLink = "text-sm font-medium text-muted-foreground hover:text-foreground";
+
 // Phones get the menu instead of the account buttons, which don't fit beside the logo.
 async function PhoneNav() {
   const [user, categories] = await Promise.all([getCurrentUser(), getCategories()]);
@@ -73,17 +98,30 @@ async function PhoneNav() {
 
 export function SiteHeader() {
   return (
-    <header className="border-b">
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-6">
+    <header className="sticky top-0 z-40 border-b bg-background">
+      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="flex items-center gap-8">
           <Link href="/" className="flex items-center gap-2 font-heading text-lg font-bold">
             <LogoMark />
             CronTicket
           </Link>
-          {/* Hidden on phones, where the homepage search does the same job and space is tight. */}
-          <Link href="/events" className="hidden text-sm font-medium text-muted-foreground hover:text-foreground sm:block">
-            Explore events
-          </Link>
+          {/* Phones have all of this in the menu. Tablets get the main link; laptops the full set. */}
+          <nav aria-label="Discover" className="hidden items-center gap-6 sm:flex">
+            <Link href="/events" className={navLink}>
+              Explore events
+            </Link>
+            <span className="hidden lg:contents">
+              <Suspense fallback={<span className={navLink}>Categories</span>}>
+                <CategoriesNav />
+              </Suspense>
+              <Link href={eventsHref({ when: "weekend" })} className={navLink}>
+                This weekend
+              </Link>
+              <Link href={eventsHref({ price: "free" })} className={navLink}>
+                Free events
+              </Link>
+            </span>
+          </nav>
         </div>
         <nav aria-label="Account" className="hidden items-center gap-2 sm:flex">
           <Suspense fallback={<Skeleton className="h-8 w-28" />}>
