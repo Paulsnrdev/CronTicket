@@ -1,6 +1,5 @@
 import { WalletIcon } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
@@ -9,9 +8,10 @@ import { PageSkeleton } from "@/components/shared/skeletons";
 import { StatCard } from "@/components/shared/stat-card";
 import { getDb } from "@/db";
 import { ColumnChart } from "@/features/analytics/components/column-chart";
+import { RangeNav } from "@/features/analytics/components/range-nav";
 import { TableView } from "@/features/analytics/components/table-view";
 import { dailySales, eventSales, salesByTier } from "@/features/analytics/queries";
-import { conversionRate, daysBetween, RANGE_LABEL, RANGES, rangeStart } from "@/features/analytics/series";
+import { conversionRate, daysBetween, RANGES, rangeStart } from "@/features/analytics/series";
 import { dailyViews } from "@/features/analytics/views";
 import { recentViews, retainedDays } from "@/features/discovery/views";
 import { getOrganizerEvent } from "@/features/events/queries";
@@ -19,7 +19,6 @@ import { requireOrganizer } from "@/features/organizers/queries";
 import { utcToZonedInputs } from "@/lib/dates";
 import { logger } from "@/lib/logger";
 import { formatMoney } from "@/lib/money";
-import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Analytics" };
 
@@ -123,19 +122,7 @@ async function Analytics({ params, searchParams }: Props) {
             </h3>
             <p className="text-sm text-muted-foreground">Gross ticket sales per day, on the event&apos;s clock.</p>
           </div>
-          <nav aria-label="Date range" className="flex gap-1 rounded-full bg-card p-1 text-sm ring-1 ring-foreground/10">
-            {RANGES.map((option) => (
-              <Link
-                key={option}
-                href={option === "30" ? "?" : `?range=${option}`}
-                aria-current={option === range ? "page" : undefined}
-                scroll={false}
-                className={cn("rounded-full px-3 py-1", option === range ? "bg-foreground font-medium text-background" : "text-muted-foreground hover:text-foreground")}
-              >
-                {RANGE_LABEL[option]}
-              </Link>
-            ))}
-          </nav>
+          <RangeNav current={range} base={`/organizer/events/${event.id}/analytics`} />
         </div>
         <div className="rounded-2xl bg-card p-4 pt-12 ring-1 ring-foreground/10 sm:p-6 sm:pt-12">
           {sales.orders === 0 ? (

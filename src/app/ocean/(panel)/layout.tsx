@@ -18,8 +18,10 @@ export default function AdminLayout({ children }: LayoutProps<"/ocean">) {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
         <Suspense fallback={<PageSkeleton />}>
           <AreaGate area="admin">
-            <AdminNav />
-            {children}
+            <div className="grid gap-8 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-10">
+              <AdminNav />
+              <div className="min-w-0">{children}</div>
+            </div>
           </AreaGate>
         </Suspense>
       </main>

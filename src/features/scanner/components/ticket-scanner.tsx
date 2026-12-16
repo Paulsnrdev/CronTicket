@@ -194,15 +194,23 @@ export function TicketScanner({ eventId, eventTitle, initialStats }: { eventId: 
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
-      <header className="flex items-center gap-3 border-b px-4 py-3">
-        <Link href="/scan" className="-m-2 rounded-md p-2 hover:bg-muted" aria-label="Back to your events">
-          <ArrowLeftIcon className="size-5" aria-hidden />
-        </Link>
-        <p className="min-w-0 flex-1 truncate font-semibold">{eventTitle}</p>
-        <p className="shrink-0 text-sm tabular-nums" aria-live="polite">
-          <span className="font-semibold">{stats.checkedIn.toLocaleString("en-NG")}</span>
-          <span className="text-muted-foreground"> / {stats.total.toLocaleString("en-NG")} in</span>
-        </p>
+      <header className="border-b bg-card">
+        <div className="mx-auto flex w-full max-w-md items-center gap-3 px-4 py-3">
+          <Link href="/scan" className="-m-2 rounded-md p-2 hover:bg-muted" aria-label="Back to your events">
+            <ArrowLeftIcon className="size-5" aria-hidden />
+          </Link>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold">{eventTitle}</p>
+            <p className="text-xs text-muted-foreground">Scanning tickets</p>
+          </div>
+          <p className="shrink-0 text-right text-sm tabular-nums" aria-live="polite">
+            <span className="text-lg font-bold">{stats.checkedIn.toLocaleString("en-NG")}</span>
+            <span className="text-muted-foreground"> / {stats.total.toLocaleString("en-NG")} in</span>
+          </p>
+        </div>
+        <div className="h-1 bg-muted" aria-hidden>
+          <div className="h-full bg-primary transition-[width]" style={{ width: `${stats.total > 0 ? Math.min(100, (stats.checkedIn / stats.total) * 100) : 0}%` }} />
+        </div>
       </header>
 
       <div className="relative mx-auto w-full max-w-md flex-1">
@@ -230,7 +238,7 @@ export function TicketScanner({ eventId, eventTitle, initialStats }: { eventId: 
       </div>
 
       <form onSubmit={onManual} className="sticky bottom-0 mx-auto flex w-full max-w-md flex-col gap-2 border-t bg-background p-4">
-        <Label htmlFor="ticket-code">Ticket code</Label>
+        <Label htmlFor="ticket-code">QR code won&apos;t scan? Type the ticket code</Label>
         <div className="flex gap-2">
           <Input
             id="ticket-code"
@@ -273,13 +281,13 @@ function ResultPanel({ view, onNext }: { view: Exclude<View, { kind: "ready" }>;
         <Icon className="size-10 shrink-0" aria-hidden />
         <p className="text-3xl font-bold">{heading}</p>
       </div>
-      <div className="flex flex-1 flex-col gap-2 p-5">
+      <div className="flex flex-1 flex-col gap-4 p-5">
         {ticket && (
-          <>
-            <p className="text-2xl font-semibold break-words">{ticket.holderName}</p>
+          <div className="flex flex-col gap-1 rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
+            <p className="text-2xl font-bold break-words">{ticket.holderName}</p>
             <p className="text-lg">{ticket.tierName}</p>
             <p className="font-mono text-sm text-muted-foreground">{ticket.code}</p>
-          </>
+          </div>
         )}
         {lines.map((line) => (
           <p key={line} className="text-base">

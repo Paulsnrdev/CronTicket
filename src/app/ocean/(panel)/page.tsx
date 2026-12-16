@@ -1,18 +1,31 @@
+import {
+  BadgeCheckIcon,
+  BanIcon,
+  CalendarDaysIcon,
+  CircleCheckIcon,
+  ImageIcon,
+  ReceiptIcon,
+  SendIcon,
+  TrendingUpIcon,
+  Undo2Icon,
+  UsersIcon,
+  WalletIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { z } from "zod";
 
 import { PageSkeleton } from "@/components/shared/skeletons";
+import { StatCard } from "@/components/shared/stat-card";
 import { getDb } from "@/db";
 import { attentionCounts, dailyPlatformSales, owedToOrganizers, PLATFORM_TZ, platformCounts, refundedSince } from "@/features/admin/overview";
 import { ColumnChart } from "@/features/analytics/components/column-chart";
-import { Stat } from "@/features/analytics/components/stat";
+import { RangeNav } from "@/features/analytics/components/range-nav";
 import { TableView } from "@/features/analytics/components/table-view";
 import { daysBetween, RANGE_LABEL, RANGES, rangeStart } from "@/features/analytics/series";
 import { utcToZonedInputs, zonedTimeToUtc } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { cn } from "@/lib/utils";
 import { requireArea } from "@/server/session";
 
 export const metadata: Metadata = { title: "Admin" };
@@ -54,15 +67,15 @@ async function AdminOverview({ searchParams }: Pick<PageProps<"/ocean">, "search
   const period = range === "all" ? "Since the first sale" : `In the last ${RANGE_LABEL[range]}`;
 
   const queue = [
-    { label: "Organizers waiting for verification", n: attention.organizersToVerify, href: "/ocean/verifications" },
-    { label: "Events waiting for review", n: attention.eventsToReview, href: "/ocean/events" },
-    { label: "Images waiting for review", n: attention.imagesToReview, href: "/ocean/images" },
-    { label: "Payouts waiting for approval", n: attention.payoutsToApprove, href: "/ocean/payouts" },
-    { label: "Approved payouts not sent", n: attention.payoutsToSend, href: "/ocean/payouts" },
-    { label: "Payouts still sending", n: attention.payoutsSending, href: "/ocean/payouts" },
-    { label: "Refund requests", n: attention.refundRequestsWaiting, href: "/ocean/refunds" },
-    { label: "Refunds to check in Paystack", n: attention.refundsToCheck, href: "/ocean/refunds" },
-    { label: "Orders needing review", n: attention.ordersToReview, href: "/ocean/transactions?view=review" },
+    { label: "Organizers waiting for verification", n: attention.organizersToVerify, href: "/ocean/verifications", icon: BadgeCheckIcon },
+    { label: "Events waiting for review", n: attention.eventsToReview, href: "/ocean/events", icon: CalendarDaysIcon },
+    { label: "Images waiting for review", n: attention.imagesToReview, href: "/ocean/images", icon: ImageIcon },
+    { label: "Payouts waiting for approval", n: attention.payoutsToApprove, href: "/ocean/payouts", icon: SendIcon },
+    { label: "Approved payouts not sent", n: attention.payoutsToSend, href: "/ocean/payouts", icon: SendIcon },
+    { label: "Payouts still sending", n: attention.payoutsSending, href: "/ocean/payouts", icon: SendIcon },
+    { label: "Refund requests", n: attention.refundRequestsWaiting, href: "/ocean/refunds", icon: Undo2Icon },
+    { label: "Refunds to check in Paystack", n: attention.refundsToCheck, href: "/ocean/refunds", icon: Undo2Icon },
+    { label: "Orders needing review", n: attention.ordersToReview, href: "/ocean/transactions?view=review", icon: ReceiptIcon },
   ];
   const waiting = queue.filter((item) => item.n > 0);
 
@@ -70,34 +83,31 @@ async function AdminOverview({ searchParams }: Pick<PageProps<"/ocean">, "search
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-3xl font-bold">Platform overview</h1>
-        <nav aria-label="Date range" className="flex gap-1 rounded-lg border p-1 text-sm">
-          {RANGES.map((option) => (
-            <Link
-              key={option}
-              href={option === "30" ? "/ocean" : `/ocean?range=${option}`}
-              aria-current={option === range ? "page" : undefined}
-              scroll={false}
-              className={cn("rounded-md px-3 py-1", option === range ? "bg-muted font-medium" : "text-muted-foreground hover:text-foreground")}
-            >
-              {RANGE_LABEL[option]}
-            </Link>
-          ))}
-        </nav>
+        <RangeNav current={range} base="/ocean" />
       </div>
 
       <section aria-labelledby="attention" className="flex flex-col gap-3">
-        <h2 id="attention" className="text-xl font-semibold">
+        <h2 id="attention" className="text-lg font-semibold">
           Needs attention
         </h2>
         {waiting.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">Nothing waiting.</p>
+          <p className="flex items-center gap-2 rounded-2xl bg-card p-5 text-sm text-muted-foreground ring-1 ring-foreground/10">
+            <CircleCheckIcon className="size-5 text-success" aria-hidden />
+            Nothing waiting.
+          </p>
         ) : (
-          <ul className="flex flex-col divide-y rounded-xl border">
-            {waiting.map((item) => (
-              <li key={item.label}>
-                <Link href={item.href} className="flex items-center justify-between gap-3 p-4 hover:bg-muted">
-                  <span>{item.label}</span>
-                  <span className="font-semibold tabular-nums">{count(item.n)}</span>
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {waiting.map(({ label, n, href, icon: Icon }) => (
+              <li key={label}>
+                <Link
+                  href={href}
+                  className="flex h-full items-center gap-3 rounded-2xl bg-card p-4 text-sm ring-1 ring-foreground/10 transition-shadow hover:shadow-md"
+                >
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted" aria-hidden>
+                    <Icon className="size-5 text-primary" />
+                  </span>
+                  <span className="min-w-0 flex-1 font-medium">{label}</span>
+                  <span className="rounded-full bg-foreground px-2.5 py-0.5 text-sm font-semibold text-background tabular-nums">{count(n)}</span>
                 </Link>
               </li>
             ))}
@@ -105,30 +115,40 @@ async function AdminOverview({ searchParams }: Pick<PageProps<"/ocean">, "search
         )}
       </section>
 
-      <section aria-labelledby="revenue" className="flex flex-col gap-1">
-        <h2 id="revenue" className="text-sm text-muted-foreground">
-          CronTicket commission
-        </h2>
-        <p className="text-5xl font-semibold">{formatMoney(totals.commissionMinor)}</p>
-        <p className="text-sm text-muted-foreground">{period}, on Lagos time. Paid orders only; refunded orders drop out.</p>
-      </section>
+      <div className="grid gap-3 md:grid-cols-2">
+        <section aria-labelledby="revenue" className="flex flex-col gap-1 rounded-2xl bg-card p-5 ring-1 ring-foreground/10 sm:p-6">
+          <h2 id="revenue" className="flex items-center gap-2 text-sm text-muted-foreground">
+            <TrendingUpIcon className="size-4 text-primary" aria-hidden />
+            CronTicket commission
+          </h2>
+          <p className="text-4xl font-bold tabular-nums">{formatMoney(totals.commissionMinor)}</p>
+          <p className="text-sm text-muted-foreground">{period}, on Lagos time. Paid orders only; refunded orders drop out.</p>
+        </section>
+        <section aria-labelledby="owed" className="flex flex-col gap-1 rounded-2xl bg-card p-5 ring-1 ring-foreground/10 sm:p-6">
+          <h2 id="owed" className="flex items-center gap-2 text-sm text-muted-foreground">
+            <WalletIcon className="size-4 text-primary" aria-hidden />
+            Owed to organizers
+          </h2>
+          <p className="text-4xl font-bold tabular-nums">{formatMoney(owed)}</p>
+          <p className="text-sm text-muted-foreground">Right now: not yet paid out, including requested payouts.</p>
+        </section>
+      </div>
 
-      <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        <Stat label="Gross ticket sales" value={formatMoney(totals.grossMinor)} note="After discounts" />
-        <Stat label="Orders" value={count(totals.orders)} />
-        <Stat label="Tickets sold" value={count(totals.tickets)} />
-        <Stat label="Refunded to buyers" value={formatMoney(refunded)} note="Confirmed by Paystack" />
-        <Stat label="Owed to organizers" value={formatMoney(owed)} note="Right now: not yet paid out, including requested payouts" />
+      <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <StatCard label="Gross ticket sales" value={formatMoney(totals.grossMinor)} detail="After discounts" />
+        <StatCard label="Orders" value={count(totals.orders)} />
+        <StatCard label="Tickets sold" value={count(totals.tickets)} />
+        <StatCard label="Refunded to buyers" value={formatMoney(refunded)} detail="Confirmed by Paystack" />
       </dl>
 
       <section aria-labelledby="over-time" className="flex flex-col gap-4">
         <div>
-          <h2 id="over-time" className="text-xl font-semibold">
+          <h2 id="over-time" className="text-lg font-semibold">
             Sales over time
           </h2>
           <p className="text-sm text-muted-foreground">Gross ticket sales per day, on Lagos time.</p>
         </div>
-        <div className="rounded-xl border p-4 pt-12 sm:p-6 sm:pt-12">
+        <div className="rounded-2xl bg-card p-4 pt-12 ring-1 ring-foreground/10 sm:p-6 sm:pt-12">
           {totals.orders === 0 ? (
             <p className="py-12 text-center text-sm text-muted-foreground">No sales in this period.</p>
           ) : (
@@ -163,14 +183,14 @@ async function AdminOverview({ searchParams }: Pick<PageProps<"/ocean">, "search
       </section>
 
       <section aria-labelledby="platform" className="flex flex-col gap-3">
-        <h2 id="platform" className="text-xl font-semibold">
+        <h2 id="platform" className="text-lg font-semibold">
           Platform
         </h2>
-        <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat label="Accounts" value={count(counts.userCount)} />
-          <Stat label="Organizers" value={count(counts.organizerCount)} />
-          <Stat label="Live events" value={count(counts.liveEvents)} note="Published and not yet over" />
-          <Stat label="Suspended accounts" value={count(counts.suspendedUsers)} />
+        <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <StatCard label="Accounts" value={count(counts.userCount)} icon={UsersIcon} />
+          <StatCard label="Organizers" value={count(counts.organizerCount)} icon={BadgeCheckIcon} />
+          <StatCard label="Live events" value={count(counts.liveEvents)} detail="Published and not yet over" icon={CalendarDaysIcon} />
+          <StatCard label="Suspended accounts" value={count(counts.suspendedUsers)} icon={BanIcon} />
         </dl>
       </section>
     </div>
