@@ -43,7 +43,7 @@ async function Notifications() {
       </div>
 
       {items.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-12 text-center">
+        <div className="flex flex-col items-center gap-3 rounded-2xl bg-card px-6 py-12 text-center ring-1 ring-foreground/10">
           <BellIcon className="size-8 text-muted-foreground" aria-hidden />
           <p className="font-medium">No notifications yet</p>
           <p className="text-sm text-muted-foreground">
@@ -55,7 +55,7 @@ async function Notifications() {
           </p>
         </div>
       ) : (
-        <ul className="flex flex-col divide-y rounded-xl border">
+        <ul className="flex flex-col divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
           {items.map((item) => {
             const content = (
               <>

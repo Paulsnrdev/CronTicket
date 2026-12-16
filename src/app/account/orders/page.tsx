@@ -46,7 +46,7 @@ async function Orders() {
       <h1 className="text-3xl font-bold">Orders and payments</h1>
 
       {orders.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center">
+        <div className="flex flex-col items-center gap-3 rounded-2xl bg-card px-6 py-12 text-center ring-1 ring-foreground/10">
           <ReceiptIcon className="size-8 text-muted-foreground" aria-hidden />
           <p className="font-semibold">No orders yet</p>
           <Button asChild>
@@ -56,7 +56,7 @@ async function Orders() {
       ) : (
         <ul className="grid gap-4 lg:grid-cols-2">
           {orders.map((order) => (
-            <li key={order.id} className="flex flex-col gap-4 rounded-xl bg-card p-5 ring-1 ring-foreground/10">
+            <li key={order.id} className="flex flex-col gap-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex flex-col gap-1">
                   <Link href={`/events/${order.event.slug}`} className="font-bold hover:underline">

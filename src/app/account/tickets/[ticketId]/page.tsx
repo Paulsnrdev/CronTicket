@@ -1,4 +1,15 @@
-import { ArrowLeftIcon, CircleCheckIcon, DownloadIcon, IdCardIcon, VideoIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  CalendarIcon,
+  CircleCheckIcon,
+  GlobeIcon,
+  IdCardIcon,
+  MapPinIcon,
+  QrCodeIcon,
+  ReceiptIcon,
+  ReceiptTextIcon,
+  VideoIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,10 +20,9 @@ import { PageSkeleton } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { REFUND_POLICIES } from "@/features/checkout/refund-policy";
-import { TicketQr } from "@/features/orders/components/ticket-qr";
 import { ResendVerification } from "@/features/auth/components/resend-verification";
+import { TicketPass } from "@/features/tickets/components/ticket-pass";
 import { getMyTicket, type MyTicket } from "@/features/tickets/queries";
-import { ticketStatusLabel } from "@/features/tickets/status";
 import { CancelTransferButton } from "@/features/transfers/components/transfer-buttons";
 import { TransferForm } from "@/features/transfers/components/transfer-form";
 import { getOpenTransfer } from "@/features/transfers/queries";
@@ -43,87 +53,89 @@ async function Ticket({ params, searchParams }: PageProps<"/account/tickets/[tic
   const received = (await searchParams).received === "1";
 
   const { event } = ticket;
-  const status = ticketStatusLabel(ticket);
   const usable = ticket.status === "valid";
   const where = event.format === "online" ? "Online event" : [event.venueName, event.address, event.city].filter(Boolean).join(", ");
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/account/tickets" className="flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">
+      <Link href="/account/tickets" className="flex items-center gap-1.5 self-start text-sm font-medium text-muted-foreground hover:text-foreground">
         <ArrowLeftIcon className="size-4" aria-hidden />
         My tickets
       </Link>
       {received && (
-        <p role="status" className="flex items-center gap-2 rounded-lg bg-muted p-3 text-sm font-medium">
+        <p role="status" className="flex items-center gap-2 rounded-xl bg-card p-4 text-sm font-medium ring-1 ring-foreground/10">
           <CircleCheckIcon className="size-4 text-primary" aria-hidden />
           This ticket is now yours, in your name.
         </p>
       )}
 
-      <div className="grid gap-8 md:grid-cols-[minmax(0,20rem)_1fr]">
-        <section aria-label="Ticket" className="flex flex-col items-center gap-3 rounded-xl bg-card p-6 ring-1 ring-foreground/10">
-          {usable ? (
-            <div className="w-full max-w-64">
-              <TicketQr token={signTicketToken(ticket.id, ticket.tokenVersion, env().TICKET_SIGNING_SECRET)} label={`QR code for your ${ticket.tierName} ticket`} />
-            </div>
-          ) : (
-            <p className="flex aspect-square w-full max-w-64 items-center justify-center rounded-md bg-muted font-semibold">{status}</p>
-          )}
-          <p className="font-mono text-2xl font-bold tracking-widest">{ticket.code}</p>
-          <p className="font-semibold">{ticket.tierName}</p>
-          {usable && status && <p className="text-sm text-muted-foreground">{status}</p>}
-          {usable && (
-            <Button asChild variant="outline" className="w-full">
-              <a href={`/api/v1/tickets/${ticket.id}/pdf`} download>
-                <DownloadIcon aria-hidden />
-                Download PDF
-              </a>
-            </Button>
-          )}
-        </section>
+      <div className="grid gap-8 md:grid-cols-[minmax(0,22rem)_1fr]">
+        <TicketPass
+          ticket={ticket}
+          token={usable ? signTicketToken(ticket.id, ticket.tokenVersion, env().TICKET_SIGNING_SECRET) : null}
+        />
 
         <div className="flex flex-col gap-6">
-          <header className="flex flex-col gap-1">
-            <h1 className="text-3xl font-bold">{event.title}</h1>
-            <p className="text-muted-foreground">{formatEventRange(event.startsAt, event.endsAt, event.timezone)}</p>
-            <p className="text-muted-foreground">{where}</p>
-            <Link href={`/events/${event.slug}`} className="text-sm font-medium text-primary hover:underline">
+          <header className="flex flex-col gap-3">
+            <h1 className="text-3xl font-bold text-balance">{event.title}</h1>
+            <ul className="flex flex-col gap-2 text-sm">
+              <li className="flex items-start gap-2">
+                <CalendarIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                {formatEventRange(event.startsAt, event.endsAt, event.timezone)}
+              </li>
+              <li className="flex items-start gap-2">
+                {event.format === "online" ? (
+                  <GlobeIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                ) : (
+                  <MapPinIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                )}
+                {where}
+              </li>
+              <li className="flex items-start gap-2">
+                <ReceiptIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                <span>
+                  Order <span className="font-mono">{ticket.orderReference}</span>
+                </span>
+              </li>
+            </ul>
+            <Link href={`/events/${event.slug}`} className="self-start text-sm font-medium text-primary hover:underline">
               Event details
             </Link>
           </header>
 
-          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-            <dt className="text-muted-foreground">Name on ticket</dt>
-            <dd>{ticket.holderName}</dd>
-            <dt className="text-muted-foreground">Order</dt>
-            <dd className="font-mono">{ticket.orderReference}</dd>
-          </dl>
-
           {usable && event.format === "online" && event.onlineUrl && (
-            <p className="flex items-center gap-2 text-sm">
-              <VideoIcon className="size-4" aria-hidden />
-              <a href={event.onlineUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">
+            <Button asChild className="self-start">
+              <a href={event.onlineUrl} target="_blank" rel="noopener noreferrer">
+                <VideoIcon aria-hidden />
                 Join the event online
               </a>
-            </p>
+            </Button>
           )}
 
-          <div className="flex flex-col gap-2 text-sm">
-            {usable && <p>Show the QR code at the entrance, with your screen brightness up. It admits one person, once.</p>}
-            {event.minAge && (
-              <p className="flex gap-2">
-                <IdCardIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-                {event.minAge}+ only. You may be asked for ID at the door.
-              </p>
+          <ul className="flex flex-col gap-3 rounded-2xl bg-card p-5 text-sm ring-1 ring-foreground/10">
+            {usable && (
+              <li className="flex gap-2">
+                <QrCodeIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                Show the QR code at the entrance, with your screen brightness up. It admits one person, once.
+              </li>
             )}
-            <p>
-              <span className="font-semibold">{REFUND_POLICIES[ticket.refundPolicy].title}.</span>{" "}
-              <span className="text-muted-foreground">{REFUND_POLICIES[ticket.refundPolicy].detail}</span>{" "}
-              <Link href="/refund-policy" className="font-medium text-primary hover:underline">
-                Refund policy
-              </Link>
-            </p>
-          </div>
+            {event.minAge && (
+              <li className="flex gap-2">
+                <IdCardIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                {event.minAge}+ only. You may be asked for ID at the door.
+              </li>
+            )}
+            <li className="flex gap-2">
+              <ReceiptTextIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+              <span>
+                <span className="font-semibold">{REFUND_POLICIES[ticket.refundPolicy].title}.</span>{" "}
+                <span className="text-muted-foreground">{REFUND_POLICIES[ticket.refundPolicy].detail}</span>{" "}
+                <Link href="/refund-policy" className="font-medium text-primary hover:underline">
+                  Refund policy
+                </Link>
+              </span>
+            </li>
+          </ul>
 
           <Transfer ticket={ticket} user={user} openTransfer={openTransfer} now={now} />
         </div>
@@ -156,7 +168,7 @@ function Transfer({
   if (closed === null) return null;
 
   return (
-    <section aria-labelledby="transfer-heading" className="flex flex-col gap-3 rounded-xl bg-card p-5 ring-1 ring-foreground/10">
+    <section aria-labelledby="transfer-heading" className="flex flex-col gap-3 rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
       <h2 id="transfer-heading" className="text-lg font-bold">
         Give this ticket to someone
       </h2>

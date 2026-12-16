@@ -1,15 +1,14 @@
-import { ArrowDownLeftIcon, ArrowUpRightIcon, ChevronRightIcon, TicketIcon } from "lucide-react";
+import { ArrowDownLeftIcon, ArrowUpRightIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { PageSkeleton } from "@/components/shared/skeletons";
-import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
-import { ticketStatusLabel } from "@/features/tickets/status";
+import { NoTickets, TicketGroups, type TicketGroup } from "@/features/tickets/components/ticket-list";
 import { listMyTickets } from "@/features/tickets/queries";
 import { listTransferHistory, type TransferHistoryItem } from "@/features/transfers/queries";
-import { formatDate, formatEventRange } from "@/lib/dates";
+import { formatDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { requireArea } from "@/server/session";
 
@@ -54,51 +53,14 @@ async function Tickets({ searchParams }: Pick<PageProps<"/account/tickets">, "se
       {view === "transfers" ? (
         <TransferHistory items={await listTransferHistory(db, user.id, now)} />
       ) : (
-        <TicketGroups groups={await listMyTickets(db, user.id, view, now)} view={view} />
+        <Groups groups={await listMyTickets(db, user.id, view, now)} view={view} />
       )}
     </div>
   );
 }
 
-function TicketGroups({ groups, view }: { groups: Awaited<ReturnType<typeof listMyTickets>>; view: "upcoming" | "past" }) {
-  return groups.length === 0 ? (
-    <Empty view={view} />
-  ) : (
-    <ul className="flex flex-col gap-4">
-      {groups.map(({ event, tickets }) => (
-        <li key={event.id} className="rounded-xl bg-card ring-1 ring-foreground/10">
-          <div className="flex flex-col gap-1 border-b p-5">
-            <Link href={`/events/${event.slug}`} className="text-lg font-bold hover:underline">
-              {event.title}
-            </Link>
-            <p className="text-sm text-muted-foreground">
-              {formatEventRange(event.startsAt, event.endsAt, event.timezone)} ·{" "}
-              {event.format === "online" ? "Online" : [event.venueName, event.city].filter(Boolean).join(", ")}
-            </p>
-          </div>
-          <ul className="divide-y">
-            {tickets.map((ticket) => {
-              const status = ticketStatusLabel(ticket);
-              return (
-                <li key={ticket.id}>
-                  <Link href={`/account/tickets/${ticket.id}`} className="flex items-center gap-3 px-5 py-3 hover:bg-muted/50">
-                    <TicketIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                    <span className="flex-1 text-sm">
-                      <span className="font-medium">{ticket.tierName}</span>{" "}
-                      <span className="font-mono text-muted-foreground">{ticket.code}</span>
-                    </span>
-                    {status && <span className="text-xs font-medium text-muted-foreground">{status}</span>}
-                    <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
-                    <span className="sr-only">Show ticket</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </li>
-      ))}
-    </ul>
-  );
+function Groups({ groups, view }: { groups: TicketGroup[]; view: "upcoming" | "past" }) {
+  return groups.length === 0 ? <NoTickets view={view} /> : <TicketGroups groups={groups} />;
 }
 
 const TRANSFER_STATUS = { pending: "Waiting to be accepted", accepted: "Accepted", cancelled: "Cancelled", expired: "Expired" };
@@ -106,14 +68,14 @@ const TRANSFER_STATUS = { pending: "Waiting to be accepted", accepted: "Accepted
 function TransferHistory({ items }: { items: TransferHistoryItem[] }) {
   if (items.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed p-10 text-center">
+      <div className="flex flex-col items-center gap-2 rounded-2xl bg-card px-6 py-12 text-center ring-1 ring-foreground/10">
         <p className="font-semibold">No transfers yet</p>
         <p className="max-w-md text-sm text-muted-foreground">To give a ticket to someone, open it and use &ldquo;Give this ticket to someone&rdquo;.</p>
       </div>
     );
   }
   return (
-    <ul className="divide-y rounded-xl bg-card ring-1 ring-foreground/10">
+    <ul className="divide-y rounded-2xl bg-card ring-1 ring-foreground/10">
       {items.map((item) => (
         <li key={item.id} className="flex items-start gap-3 p-4 text-sm">
           {item.direction === "sent" ? (
@@ -137,25 +99,5 @@ function TransferHistory({ items }: { items: TransferHistoryItem[] }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-function Empty({ view }: { view: "upcoming" | "past" }) {
-  return (
-    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center">
-      <TicketIcon className="size-8 text-muted-foreground" aria-hidden />
-      <p className="font-semibold">{view === "upcoming" ? "No upcoming tickets" : "No past events yet"}</p>
-      {view === "upcoming" && (
-        <>
-          <p className="max-w-md text-sm text-muted-foreground">
-            Bought tickets without signing in? They appear here once you&apos;ve confirmed this account&apos;s email and
-            signed in, as long as you used the same email at checkout.
-          </p>
-          <Button asChild>
-            <Link href="/events">Find events</Link>
-          </Button>
-        </>
-      )}
-    </div>
   );
 }
