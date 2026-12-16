@@ -118,7 +118,7 @@ async function AuditLog({ searchParams }: Pick<PageProps<"/ocean/audit">, "searc
         <p className="mt-1 text-sm text-muted-foreground">Every admin action and money movement, newest first. Entries can&apos;t be edited or deleted.</p>
       </div>
 
-      <form method="get" className="flex flex-wrap items-end gap-3" role="search">
+      <form method="get" className="flex flex-wrap items-end gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10 sm:p-5" role="search">
         {filters.target && <input type="hidden" name="target" value={filters.target} />}
         <label className="flex flex-col gap-1 text-sm font-medium">
           Area
@@ -147,9 +147,9 @@ async function AuditLog({ searchParams }: Pick<PageProps<"/ocean/audit">, "searc
       )}
 
       {entries.length === 0 ? (
-        <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">Nothing recorded matches.</p>
+        <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">Nothing recorded matches.</p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-xl border">
+        <ul className="flex flex-col divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
           {entries.map((entry) => {
             const targetLink = TARGET_LINK[entry.targetType]?.(entry.targetId);
             return (

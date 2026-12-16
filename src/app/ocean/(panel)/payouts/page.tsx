@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { ActionButton } from "@/components/shared/action-button";
 import { PageSkeleton } from "@/components/shared/skeletons";
+import { StatusPill } from "@/components/shared/status-pill";
 import { getDb } from "@/db";
 import { approvePayoutAction, checkPayoutAction, sendPayoutAction } from "@/features/admin/actions";
 import { RejectPayoutForm } from "@/features/admin/components/reject-payout-form";
@@ -26,6 +27,16 @@ const STATUS = {
   failed: "Failed, returned to balance",
   rejected: "Rejected, returned to balance",
   cancelled: "Cancelled by organizer",
+} as const;
+
+const TONE = {
+  requested: "primary",
+  approved: "primary",
+  processing: "primary",
+  paid: "success",
+  failed: "destructive",
+  rejected: "destructive",
+  cancelled: "muted",
 } as const;
 
 export default function AdminPayoutsPage(props: PageProps<"/ocean/payouts">) {
@@ -57,7 +68,7 @@ async function Payouts({ searchParams }: Pick<PageProps<"/ocean/payouts">, "sear
             key={key}
             href={key === "open" ? "/ocean/payouts" : `/ocean/payouts?view=${key}`}
             aria-current={key === view ? "page" : undefined}
-            className={cn("rounded-full border px-3 py-1 text-sm", key === view ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}
+            className={cn("rounded-full px-3.5 py-1.5 text-sm font-medium ring-1", key === view ? "bg-foreground text-background ring-foreground" : "bg-card ring-foreground/10 hover:bg-muted")}
           >
             {label}
           </Link>
@@ -65,19 +76,23 @@ async function Payouts({ searchParams }: Pick<PageProps<"/ocean/payouts">, "sear
       </nav>
 
       {payouts.length === 0 ? (
-        <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
+        <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">
           {view === "open" ? "No payouts waiting." : "No payouts here."}
         </p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-xl border">
+        <ul className="flex flex-col divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
           {payouts.map((payout) => (
             <li key={payout.id} className="flex flex-col gap-3 p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-lg font-semibold">{formatMoney(payout.amountMinor)}</span>
+                  <span className="text-xl font-bold tabular-nums">{formatMoney(payout.amountMinor)}</span>
                   <span className="text-sm">
                     {payout.organizer.displayName}
-                    {payout.organizer.verificationStatus !== "verified" && <span className="ml-2 text-xs font-semibold text-destructive">Not verified</span>}
+                    {payout.organizer.verificationStatus !== "verified" && (
+                      <span className="ml-2">
+                        <StatusPill tone="destructive">Not verified</StatusPill>
+                      </span>
+                    )}
                   </span>
                   <span className="text-sm text-muted-foreground">
                     {payout.account.bankName} ····{payout.account.last4} · {payout.account.accountName}
@@ -88,7 +103,7 @@ async function Payouts({ searchParams }: Pick<PageProps<"/ocean/payouts">, "sear
                     {payout.paidAt && ` · paid ${when(payout.paidAt)}`}
                   </span>
                 </div>
-                <span className={cn("text-sm font-medium", ["failed", "rejected"].includes(payout.status) && "text-destructive")}>{STATUS[payout.status]}</span>
+                <StatusPill tone={TONE[payout.status]}>{STATUS[payout.status]}</StatusPill>
               </div>
 
               {payout.failureReason && <p className="text-sm text-muted-foreground">{payout.failureReason}</p>}

@@ -43,7 +43,7 @@ async function Events({ searchParams }: Pick<PageProps<"/ocean/events">, "search
         {queue && <p className="mt-1 text-sm text-muted-foreground">Oldest submission first.</p>}
       </div>
 
-      <form method="get" className="flex flex-wrap items-end gap-3" role="search">
+      <form method="get" className="flex flex-wrap items-end gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10 sm:p-5" role="search">
         <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm font-medium">
           Title
           <Input name="q" defaultValue={filters.q} type="search" />
@@ -64,18 +64,18 @@ async function Events({ searchParams }: Pick<PageProps<"/ocean/events">, "search
       </form>
 
       {events.length === 0 ? (
-        <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
+        <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">
           {queue ? "Nothing waiting for review." : "No events match."}
         </p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-xl border">
+        <ul className="flex flex-col divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
           {events.map((event) => (
             <li key={event.id}>
-              <Link href={`/ocean/events/${event.id}`} className="flex flex-wrap items-center justify-between gap-3 p-4 hover:bg-muted">
+              <Link href={`/ocean/events/${event.id}`} className="flex flex-wrap items-center justify-between gap-3 p-4 hover:bg-muted/50">
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="font-medium">
                     {event.title}
-                    {event.isFeatured && <span className="ml-2 text-xs font-semibold text-primary">Featured</span>}
+                    {event.isFeatured && <span className="ml-2 rounded-full bg-highlight px-2 py-0.5 text-xs font-semibold text-highlight-foreground">Featured</span>}
                   </span>
                   <span className="text-sm text-muted-foreground">
                     {event.organizerName} · {formatEventRange(event.startsAt, event.endsAt, event.timezone)}

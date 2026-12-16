@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { ActionButton } from "@/components/shared/action-button";
 import { PageSkeleton } from "@/components/shared/skeletons";
+import { StatusPill } from "@/components/shared/status-pill";
 import { getDb } from "@/db";
 import { addCategoryAction, moveCategoryAction, renameCategoryAction, setCategoryActiveAction, setFeaturedAction } from "@/features/admin/actions";
 import { CategoryForm } from "@/features/admin/components/category-form";
@@ -39,7 +40,7 @@ async function Settings() {
 
       <section aria-labelledby="fees" className="flex flex-col gap-4">
         <div>
-          <h2 id="fees" className="text-xl font-bold">
+          <h2 id="fees" className="text-lg font-semibold">
             Commission and settlement
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -54,18 +55,20 @@ async function Settings() {
             isn&apos;t set here.
           </p>
         </div>
-        <FeeSettingsForm
-          defaults={{
-            commissionPercent: String(settings.commissionBps / 100),
-            commissionFlat: String(settings.commissionFlatMinor / 100),
-            settlementDays: String(settings.settlementDays),
-          }}
-        />
+        <div className="rounded-2xl bg-card p-5 ring-1 ring-foreground/10 sm:p-6">
+          <FeeSettingsForm
+            defaults={{
+              commissionPercent: String(settings.commissionBps / 100),
+              commissionFlat: String(settings.commissionFlatMinor / 100),
+              settlementDays: String(settings.settlementDays),
+            }}
+          />
+        </div>
       </section>
 
       <section aria-labelledby="categories" className="flex flex-col gap-4">
         <div>
-          <h2 id="categories" className="text-xl font-bold">
+          <h2 id="categories" className="text-lg font-semibold">
             Categories
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -73,14 +76,18 @@ async function Settings() {
             in it keep it. Renaming keeps its link.
           </p>
         </div>
-        <ul className="flex flex-col divide-y rounded-xl border">
+        <ul className="flex flex-col divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
           {categories.map((category, index) => (
             <li key={category.id} className="flex flex-col gap-3 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="flex flex-col gap-0.5">
                   <span className="font-medium">
                     {category.name}
-                    {!category.isActive && <span className="ml-2 text-xs font-semibold text-muted-foreground">Hidden</span>}
+                    {!category.isActive && (
+                      <span className="ml-2">
+                        <StatusPill>Hidden</StatusPill>
+                      </span>
+                    )}
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {category.slug} · {category.events} {category.events === 1 ? "event" : "events"}
@@ -111,15 +118,15 @@ async function Settings() {
             </li>
           ))}
         </ul>
-        <div className="rounded-xl border p-4">
-          <h3 className="mb-3 font-semibold">Add a category</h3>
+        <div className="rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
+          <h3 className="mb-3 text-lg font-semibold">Add a category</h3>
           <CategoryForm action={addCategoryAction} submitLabel="Add category" success="Category added." />
         </div>
       </section>
 
       <section aria-labelledby="featured" className="flex flex-col gap-4">
         <div>
-          <h2 id="featured" className="text-xl font-bold">
+          <h2 id="featured" className="text-lg font-semibold">
             Featured events
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -131,9 +138,9 @@ async function Settings() {
           </p>
         </div>
         {featured.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No events are featured.</p>
+          <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">No events are featured.</p>
         ) : (
-          <ul className="flex flex-col divide-y rounded-xl border">
+          <ul className="flex flex-col divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
             {featured.map((event) => (
               <li key={event.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
                 <span className="flex flex-col gap-0.5">

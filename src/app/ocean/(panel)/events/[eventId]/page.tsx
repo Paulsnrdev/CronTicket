@@ -51,11 +51,11 @@ async function AdminEvent({ params }: Pick<PageProps<"/ocean/events/[eventId]">,
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <Link href="/ocean/events" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/ocean/events" className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeftIcon className="size-4" aria-hidden />
         Events
       </Link>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col items-start gap-2">
         <EventStatusBadge status={event.status} />
         <h1 className="text-3xl font-bold break-words">{event.title}</h1>
         <p className="text-sm text-muted-foreground">
@@ -79,7 +79,7 @@ async function AdminEvent({ params }: Pick<PageProps<"/ocean/events/[eventId]">,
         </Link>
       </Button>
 
-      <dl className="grid gap-x-6 gap-y-3 rounded-xl border p-4 text-sm sm:grid-cols-[auto_1fr] sm:p-6">
+      <dl className="grid gap-x-6 gap-y-3 rounded-2xl bg-card p-5 text-sm ring-1 ring-foreground/10 sm:grid-cols-[auto_1fr] sm:p-6">
         <dt className="text-muted-foreground">When</dt>
         <dd>{formatEventRange(event.startsAt, event.endsAt, TZ)}</dd>
         <dt className="text-muted-foreground">Where</dt>
@@ -108,8 +108,8 @@ async function AdminEvent({ params }: Pick<PageProps<"/ocean/events/[eventId]">,
       </dl>
 
       {event.status === "pending_review" && (
-        <section className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6">
-          <h2 className="text-xl font-semibold">Decision</h2>
+        <section className="flex flex-col gap-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/10 sm:p-6">
+          <h2 className="text-lg font-semibold">Decision</h2>
           <ActionButton
             action={decideEventAction.bind(null, event.id, { action: "approve" })}
             label="Approve and publish"
@@ -124,23 +124,23 @@ async function AdminEvent({ params }: Pick<PageProps<"/ocean/events/[eventId]">,
       )}
 
       {event.status === "published" && (
-        <section className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6">
-          <h2 className="text-xl font-semibold">Homepage</h2>
+        <section className="flex flex-col gap-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/10 sm:p-6">
+          <h2 className="text-lg font-semibold">Homepage</h2>
           <ActionButton
             action={setFeaturedAction.bind(null, event.id, !event.isFeatured)}
             label={event.isFeatured ? "Stop featuring" : "Feature on the homepage"}
             pendingLabel="Saving…"
             variant="outline"
           />
-          <h2 className="border-t pt-4 text-xl font-semibold">Suspend</h2>
+          <h2 className="border-t pt-4 text-lg font-semibold">Suspend</h2>
           <p className="text-sm text-muted-foreground">For events that break the rules or look fraudulent. To remove one for good, suspend it.</p>
           <ReasonForm eventId={event.id} action="suspend" />
         </section>
       )}
 
       {event.status === "suspended" && (
-        <section className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6">
-          <h2 className="text-xl font-semibold">Reinstate</h2>
+        <section className="flex flex-col gap-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/10 sm:p-6">
+          <h2 className="text-lg font-semibold">Reinstate</h2>
           <ActionButton
             action={decideEventAction.bind(null, event.id, { action: "reinstate" })}
             label="Reinstate"
@@ -153,8 +153,8 @@ async function AdminEvent({ params }: Pick<PageProps<"/ocean/events/[eventId]">,
 
       {history.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-xl font-semibold">History</h2>
-          <ul className="flex flex-col divide-y rounded-xl border text-sm">
+          <h2 className="text-lg font-semibold">History</h2>
+          <ul className="flex flex-col divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10 text-sm">
             {history.map((entry, index) => (
               <li key={index} className="flex flex-wrap justify-between gap-2 p-3">
                 <span>

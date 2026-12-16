@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ActionButton } from "@/components/shared/action-button";
 import { NoteForm } from "@/components/shared/note-form";
 import { PageSkeleton } from "@/components/shared/skeletons";
+import { StatusPill } from "@/components/shared/status-pill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getDb } from "@/db";
@@ -13,7 +14,6 @@ import { orderReferenceSchema } from "@/features/refunds/schemas";
 import { refundableMinor } from "@/features/refunds/service";
 import { formatDate, formatTime } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { cn } from "@/lib/utils";
 import { requireArea } from "@/server/session";
 
 export const metadata: Metadata = { title: "Refunds" };
@@ -51,10 +51,10 @@ async function Refunds({ searchParams }: Pick<PageProps<"/ocean/refunds">, "sear
       </div>
 
       <section aria-labelledby="refund-order" className="flex flex-col gap-4">
-        <h2 id="refund-order" className="text-xl font-bold">
+        <h2 id="refund-order" className="text-lg font-semibold">
           Refund an order
         </h2>
-        <form method="get" className="flex flex-wrap items-end gap-3" role="search">
+        <form method="get" className="flex flex-wrap items-end gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10 sm:p-5" role="search">
           <label className="flex flex-col gap-1 text-sm font-medium">
             Order reference
             <Input name="order" defaultValue={reference.success ? reference.data : ""} placeholder="CT-7K4M9XQ2" className="w-48 font-mono uppercase" />
@@ -68,13 +68,13 @@ async function Refunds({ searchParams }: Pick<PageProps<"/ocean/refunds">, "sear
       </section>
 
       <section aria-labelledby="requests" className="flex flex-col gap-4">
-        <h2 id="requests" className="text-xl font-bold">
+        <h2 id="requests" className="text-lg font-semibold">
           Buyer requests
         </h2>
         {requests.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No requests waiting.</p>
+          <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">No requests waiting.</p>
         ) : (
-          <ul className="flex flex-col divide-y rounded-xl border">
+          <ul className="flex flex-col divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
             {requests.map((request) => (
               <li key={request.id} className="flex flex-col gap-3 p-4">
                 <div className="flex flex-col gap-0.5">
@@ -86,7 +86,7 @@ async function Refunds({ searchParams }: Pick<PageProps<"/ocean/refunds">, "sear
                   </span>
                   <span className="text-sm text-muted-foreground">Event starts {when(request.event.startsAt)}</span>
                 </div>
-                <blockquote className="border-l-2 pl-3 text-sm">{request.reason}</blockquote>
+                <blockquote className="rounded-xl bg-muted px-4 py-3 text-sm">{request.reason}</blockquote>
                 <ActionButton
                   action={approveRefundRequestAction.bind(null, request.id)}
                   label="Approve and refund"
@@ -118,13 +118,13 @@ async function Refunds({ searchParams }: Pick<PageProps<"/ocean/refunds">, "sear
       </section>
 
       <section aria-labelledby="recent" className="flex flex-col gap-4">
-        <h2 id="recent" className="text-xl font-bold">
+        <h2 id="recent" className="text-lg font-semibold">
           Recent refunds
         </h2>
         {refunds.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No refunds yet.</p>
+          <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">No refunds yet.</p>
         ) : (
-          <ul className="flex flex-col divide-y rounded-xl border">
+          <ul className="flex flex-col divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
             {refunds.map((refund) => (
               <li key={refund.id} className="flex flex-col gap-2 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -138,9 +138,9 @@ async function Refunds({ searchParams }: Pick<PageProps<"/ocean/refunds">, "sear
                     </span>
                     <span className="text-sm text-muted-foreground">{refund.reason}</span>
                   </div>
-                  <span className={cn("text-sm font-medium", refund.status === "failed" && "text-destructive")}>
+                  <StatusPill tone={refund.status === "processed" ? "success" : refund.status === "failed" ? "destructive" : "primary"}>
                     {refund.status === "processed" ? "Refunded" : refund.status === "failed" ? "Failed" : refund.confirmed ? "With Paystack" : "Not confirmed by Paystack"}
-                  </span>
+                  </StatusPill>
                 </div>
                 {refund.status === "pending" && !refund.confirmed && (
                   <ActionButton
@@ -167,7 +167,7 @@ function OrderToRefund({ order }: { order: NonNullable<Awaited<ReturnType<typeof
   const refundable = order.status === "paid" && !order.isComplimentary;
 
   return (
-    <div className="flex flex-col gap-4 rounded-xl border p-4">
+    <div className="flex flex-col gap-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
       <div className="flex flex-col gap-0.5 text-sm">
         <span className="text-base font-semibold">{order.event.title}</span>
         <span>

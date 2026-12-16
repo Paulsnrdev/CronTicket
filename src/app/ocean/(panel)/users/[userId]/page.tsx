@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { ActionButton } from "@/components/shared/action-button";
 import { PageSkeleton } from "@/components/shared/skeletons";
+import { StatusPill } from "@/components/shared/status-pill";
 import { getDb } from "@/db";
 import { reactivateUserAction, setAdminAction } from "@/features/admin/actions";
 import { SuspendForm } from "@/features/admin/components/suspend-form";
@@ -46,7 +47,7 @@ async function User({ params }: Pick<PageProps<"/ocean/users/[userId]">, "params
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <Link href="/ocean/users" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/ocean/users" className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeftIcon className="size-4" aria-hidden />
         Users
       </Link>
@@ -54,11 +55,14 @@ async function User({ params }: Pick<PageProps<"/ocean/users/[userId]">, "params
         <h1 className="text-3xl font-bold break-words">{user.name}</h1>
         <p className="mt-1 text-sm break-all text-muted-foreground">{user.email}</p>
         {user.banned && (
-          <p className="mt-2 text-sm font-semibold text-destructive">Suspended{user.banReason ? `: ${user.banReason}` : ""}</p>
+          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+            <StatusPill tone="destructive">Suspended</StatusPill>
+            {user.banReason}
+          </p>
         )}
       </div>
 
-      <dl className="grid gap-x-6 gap-y-3 rounded-xl border p-4 text-sm sm:grid-cols-[auto_1fr] sm:p-6">
+      <dl className="grid gap-x-6 gap-y-3 rounded-2xl bg-card p-5 text-sm ring-1 ring-foreground/10 sm:grid-cols-[auto_1fr] sm:p-6">
         <dt className="text-muted-foreground">Role</dt>
         <dd>{ROLE[user.role]}</dd>
         <dt className="text-muted-foreground">Email</dt>
@@ -89,8 +93,8 @@ async function User({ params }: Pick<PageProps<"/ocean/users/[userId]">, "params
       ) : (
         <>
           {user.role !== "organizer" && !user.banned && (
-            <section className="flex flex-col gap-3 rounded-xl border p-4 sm:p-6">
-              <h2 className="text-xl font-semibold">Admin access</h2>
+            <section className="flex flex-col gap-3 rounded-2xl bg-card p-5 ring-1 ring-foreground/10 sm:p-6">
+              <h2 className="text-lg font-semibold">Admin access</h2>
               <p className="text-sm text-muted-foreground">
                 {user.role === "admin"
                   ? "They can run the whole platform from here, including approving payouts."
@@ -106,8 +110,8 @@ async function User({ params }: Pick<PageProps<"/ocean/users/[userId]">, "params
             </section>
           )}
 
-          <section className="flex flex-col gap-3 rounded-xl border p-4 sm:p-6">
-            <h2 className="text-xl font-semibold">{user.banned ? "Reactivate" : "Suspend"}</h2>
+          <section className="flex flex-col gap-3 rounded-2xl bg-card p-5 ring-1 ring-foreground/10 sm:p-6">
+            <h2 className="text-lg font-semibold">{user.banned ? "Reactivate" : "Suspend"}</h2>
             {user.banned ? (
               <ActionButton
                 action={reactivateUserAction.bind(null, user.id)}
@@ -127,8 +131,8 @@ async function User({ params }: Pick<PageProps<"/ocean/users/[userId]">, "params
 
       {history.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-xl font-semibold">History</h2>
-          <ul className="flex flex-col divide-y rounded-xl border text-sm">
+          <h2 className="text-lg font-semibold">History</h2>
+          <ul className="flex flex-col divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10 text-sm">
             {history.map((entry, index) => (
               <li key={index} className="flex flex-wrap justify-between gap-2 p-3">
                 <span>

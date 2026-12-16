@@ -42,9 +42,9 @@ async function Verifications() {
         </p>
       </div>
       {pending.length === 0 ? (
-        <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No organizers waiting.</p>
+        <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">No organizers waiting.</p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-xl border">
+        <ul className="flex flex-col divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
           {pending.map((verification) => (
             <li key={verification.id} className="flex flex-col gap-4 p-4">
               <div className="flex flex-col gap-0.5">

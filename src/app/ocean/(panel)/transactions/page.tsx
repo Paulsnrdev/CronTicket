@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { ActionButton } from "@/components/shared/action-button";
 import { PageSkeleton } from "@/components/shared/skeletons";
+import { StatusPill } from "@/components/shared/status-pill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getDb } from "@/db";
@@ -19,7 +20,12 @@ export const metadata: Metadata = { title: "Transactions" };
 
 const TZ = "Africa/Lagos";
 
-const PAYMENT_STATUS = { success: "Paid", pending: "Not completed", failed: "Failed", abandoned: "Abandoned" } as const;
+const PAYMENT_STATUS = {
+  success: { label: "Paid", tone: "success" },
+  pending: { label: "Not completed", tone: "muted" },
+  failed: { label: "Failed", tone: "destructive" },
+  abandoned: { label: "Abandoned", tone: "muted" },
+} as const;
 
 export default function AdminTransactionsPage(props: PageProps<"/ocean/transactions">) {
   return (
@@ -53,7 +59,7 @@ async function Transactions({ searchParams }: Pick<PageProps<"/ocean/transaction
         </p>
       </div>
 
-      <form method="get" className="flex flex-wrap items-end gap-3" role="search">
+      <form method="get" className="flex flex-wrap items-end gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10 sm:p-5" role="search">
         {filters.view !== "all" && <input type="hidden" name="view" value={filters.view} />}
         <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm font-medium">
           Order reference, payment reference or buyer email
@@ -68,7 +74,7 @@ async function Transactions({ searchParams }: Pick<PageProps<"/ocean/transaction
             key={key}
             href={link({ view: key as typeof filters.view })}
             aria-current={key === filters.view ? "page" : undefined}
-            className={cn("rounded-full border px-3 py-1 text-sm", key === filters.view ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}
+            className={cn("rounded-full px-3.5 py-1.5 text-sm font-medium ring-1", key === filters.view ? "bg-foreground text-background ring-foreground" : "bg-card ring-foreground/10 hover:bg-muted")}
           >
             {label}
           </Link>
@@ -76,9 +82,9 @@ async function Transactions({ searchParams }: Pick<PageProps<"/ocean/transaction
       </nav>
 
       {transactions.length === 0 ? (
-        <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No transactions match.</p>
+        <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">No transactions match.</p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-xl border">
+        <ul className="flex flex-col divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
           {transactions.map((payment) => (
             <li key={payment.id} className="flex flex-col gap-2 p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -96,10 +102,10 @@ async function Transactions({ searchParams }: Pick<PageProps<"/ocean/transaction
                     {payment.feeMinor !== null && ` · Paystack fee ${formatMoney(payment.feeMinor, payment.currency)}`}
                   </span>
                 </div>
-                <div className="flex flex-col items-end gap-0.5 text-sm">
-                  <span className={cn("font-medium", payment.status === "success" ? "text-foreground" : "text-muted-foreground")}>{PAYMENT_STATUS[payment.status]}</span>
-                  {payment.order.status === "needs_review" && <span className="text-xs font-semibold text-destructive">Needs review</span>}
-                  {payment.order.status === "refunded" && <span className="text-xs text-muted-foreground">Order refunded</span>}
+                <div className="flex flex-col items-end gap-1 text-sm">
+                  <StatusPill tone={PAYMENT_STATUS[payment.status].tone}>{PAYMENT_STATUS[payment.status].label}</StatusPill>
+                  {payment.order.status === "needs_review" && <StatusPill tone="destructive">Needs review</StatusPill>}
+                  {payment.order.status === "refunded" && <StatusPill>Order refunded</StatusPill>}
                 </div>
               </div>
               <div className="flex flex-wrap gap-3">
