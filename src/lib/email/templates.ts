@@ -19,16 +19,16 @@ const escapeHtml = (value: string) =>
 function layout(heading: string, paragraphs: string[], action?: { label: string; url: string }) {
   const body = paragraphs.map((p) => `<p style="margin:0 0 16px">${escapeHtml(p).replaceAll("\n", "<br>")}</p>`).join("");
   const button = action
-    ? `<p style="margin:24px 0"><a href="${escapeHtml(action.url)}" style="background:#2563eb;color:#ffffff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block">${escapeHtml(action.label)}</a></p>
-       <p style="margin:0 0 16px;font-size:13px;color:#64748b">If the button doesn't work, paste this link into your browser:<br>${escapeHtml(action.url)}</p>`
+    ? `<p style="margin:24px 0"><a href="${escapeHtml(action.url)}" style="background:#cc430c;color:#ffffff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block">${escapeHtml(action.label)}</a></p>
+       <p style="margin:0 0 16px;font-size:13px;color:#666666">If the button doesn't work, paste this link into your browser:<br>${escapeHtml(action.url)}</p>`
     : "";
 
-  return `<!doctype html><html><body style="margin:0;background:#f8fafc;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
+  return `<!doctype html><html><body style="margin:0;background:#f5f5f5;font-family:Arial,Helvetica,sans-serif;color:#171717">
   <div style="max-width:520px;margin:0 auto;padding:32px 24px">
     <p style="font-weight:700;font-size:18px;margin:0 0 24px">CronTicket</p>
     <h1 style="font-size:22px;margin:0 0 16px">${escapeHtml(heading)}</h1>
     ${body}${button}
-    <p style="margin:32px 0 0;font-size:12px;color:#64748b">Discover. Book. Attend.</p>
+    <p style="margin:32px 0 0;font-size:12px;color:#666666">Discover. Book. Attend.</p>
   </div></body></html>`;
 }
 

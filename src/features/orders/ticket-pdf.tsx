@@ -26,14 +26,14 @@ export type TicketsDocument = {
 type DocumentTicket = TicketsDocument["tickets"][number];
 
 // The light theme's tokens (app/globals.css); a PDF can't read CSS variables.
-const INK = "#0f172a";
-const MUTED = "#64748b";
-const COBALT = "#2563eb";
-const LINE = "#e2e8f0";
+const INK = "#171717";
+const MUTED = "#666666";
+const BRAND = "#cc430c";
+const LINE = "#e5e5e5";
 
 const styles = StyleSheet.create({
   page: { padding: 28, fontFamily: "Helvetica", fontSize: 10, color: INK },
-  brand: { fontFamily: "Helvetica-Bold", fontSize: 12, color: COBALT, marginBottom: 16 },
+  brand: { fontFamily: "Helvetica-Bold", fontSize: 12, color: BRAND, marginBottom: 16 },
   title: { fontFamily: "Helvetica-Bold", fontSize: 18, marginBottom: 6 },
   line: { color: MUTED, marginBottom: 2 },
   card: { marginTop: 16, padding: 16, borderWidth: 1, borderColor: LINE, borderRadius: 8, alignItems: "center" },

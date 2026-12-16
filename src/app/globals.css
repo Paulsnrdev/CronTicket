@@ -55,33 +55,34 @@
 }
 
 /*
- * CronTicket "Obsidian + Electric Cobalt" palette.
+ * CronTicket "Tangerine" palette: true neutrals (no blue tint) with one orange accent.
  * Every text/background pair below meets WCAG AA (4.5:1) for normal text, except
  * white on --success (3.3:1), which is for large text only (the /scan result screen).
+ * Brighter tangerines (#f2541b) fail with white text, hence the deeper #cc430c in light mode.
  */
 :root {
-  --background: #f8fafc; /* Cool Ice White */
-  --foreground: #0f172a; /* Midnight Ink, 17.1:1 */
+  --background: #ffffff;
+  --foreground: #171717; /* Ink, 17.9:1 */
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #171717;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --primary: #2563eb; /* Electric Cobalt; white text 5.2:1 */
+  --popover-foreground: #171717;
+  --primary: #cc430c; /* Tangerine; white text 4.8:1, as text on white 4.8:1 */
   --primary-foreground: #ffffff;
-  --secondary: #f1f5f9;
-  --secondary-foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b; /* 4.6:1 on ice */
-  --accent: #f1f5f9;
-  --accent-foreground: #0f172a;
+  --secondary: #f5f5f5;
+  --secondary-foreground: #171717;
+  --muted: #f5f5f5;
+  --muted-foreground: #666666; /* 5.7:1 on white, 5.2:1 on muted */
+  --accent: #f5f5f5;
+  --accent-foreground: #171717;
   --destructive: #dc2626; /* Crimson; white text 4.8:1 */
-  --border: #e2e8f0;
-  --input: #e2e8f0;
-  --ring: #2563eb;
-  --highlight: #06b6d4; /* Ice Cyan: Presale / Featured, ink text 7.4:1 */
-  --highlight-foreground: #0f172a;
+  --border: #e5e5e5;
+  --input: #e5e5e5;
+  --ring: #cc430c;
+  --highlight: #171717; /* Ink: Presale / Featured, white text 17.9:1 */
+  --highlight-foreground: #ffffff;
   --vip: #f59e0b; /* Warm Gold: VIP / Table badges only, ink text 8.3:1 */
-  --vip-foreground: #0f172a;
+  --vip-foreground: #171717;
   --success: #16a34a; /* Emerald: valid entry */
   --success-foreground: #ffffff;
   --chart-1: oklch(0.87 0 0);
@@ -91,40 +92,40 @@
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
   --sidebar: #ffffff;
-  --sidebar-foreground: #0f172a;
-  --sidebar-primary: #2563eb;
+  --sidebar-foreground: #171717;
+  --sidebar-primary: #cc430c;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f1f5f9;
-  --sidebar-accent-foreground: #0f172a;
-  --sidebar-border: #e2e8f0;
-  --sidebar-ring: #2563eb;
+  --sidebar-accent: #f5f5f5;
+  --sidebar-accent-foreground: #171717;
+  --sidebar-border: #e5e5e5;
+  --sidebar-ring: #cc430c;
 }
 
 .dark {
-  --background: #07090e; /* Rich Obsidian */
-  --foreground: #f8fafc; /* Pure Snow, 19:1 */
-  --card: #111520; /* Elevated Surface */
-  --card-foreground: #f8fafc;
-  --popover: #111520;
-  --popover-foreground: #f8fafc;
-  /* Bright Action Blue. White text on it is only 3.7:1, so button text is obsidian (5.4:1). */
-  --primary: #3b82f6;
-  --primary-foreground: #07090e;
-  --secondary: #1e293b;
-  --secondary-foreground: #f8fafc;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8; /* Cool Slate, 7.1:1 on surface */
-  --accent: #1e293b;
-  --accent-foreground: #f8fafc;
-  /* Crimson is too dim as text on obsidian (4.1:1); red-500 reads at 5.3:1. */
+  --background: #0a0a0a;
+  --foreground: #fafafa; /* 19.3:1 */
+  --card: #171717;
+  --card-foreground: #fafafa;
+  --popover: #171717;
+  --popover-foreground: #fafafa;
+  /* Bright Tangerine. White text on it is too faint, so button text is ink (7.6:1). */
+  --primary: #ff7a3d;
+  --primary-foreground: #0a0a0a;
+  --secondary: #262626;
+  --secondary-foreground: #fafafa;
+  --muted: #262626;
+  --muted-foreground: #a3a3a3; /* 7.1:1 on surface */
+  --accent: #262626;
+  --accent-foreground: #fafafa;
+  /* Crimson is too dim as text on ink (4.1:1); red-500 reads at 5.3:1. */
   --destructive: #ef4444;
-  --border: #1e293b;
-  --input: #1e293b;
-  --ring: #3b82f6;
-  --highlight: #06b6d4;
-  --highlight-foreground: #0f172a;
+  --border: #262626;
+  --input: #262626;
+  --ring: #ff7a3d;
+  --highlight: #fafafa;
+  --highlight-foreground: #0a0a0a;
   --vip: #f59e0b;
-  --vip-foreground: #0f172a;
+  --vip-foreground: #0a0a0a;
   --success: #16a34a;
   --success-foreground: #ffffff;
   --chart-1: oklch(0.87 0 0);
@@ -132,14 +133,14 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --sidebar: #111520;
-  --sidebar-foreground: #f8fafc;
-  --sidebar-primary: #3b82f6;
-  --sidebar-primary-foreground: #07090e;
-  --sidebar-accent: #1e293b;
-  --sidebar-accent-foreground: #f8fafc;
-  --sidebar-border: #1e293b;
-  --sidebar-ring: #3b82f6;
+  --sidebar: #171717;
+  --sidebar-foreground: #fafafa;
+  --sidebar-primary: #ff7a3d;
+  --sidebar-primary-foreground: #0a0a0a;
+  --sidebar-accent: #262626;
+  --sidebar-accent-foreground: #fafafa;
+  --sidebar-border: #262626;
+  --sidebar-ring: #ff7a3d;
 }
 
 @layer base {
