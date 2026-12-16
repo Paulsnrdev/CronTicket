@@ -18,19 +18,19 @@ export function EventCard({ event, priority = false }: { event: EventCardData; p
   const price = priceLabel(event);
 
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10 transition-shadow hover:shadow-md">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10 transition-shadow duration-300 hover:shadow-md hover:ring-foreground/20">
       <div className="relative">
         <EventBanner
           bannerUrl={event.bannerUrl}
           categorySlug={event.categorySlug}
           priority={priority}
           sizes="(min-width: 1024px) 280px, (min-width: 640px) 45vw, 90vw"
-          className="aspect-video"
+          className="card-media aspect-video"
         />
         <EventBadges badges={event.badges} featured={event.isFeatured} className="absolute top-2 left-2" />
       </div>
 
-      <div className="flex flex-1 flex-col gap-2 p-4">
+      <div className="card-body flex flex-1 flex-col gap-2 p-4">
         <p className="flex items-center gap-1.5 text-xs font-semibold text-primary uppercase">
           <CalendarIcon className="size-3.5" aria-hidden />
           <time dateTime={event.startsAt.toISOString()}>

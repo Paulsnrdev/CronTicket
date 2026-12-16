@@ -1,0 +1,301 @@
+/*
+ * Motion. One easing, a few durations, and every animation in the app lives here.
+ *
+ * - Entrances (.motion-*) are CSS keyframes: they run on first paint, before any JavaScript, so
+ *   above-the-fold content never waits on hydration over a slow network.
+ * - Scroll reveals ([data-reveal]) only hide content once RevealObserver has armed them
+ *   (html[data-motion]). Without JavaScript, or with reduced motion, everything is simply visible.
+ * - Only transform, opacity and clip-path animate, so nothing causes layout shift.
+ * - Entrances fill backwards only: once finished they let go of transform, which would otherwise
+ *   keep a containing block around fixed-position children (and a stacking context) for good.
+ */
+
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --reveal-distance: 14px;
+  --reveal-step: 70ms;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --reveal-distance: 28px;
+  }
+}
+
+@layer components {
+  /* Entrances ------------------------------------------------------------------------------ */
+
+  .motion-rise {
+    animation: motion-rise 700ms var(--ease-out) backwards;
+    animation-delay: var(--delay, 0ms);
+  }
+
+  /* Each child rises in turn, starting at --delay. */
+  .motion-stagger > * {
+    animation: motion-rise 700ms var(--ease-out) backwards;
+    animation-delay: calc(var(--delay, 0ms) + var(--n, 0) * var(--reveal-step));
+  }
+  .motion-stagger > :nth-child(2) { --n: 1; }
+  .motion-stagger > :nth-child(3) { --n: 2; }
+  .motion-stagger > :nth-child(4) { --n: 3; }
+  .motion-stagger > :nth-child(5) { --n: 4; }
+  .motion-stagger > :nth-child(n + 6) { --n: 5; }
+
+  /* A headline line slides up out of its own box, like type set from below. */
+  .motion-line {
+    display: block;
+    overflow: hidden;
+    /* Room for descenders, which the mask would otherwise clip. */
+    padding-bottom: 0.08em;
+    margin-bottom: -0.08em;
+  }
+  .motion-line > span {
+    display: block;
+    animation: motion-line 900ms var(--ease-out) backwards;
+    animation-delay: var(--delay, 0ms);
+  }
+
+  /* A picture opens from the bottom edge while it settles from a slight zoom. */
+  .motion-cover {
+    animation: motion-cover 1100ms var(--ease-out) backwards;
+    animation-delay: var(--delay, 0ms);
+  }
+  .motion-cover img {
+    animation: motion-settle 1400ms var(--ease-out) backwards;
+    animation-delay: var(--delay, 0ms);
+  }
+
+  .typewriter-caret {
+    animation: caret-blink 1s step-end infinite;
+  }
+
+  /* Event cards ---------------------------------------------------------------------------- */
+
+  .card-media img {
+    transition: scale 700ms var(--ease-out);
+  }
+  /* Hover zoom only where there is a pointer: on touch screens it would stick after a tap. */
+  @media (hover: hover) {
+    .group:hover .card-media img {
+      scale: 1.045;
+    }
+  }
+
+  /* Header --------------------------------------------------------------------------------- */
+
+  /* The border and shadow arrive over the first 80px of scroll, driven by the scroll position
+     itself, so there is no scroll listener. Browsers without scroll timelines keep the border. */
+  @supports (animation-timeline: scroll()) {
+    .site-header {
+      animation: header-lift linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 80px;
+    }
+  }
+
+  /* Event cover parallax: the picture drifts a little slower than the page on wide screens. */
+  @supports (animation-timeline: scroll()) {
+    @media (min-width: 1024px) {
+      .cover-parallax img {
+        scale: 1.08;
+        animation: cover-drift linear both;
+        animation-timeline: scroll(root);
+        animation-range: 0 640px;
+      }
+    }
+  }
+}
+
+/* Scroll reveals ------------------------------------------------------------------------------ */
+
+/* --i is set by RevealObserver: the element's place among those that came into view together. */
+[data-reveal] {
+  transition:
+    opacity 600ms var(--ease-out),
+    transform 900ms var(--ease-out),
+    clip-path 1000ms var(--ease-in-out);
+  transition-delay: calc(var(--i, 0) * var(--reveal-step));
+}
+
+html[data-motion] [data-reveal]:not([data-revealed]) {
+  opacity: 0;
+  transform: translateY(var(--reveal-distance));
+}
+html[data-motion] [data-reveal="fade"]:not([data-revealed]) {
+  transform: none;
+}
+html[data-motion] [data-reveal="left"]:not([data-revealed]) {
+  transform: translateX(calc(var(--reveal-distance) * -1));
+}
+
+/* A section heading: the text slides up from behind its own baseline. */
+[data-reveal="mask"] {
+  overflow: hidden;
+  padding-bottom: 0.08em;
+}
+[data-reveal="mask"] > * {
+  display: block;
+  transition: transform 900ms var(--ease-out);
+  transition-delay: inherit;
+}
+html[data-motion] [data-reveal="mask"]:not([data-revealed]) {
+  opacity: 1;
+  transform: none;
+}
+html[data-motion] [data-reveal="mask"]:not([data-revealed]) > * {
+  transform: translateY(110%);
+}
+
+/* A panel opens outward from a smaller rounded window. */
+html[data-motion] [data-reveal="clip"]:not([data-revealed]) {
+  opacity: 1;
+  transform: none;
+  clip-path: inset(8% 4% 8% 4% round 1rem);
+}
+[data-reveal="clip"][data-revealed] {
+  clip-path: inset(0 0 0 0 round 1rem);
+}
+
+/* An event card: the picture opens top to bottom, then the details follow it. */
+html[data-motion] [data-reveal="card"]:not([data-revealed]) {
+  transform: none;
+}
+[data-reveal="card"] .card-media {
+  transition: clip-path 900ms var(--ease-in-out);
+  transition-delay: inherit;
+}
+[data-reveal="card"] .card-media img {
+  transition:
+    transform 1300ms var(--ease-out),
+    scale 700ms var(--ease-out);
+}
+[data-reveal="card"] .card-body {
+  transition:
+    opacity 600ms var(--ease-out),
+    transform 800ms var(--ease-out);
+  transition-delay: calc(var(--i, 0) * var(--reveal-step) + 220ms);
+}
+html[data-motion] [data-reveal="card"]:not([data-revealed]) .card-media {
+  clip-path: inset(0 0 100% 0);
+}
+html[data-motion] [data-reveal="card"]:not([data-revealed]) .card-media img {
+  transform: scale(1.12);
+}
+html[data-motion] [data-reveal="card"]:not([data-revealed]) .card-body {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+/* Route transitions (React <ViewTransition>, see PageTransition) ----------------------------- */
+
+/* The old page leaves quickly; the new one arrives a touch slower so the eye lands on it. */
+::view-transition-old(.page-exit) {
+  animation: 120ms ease-in both motion-fade-out;
+}
+::view-transition-new(.page-enter) {
+  animation: 260ms var(--ease-out) 80ms both motion-rise-short;
+}
+/* Clicks during the short transition go to the live page instead of the snapshot. */
+::view-transition {
+  pointer-events: none;
+}
+
+/* Keyframes ----------------------------------------------------------------------------------- */
+
+@keyframes motion-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--reveal-distance));
+  }
+}
+
+@keyframes motion-rise-short {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes motion-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-line {
+  from {
+    transform: translateY(105%);
+  }
+}
+
+@keyframes motion-cover {
+  from {
+    clip-path: inset(18% 0 0 0);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes motion-settle {
+  from {
+    transform: scale(1.12);
+  }
+}
+
+@keyframes header-lift {
+  from {
+    border-bottom-color: transparent;
+    box-shadow: none;
+  }
+  to {
+    box-shadow: 0 6px 20px -12px color-mix(in oklch, var(--foreground) 35%, transparent);
+  }
+}
+
+@keyframes cover-drift {
+  to {
+    translate: 0 4%;
+  }
+}
+
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Reduced motion: content appears in place; nothing slides, wipes or drifts. ------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-rise,
+  .motion-stagger > *,
+  .motion-line > span,
+  .motion-cover,
+  .motion-cover img,
+  .site-header,
+  .typewriter-caret,
+  .cover-parallax img {
+    animation: none !important;
+  }
+  .cover-parallax img {
+    scale: none;
+  }
+  .card-media img {
+    transition: none;
+  }
+  .group:hover .card-media img {
+    scale: none;
+  }
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}

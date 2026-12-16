@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { CategoriesMenu } from "@/components/shared/categories-menu";
 import { LogoMark } from "@/components/shared/logo-mark";
 import { MobileNav } from "@/components/shared/mobile-nav";
+import { NavLink, navLinkClass } from "@/components/shared/nav-link";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -86,8 +87,6 @@ async function CategoriesNav() {
   );
 }
 
-const navLink = "text-sm font-medium text-muted-foreground hover:text-foreground";
-
 // Phones get the menu instead of the account buttons, which don't fit beside the logo.
 async function PhoneNav() {
   const [user, categories] = await Promise.all([getCurrentUser(), getCategories()]);
@@ -98,7 +97,7 @@ async function PhoneNav() {
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b bg-background">
+    <header className="site-header sticky top-0 z-40 border-b bg-background">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-center gap-8">
           <Link href="/" className="flex items-center gap-2 font-heading text-lg font-bold">
@@ -107,19 +106,15 @@ export function SiteHeader() {
           </Link>
           {/* Phones have all of this in the menu. Tablets get the main link; laptops the full set. */}
           <nav aria-label="Discover" className="hidden items-center gap-6 sm:flex">
-            <Link href="/events" className={navLink}>
+            <NavLink href="/events" section="/events">
               Explore events
-            </Link>
+            </NavLink>
             <span className="hidden lg:contents">
-              <Suspense fallback={<span className={navLink}>Categories</span>}>
+              <Suspense fallback={<span className={navLinkClass}>Categories</span>}>
                 <CategoriesNav />
               </Suspense>
-              <Link href={eventsHref({ when: "weekend" })} className={navLink}>
-                This weekend
-              </Link>
-              <Link href={eventsHref({ price: "free" })} className={navLink}>
-                Free events
-              </Link>
+              <NavLink href={eventsHref({ when: "weekend" })}>This weekend</NavLink>
+              <NavLink href={eventsHref({ price: "free" })}>Free events</NavLink>
             </span>
           </nav>
         </div>

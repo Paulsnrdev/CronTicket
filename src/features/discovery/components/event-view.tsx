@@ -31,6 +31,9 @@ import { ShareButtons } from "./share-buttons";
 // The body of an event page. The public page and the organizer's preview both render it, so the
 // preview is what buyers will see. A preview has no sharing and lists tickets without selling them.
 // On desktop the tickets sit beside the banner from the top, so they're on screen straight away.
+// Motion (app/motion.css): the cover, heading, facts and ticket panel enter in sequence on first
+// paint; the sections below reveal as they scroll in. The ticket panel only enters once and never
+// moves after that, so buying is never waiting on an animation.
 export function EventView({ event, url, preview = false }: { event: PublicEvent; url: string; preview?: boolean }) {
   const upcoming = !event.badges.includes("ended") && !event.badges.includes("cancelled");
   const price = priceLabel(event);
@@ -39,7 +42,7 @@ export function EventView({ event, url, preview = false }: { event: PublicEvent;
   return (
     <div className="grid gap-10 lg:grid-cols-3">
       <div className="flex min-w-0 flex-col gap-10 lg:col-span-2">
-        <div className="relative">
+        <div className="motion-cover cover-parallax relative">
           <EventBanner
             bannerUrl={event.bannerUrl}
             categorySlug={event.categorySlug}
@@ -50,7 +53,7 @@ export function EventView({ event, url, preview = false }: { event: PublicEvent;
           <EventBadges badges={event.badges} featured={event.isFeatured && upcoming} className="absolute top-3 left-3" />
         </div>
 
-        <header className="flex flex-col gap-4">
+        <header className="motion-stagger flex flex-col gap-4 [--delay:180ms]">
           <p className="flex flex-wrap items-center gap-x-2 text-sm font-semibold">
             <Link href={eventsHref({ category: event.categorySlug })} className="text-primary hover:underline">
               {event.categoryName}
@@ -79,7 +82,7 @@ export function EventView({ event, url, preview = false }: { event: PublicEvent;
           {upcoming && <Countdown startsAt={event.startsAt.toISOString()} />}
         </header>
 
-        <ul className="grid gap-4 sm:grid-cols-2" aria-label="Event details">
+        <ul className="motion-stagger grid gap-4 sm:grid-cols-2 [--delay:420ms]" aria-label="Event details">
           <Fact
             icon={<DateTile date={event.startsAt} timeZone={event.timezone} />}
             title={<time dateTime={event.startsAt.toISOString()}>{formatLongDate(event.startsAt, event.timezone)}</time>}
@@ -118,7 +121,7 @@ export function EventView({ event, url, preview = false }: { event: PublicEvent;
       </div>
 
       {/* Desktop: beside everything, from the top. Phones: after "About", before the details. */}
-      <aside className="lg:sticky lg:top-22 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:self-start">
+      <aside className="motion-rise lg:sticky lg:top-22 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:self-start [--delay:260ms]">
         <TicketPanel event={event} preview={preview} />
       </aside>
 
@@ -224,7 +227,7 @@ function Note({ icon: Icon, title, children }: { icon: LucideIcon; title: string
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={`${id}-heading`} className="flex flex-col gap-4">
+    <section data-reveal aria-labelledby={`${id}-heading`} className="flex flex-col gap-4">
       <h2 id={`${id}-heading`} className="text-2xl font-bold">
         {title}
       </h2>

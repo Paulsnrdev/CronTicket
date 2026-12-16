@@ -10,6 +10,7 @@ import { EventCard } from "./event-card";
 
 // `leadsPage` when the grid is the first thing on the page: its first picture then loads first.
 // `swipe` turns it into a sideways-scrolling row on phones, so a stack of sections stays short.
+// Cards reveal as they scroll into view: picture first, then details (app/motion.css).
 export function EventGrid({
   events,
   columns = 4,
@@ -31,7 +32,7 @@ export function EventGrid({
       )}
     >
       {events.map((event, i) => (
-        <li key={event.id} className={cn(swipe && "w-[80%] shrink-0 snap-start sm:w-auto")}>
+        <li key={event.id} data-reveal="card" className={cn(swipe && "w-[80%] shrink-0 snap-start sm:w-auto")}>
           <EventCard event={event} priority={leadsPage && i === 0} />
         </li>
       ))}
@@ -69,13 +70,19 @@ export function SectionHeading({ title, description, href }: { title: string; de
   return (
     <div className="flex flex-wrap items-end justify-between gap-2">
       <div>
-        <h2 className="text-2xl font-bold">{title}</h2>
-        {description && <p className="mt-1 text-muted-foreground">{description}</p>}
+        <h2 data-reveal="mask" className="text-2xl font-bold">
+          <span>{title}</span>
+        </h2>
+        {description && (
+          <p data-reveal className="mt-1 text-muted-foreground">
+            {description}
+          </p>
+        )}
       </div>
       {href && (
-        <Link href={href} className="flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+        <Link href={href} data-reveal="fade" className="group/link flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
           See all
-          <ArrowRightIcon className="size-4" aria-hidden />
+          <ArrowRightIcon className="size-4 transition-transform duration-300 group-hover/link:translate-x-0.5" aria-hidden />
         </Link>
       )}
     </div>

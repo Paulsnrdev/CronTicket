@@ -10,6 +10,7 @@ import { priceLabel } from "@/features/discovery/components/event-card";
 import { CategoryIcon, EventBanner } from "@/features/discovery/components/event-banner";
 import { EventGridSkeleton, EventSection, SectionHeading } from "@/features/discovery/components/event-grid";
 import { OrganizerAvatar } from "@/features/discovery/components/organizer-avatar";
+import { RotatingWord } from "@/features/discovery/components/rotating-word";
 import { SearchForm } from "@/features/discovery/components/search-form";
 import { eventsHref } from "@/features/discovery/filters";
 import {
@@ -26,32 +27,48 @@ import { formatShortDate, formatTime } from "@/lib/dates";
 
 const HERO_CITIES = ["Lagos", "Abuja", "Ibadan", "Port Harcourt", "Enugu"];
 const DEFAULT_CITY = "Lagos";
+// The first is what the server renders and what screen readers hear.
+const HERO_WORDS = ["experience", "concert", "owambe", "conference", "festival", "comedy show"];
 
 // The hero text, organizer pitch and newsletter are static and render instantly. Every data
 // section streams in behind its own skeleton, so one slow query never holds up the page.
+// Motion (app/motion.css): the hero enters in sequence on first paint; sections below reveal as
+// they scroll into view (data-reveal), each with its own treatment.
 export default function HomePage() {
   return (
     <>
       <section className="border-b">
         <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.15fr_1fr] lg:items-center lg:gap-12 lg:py-20">
           <div>
-            <p className="text-sm font-semibold tracking-wide text-primary uppercase">Discover. Book. Attend.</p>
+            <p className="motion-rise text-sm font-semibold tracking-wide text-primary uppercase">Discover. Book. Attend.</p>
             <h1 className="mt-4 text-4xl font-extrabold text-balance sm:text-5xl lg:text-6xl">
-              Find your next experience. Get your ticket.
+              <span className="sr-only">Find your next experience. Get your ticket.</span>
+              <span aria-hidden>
+                <span className="motion-line [--delay:80ms]">
+                  <span>
+                    Find your next <RotatingWord words={HERO_WORDS} className="text-primary" />
+                  </span>
+                </span>
+                <span className="motion-line [--delay:180ms]">
+                  <span>Get your ticket.</span>
+                </span>
+              </span>
             </h1>
-            <p className="mt-5 max-w-xl text-lg text-pretty text-muted-foreground">
+            <p className="motion-rise mt-5 max-w-xl text-lg text-pretty text-muted-foreground [--delay:300ms]">
               Concerts, parties, conferences and festivals across Nigeria. Book in minutes, pay in naira and get in with
               the ticket on your phone.
             </p>
             <div className="mt-8">
-              <SearchForm />
-              <nav aria-label="Popular cities" className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+              <div className="motion-rise [--delay:400ms]">
+                <SearchForm />
+              </div>
+              <nav aria-label="Popular cities" className="motion-stagger mt-4 flex flex-wrap items-center gap-2 text-sm [--delay:520ms]">
                 <span className="text-muted-foreground">Popular:</span>
                 {HERO_CITIES.map((city) => (
                   <Link
                     key={city}
                     href={eventsHref({ city })}
-                    className="rounded-full border bg-background px-3 py-1 font-medium hover:border-primary hover:text-primary"
+                    className="rounded-full border bg-background px-3 py-1 font-medium transition-colors hover:border-primary hover:text-primary"
                   >
                     {city}
                   </Link>
@@ -105,14 +122,14 @@ async function HeroEvent() {
 
   return (
     // Side by side on tablets, where a full-width 16:9 picture would fill the screen.
-    <article className="group relative overflow-hidden rounded-2xl bg-card shadow-sm ring-1 ring-foreground/10 transition-shadow hover:shadow-md sm:grid sm:grid-cols-2 lg:block">
-      <div className="relative">
+    <article className="motion-rise group relative overflow-hidden rounded-2xl bg-card shadow-sm ring-1 ring-foreground/10 transition-shadow hover:shadow-md sm:grid sm:grid-cols-2 lg:block [--delay:160ms]">
+      <div className="motion-cover relative [--delay:160ms]">
         <EventBanner
           bannerUrl={event.bannerUrl}
           categorySlug={event.categorySlug}
           priority
           sizes="(min-width: 1024px) 520px, (min-width: 640px) 50vw, 100vw"
-          className="aspect-video sm:aspect-auto sm:h-full lg:aspect-video lg:h-auto"
+          className="card-media aspect-video sm:aspect-auto sm:h-full lg:aspect-video lg:h-auto"
         />
         <EventBadges badges={event.badges} featured={event.isFeatured} className="absolute top-3 left-3" />
       </div>
@@ -203,13 +220,13 @@ async function Categories() {
   const categories = await getCategories();
   return (
     <nav aria-labelledby="categories-heading" className="flex flex-col gap-3">
-      <h2 id="categories-heading" className="text-sm font-semibold text-muted-foreground">
+      <h2 id="categories-heading" data-reveal="fade" className="text-sm font-semibold text-muted-foreground">
         Browse by category
       </h2>
       {/* One scrollable row on phones; wraps on wider screens. */}
       <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
         {categories.map((category) => (
-          <li key={category.slug} className="shrink-0">
+          <li key={category.slug} data-reveal="left" className="shrink-0">
             <Link
               href={eventsHref({ category: category.slug })}
               className="inline-flex h-10 items-center gap-2 rounded-full border bg-card px-4 text-sm font-medium whitespace-nowrap transition-colors hover:border-primary hover:text-primary"
@@ -246,7 +263,7 @@ async function FeaturedOrganizers() {
       <SectionHeading title="Featured organizers" description="Verified organizers with events coming up." />
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {organizers.map((organizer) => (
-          <li key={organizer.slug}>
+          <li key={organizer.slug} data-reveal>
             <Link
               href={`/organizers/${organizer.slug}`}
               className="flex items-center gap-4 rounded-xl bg-card p-4 ring-1 ring-foreground/10 transition-colors hover:ring-primary"
@@ -277,8 +294,11 @@ const PITCH = [
 
 function OrganizerPitch() {
   return (
-    <section className="grid gap-10 rounded-2xl bg-primary px-6 py-10 text-primary-foreground sm:px-10 sm:py-12 lg:grid-cols-2 lg:items-center">
-      <div className="flex flex-col items-start gap-4">
+    <section
+      data-reveal="clip"
+      className="grid gap-10 rounded-2xl bg-primary px-6 py-10 text-primary-foreground sm:px-10 sm:py-12 lg:grid-cols-2 lg:items-center"
+    >
+      <div data-reveal className="flex flex-col items-start gap-4">
         <h2 className="text-3xl font-bold sm:text-4xl">Hosting an event?</h2>
         <p className="max-w-lg text-lg text-pretty text-primary-foreground/90">
           Create your event, sell tickets online and run the door, all from CronTicket. Choose whether buyers pay the
@@ -290,7 +310,7 @@ function OrganizerPitch() {
       </div>
       <ul className="flex flex-col gap-5">
         {PITCH.map(({ icon: Icon, title, text }) => (
-          <li key={title} className="flex gap-4">
+          <li key={title} data-reveal className="flex gap-4">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15">
               <Icon className="size-5" aria-hidden />
             </span>
@@ -307,7 +327,7 @@ function OrganizerPitch() {
 
 function Newsletter() {
   return (
-    <section className="grid gap-6 rounded-2xl bg-card p-6 ring-1 ring-foreground/10 sm:p-10 lg:grid-cols-2 lg:items-center">
+    <section data-reveal className="grid gap-6 rounded-2xl bg-card p-6 ring-1 ring-foreground/10 sm:p-10 lg:grid-cols-2 lg:items-center">
       <div>
         <h2 className="text-2xl font-bold">Never miss a good night out</h2>
         <p className="mt-2 text-muted-foreground">
