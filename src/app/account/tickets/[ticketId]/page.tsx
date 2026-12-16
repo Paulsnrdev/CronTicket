@@ -23,6 +23,7 @@ import { REFUND_POLICIES } from "@/features/checkout/refund-policy";
 import { ResendVerification } from "@/features/auth/components/resend-verification";
 import { TicketPass } from "@/features/tickets/components/ticket-pass";
 import { getMyTicket, type MyTicket } from "@/features/tickets/queries";
+import { ticketStatusLabel } from "@/features/tickets/status";
 import { CancelTransferButton } from "@/features/transfers/components/transfer-buttons";
 import { TransferForm } from "@/features/transfers/components/transfer-form";
 import { getOpenTransfer } from "@/features/transfers/queries";
@@ -72,7 +73,10 @@ async function Ticket({ params, searchParams }: PageProps<"/account/tickets/[tic
       <div className="grid gap-8 md:grid-cols-[minmax(0,22rem)_1fr]">
         <TicketPass
           ticket={ticket}
+          event={event}
           token={usable ? signTicketToken(ticket.id, ticket.tokenVersion, env().TICKET_SIGNING_SECRET) : null}
+          status={ticketStatusLabel(ticket)}
+          pdfUrl={`/api/v1/tickets/${ticket.id}/pdf`}
         />
 
         <div className="flex flex-col gap-6">

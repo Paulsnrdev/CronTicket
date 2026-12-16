@@ -4,17 +4,24 @@ import { Button } from "@/components/ui/button";
 import { TicketQr } from "@/features/orders/components/ticket-qr";
 import { formatEventRange } from "@/lib/dates";
 
-import type { MyTicket } from "../queries";
-import { ticketStatusLabel } from "../status";
+type PassProps = {
+  ticket: { code: string; tierName: string; holderName: string };
+  event: { title: string; startsAt: Date; endsAt: Date; timezone: string };
+  // The signed QR payload; null when the ticket can't be used at the door.
+  token: string | null;
+  // "Checked in", "Refunded" and the like; null for a plain valid ticket.
+  status: string | null;
+  // A ticket given away keeps its code private: it's the new owner's now.
+  hideCode?: boolean;
+  pdfUrl?: string;
+  id?: string;
+};
 
-// The ticket as it's shown at the door: QR code above a tear line, the details below. `token` is
-// the signed QR payload, null when the ticket can't be used.
-export function TicketPass({ ticket, token }: { ticket: MyTicket; token: string | null }) {
-  const status = ticketStatusLabel(ticket);
-  const { event } = ticket;
-
+// A ticket as it's shown at the door: QR code above a tear line, the details below. Used by the
+// account's ticket page and the guest order page, one ticket at a time.
+export function TicketPass({ ticket, event, token, status, hideCode = false, pdfUrl, id }: PassProps) {
   return (
-    <section aria-label="Ticket" className="overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
+    <section id={id} aria-label="Ticket" className="scroll-mt-20 overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
       <div className="flex flex-col items-center gap-4 p-6">
         <div className="text-center">
           <p className="font-bold text-balance">{event.title}</p>
@@ -40,10 +47,12 @@ export function TicketPass({ ticket, token }: { ticket: MyTicket; token: string 
 
       <div className="flex flex-col gap-4 p-6">
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-          <div className="col-span-2">
-            <dt className="text-xs text-muted-foreground">Ticket code</dt>
-            <dd className="font-mono text-2xl font-bold tracking-widest">{ticket.code}</dd>
-          </div>
+          {!hideCode && (
+            <div className="col-span-2">
+              <dt className="text-xs text-muted-foreground">Ticket code</dt>
+              <dd className="font-mono text-2xl font-bold tracking-widest">{ticket.code}</dd>
+            </div>
+          )}
           <div>
             <dt className="text-xs text-muted-foreground">Ticket</dt>
             <dd className="font-semibold">{ticket.tierName}</dd>
@@ -53,9 +62,9 @@ export function TicketPass({ ticket, token }: { ticket: MyTicket; token: string 
             <dd className="font-semibold break-words">{ticket.holderName}</dd>
           </div>
         </dl>
-        {token && (
+        {token && pdfUrl && (
           <Button asChild variant="outline" className="w-full">
-            <a href={`/api/v1/tickets/${ticket.id}/pdf`} download>
+            <a href={pdfUrl} download>
               <DownloadIcon aria-hidden />
               Download PDF
             </a>
