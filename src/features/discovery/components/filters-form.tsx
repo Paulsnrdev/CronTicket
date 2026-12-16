@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { POPULAR_CITIES, STATES } from "@/lib/nigeria";
+import { STATES } from "@/lib/nigeria";
 
 import { WHEN_OPTIONS, type EventFilters } from "../filters";
 
@@ -19,31 +19,15 @@ type FiltersFormProps = {
 
 // A GET form to /events: every filter lives in the URL, so results can be shared and bookmarked.
 // Changing a filter starts again from page 1, because `page` isn't one of the fields.
+// The search and city come from the search bar above the results.
 export function FiltersForm({ filters, categories, idPrefix }: FiltersFormProps) {
   const id = (name: string) => `${idPrefix}-${name}`;
 
   return (
     <Form action="/events" className="flex flex-col gap-5">
-      <Group label="Search" htmlFor={id("q")}>
-        <Input id={id("q")} name="q" type="search" defaultValue={filters.q} placeholder="Event, artist or venue" className="h-9" />
-      </Group>
-
-      <Group label="City" htmlFor={id("city")}>
-        <Input
-          id={id("city")}
-          name="city"
-          list={id("cities")}
-          defaultValue={filters.city}
-          placeholder="Any city"
-          autoComplete="address-level2"
-          className="h-9"
-        />
-        <datalist id={id("cities")}>
-          {POPULAR_CITIES.map((city) => (
-            <option key={city} value={city} />
-          ))}
-        </datalist>
-      </Group>
+      {/* The search bar above the results sets these; they carry across a filter change. */}
+      {filters.q && <input type="hidden" name="q" value={filters.q} />}
+      {filters.city && <input type="hidden" name="city" value={filters.city} />}
 
       <Group label="State" htmlFor={id("state")}>
         <NativeSelect id={id("state")} name="state" defaultValue={filters.state ?? ""}>
@@ -176,7 +160,7 @@ function Choice({
               />
               <label
                 htmlFor={inputId}
-                className="cursor-pointer rounded-full border px-3 py-1 text-sm peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50"
+                className="cursor-pointer rounded-full border px-3 py-1 text-sm peer-checked:border-foreground peer-checked:bg-foreground peer-checked:text-background peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50"
               >
                 {label}
               </label>

@@ -46,19 +46,21 @@ export function EventSection({
   description,
   href,
   events,
+  columns,
   swipe = false,
 }: {
   title: string;
   description?: ReactNode;
   href?: string;
   events: EventCardData[];
+  columns?: 3 | 4;
   swipe?: boolean;
 }) {
   if (events.length === 0) return null;
   return (
     <section className="flex flex-col gap-4">
       <SectionHeading title={title} description={description} href={href} />
-      <EventGrid events={events} swipe={swipe} />
+      <EventGrid events={events} columns={columns} swipe={swipe} />
     </section>
   );
 }
