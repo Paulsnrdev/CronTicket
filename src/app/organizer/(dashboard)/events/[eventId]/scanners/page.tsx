@@ -1,3 +1,4 @@
+import { MailIcon, ScanLineIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -39,79 +40,94 @@ async function Scanners({ params }: Pick<PageProps<"/organizer/events/[eventId]/
   const full = staff.length + invites.length >= MAX_SCANNERS;
 
   return (
-    <div className="flex max-w-3xl flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <h2 className="text-2xl font-bold">Scanners</h2>
+        <h2 className="text-xl font-bold">Scanners</h2>
         <p className="text-sm text-muted-foreground">
           Your door team. Scanners can check tickets in for this event only; they can&apos;t see sales, attendee lists or payouts. You
           can always scan your own events.
         </p>
       </div>
 
-      <section aria-labelledby="team" className="flex flex-col gap-4">
-        <h2 id="team" className="text-xl font-semibold">
-          Door team
-        </h2>
-        {staff.length === 0 && invites.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No scanners yet.</p>
-        ) : (
-          <ul className="flex flex-col divide-y rounded-xl border">
-            {staff.map((member) => (
-              <li key={member.id} className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="font-medium">{member.name}</span>
-                  <span className="break-all text-muted-foreground">{member.email}</span>
-                </div>
-                <ActionButton
-                  action={removeScannerAction.bind(null, member.id)}
-                  label="Remove"
-                  pendingLabel="Removing…"
-                  confirm={`Remove ${member.name}? They stop being able to scan for this event straight away.`}
-                  variant="outline"
-                  size="sm"
-                />
-              </li>
-            ))}
-            {invites.map((invite) => {
-              const expired = invite.expiresAt <= now;
-              return (
-                <li key={invite.id} className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="break-all font-medium">{invite.email}</span>
-                    <span className={expired ? "text-destructive" : "text-muted-foreground"}>
-                      {expired
-                        ? "Invitation expired. Send it again below."
-                        : `Invited · waiting to accept until ${formatDate(invite.expiresAt, event.timezone)}, ${formatTime(invite.expiresAt, event.timezone)}`}
-                    </span>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start">
+        <section aria-labelledby="team" className="flex flex-col gap-3">
+          <h3 id="team" className="text-lg font-semibold">
+            Door team{" "}
+            <span className="font-normal text-muted-foreground tabular-nums">
+              {staff.length + invites.length} of {MAX_SCANNERS}
+            </span>
+          </h3>
+          {staff.length === 0 && invites.length === 0 ? (
+            <div className="flex flex-col items-center gap-1 rounded-2xl border border-dashed px-6 py-10 text-center">
+              <ScanLineIcon className="mb-2 size-8 text-muted-foreground" aria-hidden />
+              <p className="font-medium">No scanners yet</p>
+              <p className="text-sm text-muted-foreground">Invite the people checking tickets at the door.</p>
+            </div>
+          ) : (
+            <ul className="flex flex-col divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
+              {staff.map((member) => (
+                <li key={member.id} className="flex items-center gap-3 p-4 text-sm">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted font-semibold uppercase" aria-hidden>
+                    {member.name.trim().charAt(0)}
+                  </span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="font-medium">{member.name}</span>
+                    <span className="break-all text-muted-foreground">{member.email}</span>
                   </div>
                   <ActionButton
-                    action={revokeInviteAction.bind(null, invite.id)}
-                    label={expired ? "Remove" : "Withdraw"}
+                    action={removeScannerAction.bind(null, member.id)}
+                    label="Remove"
                     pendingLabel="Removing…"
+                    confirm={`Remove ${member.name}? They stop being able to scan for this event straight away.`}
                     variant="outline"
                     size="sm"
                   />
                 </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+              ))}
+              {invites.map((invite) => {
+                const expired = invite.expiresAt <= now;
+                return (
+                  <li key={invite.id} className="flex items-center gap-3 p-4 text-sm">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-dashed" aria-hidden>
+                      <MailIcon className="size-4 text-muted-foreground" />
+                    </span>
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="break-all font-medium">{invite.email}</span>
+                      <span className={expired ? "text-destructive" : "text-muted-foreground"}>
+                        {expired
+                          ? "Invitation expired. Send a new one to invite them again."
+                          : `Invited · waiting to accept until ${formatDate(invite.expiresAt, event.timezone)}, ${formatTime(invite.expiresAt, event.timezone)}`}
+                      </span>
+                    </div>
+                    <ActionButton
+                      action={revokeInviteAction.bind(null, invite.id)}
+                      label={expired ? "Remove" : "Withdraw"}
+                      pendingLabel="Removing…"
+                      variant="outline"
+                      size="sm"
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
 
-      <section aria-labelledby="invite" className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6">
-        <h2 id="invite" className="text-xl font-semibold">
-          Invite a scanner
-        </h2>
-        {!open ? (
-          <p className="text-sm text-muted-foreground">This event has ended or is closed, so no one new can be invited.</p>
-        ) : full ? (
-          <p className="text-sm text-muted-foreground">
-            You have {MAX_SCANNERS} scanners and invitations, the most allowed. Remove one to invite someone else.
-          </p>
-        ) : (
-          <InviteForm eventId={event.id} />
-        )}
-      </section>
+        <section aria-labelledby="invite" className="flex flex-col gap-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/10 sm:p-6">
+          <h3 id="invite" className="text-lg font-semibold">
+            Invite a scanner
+          </h3>
+          {!open ? (
+            <p className="text-sm text-muted-foreground">This event has ended or is closed, so no one new can be invited.</p>
+          ) : full ? (
+            <p className="text-sm text-muted-foreground">
+              You have {MAX_SCANNERS} scanners and invitations, the most allowed. Remove one to invite someone else.
+            </p>
+          ) : (
+            <InviteForm eventId={event.id} />
+          )}
+        </section>
+      </div>
     </div>
   );
 }

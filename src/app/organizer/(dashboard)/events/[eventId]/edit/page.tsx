@@ -44,12 +44,12 @@ async function EditEvent({ params, searchParams }: Pick<PageProps<"/organizer/ev
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <h2 className="text-2xl font-bold">Edit details</h2>
+      <h2 className="text-xl font-bold">Edit details</h2>
       {editable && (
-        <section aria-labelledby="banner" className="flex flex-col gap-3">
-          <h2 id="banner" className="text-xl font-semibold">
+        <section aria-labelledby="banner" className="flex flex-col gap-3 rounded-2xl bg-card p-5 ring-1 ring-foreground/10 sm:p-6">
+          <h3 id="banner" className="text-lg font-semibold">
             Banner
-          </h2>
+          </h3>
           <ImageUpload
             kind="banner"
             eventId={event.id}
@@ -63,7 +63,7 @@ async function EditEvent({ params, searchParams }: Pick<PageProps<"/organizer/ev
       {editable ? (
         <EventDetailsForm categories={categories} feeSettings={feeSettings} defaultValues={toDetailsInput(event)} eventId={event.id} locked={locked} initialStep={initialStep} />
       ) : (
-        <p className="rounded-xl border p-6 text-muted-foreground">
+        <p className="rounded-2xl bg-card p-6 text-muted-foreground ring-1 ring-foreground/10">
           {EVENT_STATUS[event.status].label}: this event can&apos;t be edited right now. {EVENT_STATUS[event.status].detail}
         </p>
       )}

@@ -34,9 +34,9 @@ async function Complimentary({ params }: Pick<Props, "params">) {
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       <div>
-        <h2 className="text-2xl font-bold">Send complimentary tickets</h2>
-        <p className="mt-1 text-muted-foreground">
-          {event.title}. Free tickets for guests, press or partners. They come out of the ticket type&apos;s stock, carry no fees and
+        <h2 className="text-xl font-bold">Send complimentary tickets</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Free tickets for guests, press or partners. They come out of the ticket type&apos;s stock, carry no fees and
           aren&apos;t counted as sales.
         </p>
       </div>

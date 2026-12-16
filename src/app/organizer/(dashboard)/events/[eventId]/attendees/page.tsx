@@ -1,4 +1,4 @@
-import { DownloadIcon, GiftIcon } from "lucide-react";
+import { DownloadIcon, GiftIcon, ScanLineIcon, UsersIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,12 +6,14 @@ import { Suspense } from "react";
 import { z } from "zod";
 
 import { PageSkeleton } from "@/components/shared/skeletons";
+import { StatusPill } from "@/components/shared/status-pill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { getDb } from "@/db";
 import { ATTENDEES_PER_PAGE, attendeeSummary, listAttendees } from "@/features/attendees/queries";
 import { readAttendeeFilters, type AttendeeFilters } from "@/features/attendees/schemas";
+import { SoldBar } from "@/features/events/components/sold-bar";
 import { getOrganizerEvent } from "@/features/events/queries";
 import { requireOrganizer } from "@/features/organizers/queries";
 import { formatDate, formatTime } from "@/lib/dates";
@@ -40,6 +42,16 @@ function query(filters: Partial<AttendeeFilters>) {
   return text ? `?${text}` : "";
 }
 
+// Up to two letters for the avatar circle.
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("");
+}
+
 async function Attendees({ params, searchParams }: Props) {
   const { organizer } = await requireOrganizer();
   const id = z.uuid().safeParse((await params).eventId);
@@ -63,7 +75,7 @@ async function Attendees({ params, searchParams }: Props) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 className="text-2xl font-bold">Attendees</h2>
+        <h2 className="text-xl font-bold">Attendees</h2>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline">
             <a href={`/api/v1/organizer/events/${event.id}/attendees.csv${query({ ...filters, page: 1 })}`} download>
@@ -82,22 +94,24 @@ async function Attendees({ params, searchParams }: Props) {
         </div>
       </div>
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border p-4">
-          <dt className="text-sm text-muted-foreground">Tickets</dt>
-          <dd className="text-2xl font-semibold">{totals.tickets.toLocaleString("en-NG")}</dd>
-        </div>
-        <div className="rounded-xl border p-4">
-          <dt className="text-sm text-muted-foreground">Checked in</dt>
-          <dd className="text-2xl font-semibold">
+      <dl className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+        <div className="flex flex-col gap-1 rounded-2xl bg-card p-5 ring-1 ring-foreground/10 col-span-2 xl:col-span-3">
+          <dt className="flex items-center gap-2 text-sm text-muted-foreground">
+            <ScanLineIcon className="size-4 text-primary" aria-hidden />
+            Checked in
+          </dt>
+          <dd className="text-2xl font-bold tabular-nums">
             {totals.checkedIn.toLocaleString("en-NG")}
-            {totals.tickets > 0 && <span className="ml-1 text-sm font-normal text-muted-foreground">({Math.round((totals.checkedIn / totals.tickets) * 100)}%)</span>}
+            <span className="text-base font-normal text-muted-foreground"> of {totals.tickets.toLocaleString("en-NG")} tickets</span>
+          </dd>
+          <dd>
+            <SoldBar sold={totals.checkedIn} capacity={totals.tickets} unit="checked in" />
           </dd>
         </div>
         {summary.map((tier) => (
-          <div key={tier.tierId} className="rounded-xl border p-4">
+          <div key={tier.tierId} className="flex flex-col gap-1 rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
             <dt className="truncate text-sm text-muted-foreground">{tier.name}</dt>
-            <dd className="text-2xl font-semibold">
+            <dd className="text-2xl font-bold tabular-nums">
               {tier.checkedIn.toLocaleString("en-NG")}
               <span className="text-sm font-normal text-muted-foreground"> / {tier.tickets.toLocaleString("en-NG")} in</span>
             </dd>
@@ -106,8 +120,8 @@ async function Attendees({ params, searchParams }: Props) {
         ))}
       </dl>
 
-      <form method="get" action={base} className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto] lg:items-end">
-        <label className="flex flex-col gap-1.5 text-sm font-medium">
+      <form method="get" action={base} className="grid gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10 sm:grid-cols-2 sm:p-5 xl:grid-cols-[1fr_1fr_1fr_auto] xl:items-end">
+        <label className="flex flex-col gap-1.5 text-sm font-medium sm:col-span-2 xl:col-span-4">
           Search
           <Input name="q" type="search" defaultValue={filters.q} placeholder="Name, email, ticket code or order" />
         </label>
@@ -150,9 +164,10 @@ async function Attendees({ params, searchParams }: Props) {
       </form>
 
       {list.rows.length === 0 ? (
-        <div className="rounded-xl border border-dashed px-6 py-12 text-center">
+        <div className="flex flex-col items-center gap-1 rounded-2xl border border-dashed px-6 py-12 text-center">
+          <UsersIcon className="mb-2 size-8 text-muted-foreground" aria-hidden />
           <p className="font-medium">{filtered ? "No attendees match these filters" : "No attendees yet"}</p>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {filtered ? "Try a different search, or clear the filters." : "Tickets appear here as soon as they're bought or sent."}
           </p>
         </div>
@@ -161,32 +176,37 @@ async function Attendees({ params, searchParams }: Props) {
           <p className="text-sm text-muted-foreground" aria-live="polite">
             {list.total.toLocaleString("en-NG")} {list.total === 1 ? "ticket" : "tickets"}
           </p>
-          <ul className="flex flex-col divide-y rounded-xl border">
+          <ul className="flex flex-col divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
             {list.rows.map((row) => (
-              <li key={row.id} className="grid gap-1 p-4 text-sm sm:grid-cols-[1fr_auto] sm:gap-4">
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="font-medium">
-                    {row.holderName}
-                    <span className="font-normal text-muted-foreground"> · {row.holderEmail}</span>
-                  </span>
-                  <span className="text-muted-foreground">
-                    {row.tierName} · <span className="font-mono">{row.code}</span> · order {row.reference}
-                    {row.isComplimentary && " · complimentary"}
-                    {row.buyerEmail.toLowerCase() !== row.holderEmail.toLowerCase() && ` · bought by ${row.buyerName}`}
+              <li key={row.id} className="flex items-start gap-3 p-4 text-sm sm:items-center sm:gap-4 sm:px-5">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted font-semibold uppercase" aria-hidden>
+                  {initials(row.holderName)}
+                </span>
+                <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[1fr_auto] sm:items-center sm:gap-4">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="font-medium">
+                      {row.holderName}
+                      <span className="font-normal break-all text-muted-foreground"> · {row.holderEmail}</span>
+                    </span>
+                    <span className="text-muted-foreground">
+                      {row.tierName} · <span className="font-mono">{row.code}</span> · order {row.reference}
+                      {row.isComplimentary && " · complimentary"}
+                      {row.buyerEmail.toLowerCase() !== row.holderEmail.toLowerCase() && ` · bought by ${row.buyerName}`}
+                    </span>
+                  </div>
+                  <span className="flex flex-col items-start gap-1 sm:items-end">
+                    {row.status !== "valid" ? (
+                      <StatusPill tone="destructive">{row.status === "refunded" ? "Refunded" : "Cancelled"}</StatusPill>
+                    ) : row.checkedInAt ? (
+                      <>
+                        <StatusPill tone="success">Checked in</StatusPill>
+                        <span className="text-xs text-muted-foreground">{when(row.checkedInAt)}</span>
+                      </>
+                    ) : (
+                      <StatusPill>Not checked in</StatusPill>
+                    )}
                   </span>
                 </div>
-                <span className="text-muted-foreground sm:text-right">
-                  {row.status !== "valid" ? (
-                    <span className="font-medium text-destructive">{row.status === "refunded" ? "Refunded" : "Cancelled"}</span>
-                  ) : row.checkedInAt ? (
-                    <>
-                      <span className="font-medium text-foreground">Checked in</span>
-                      <span className="block">{when(row.checkedInAt)}</span>
-                    </>
-                  ) : (
-                    "Not checked in"
-                  )}
-                </span>
               </li>
             ))}
           </ul>

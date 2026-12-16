@@ -32,10 +32,7 @@ async function EditTier({ params }: Pick<PageProps<"/organizer/events/[eventId]/
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <div>
-        <h2 className="text-2xl font-bold">Edit {tier.name}</h2>
-        <p className="mt-1 text-muted-foreground">{event.title}</p>
-      </div>
+      <h2 className="text-xl font-bold">Edit {tier.name}</h2>
       <TierForm
         eventId={event.id}
         tierId={tier.id}

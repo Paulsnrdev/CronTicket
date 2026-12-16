@@ -1,10 +1,12 @@
-import { BanknoteIcon } from "lucide-react";
+import { BanknoteIcon, ClockIcon, LandmarkIcon, SendIcon, WalletIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { ActionButton } from "@/components/shared/action-button";
 import { PageSkeleton } from "@/components/shared/skeletons";
+import { StatCard } from "@/components/shared/stat-card";
+import { StatusPill } from "@/components/shared/status-pill";
 import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { requireOrganizer } from "@/features/organizers/queries";
@@ -15,19 +17,18 @@ import { LEDGER_PER_PAGE, ledgerHistory, listPayoutAccounts, listPayouts, wallet
 import { MIN_PAYOUT_MINOR } from "@/features/wallet/schemas";
 import { formatDate, formatTime } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Wallet" };
 
 const TZ = "Africa/Lagos";
 const PAYOUT_STATUS = {
-  requested: "Waiting for approval",
-  approved: "Approved",
-  processing: "Sending",
-  paid: "Paid",
-  failed: "Failed, returned to your balance",
-  rejected: "Not approved, returned to your balance",
-  cancelled: "Cancelled",
+  requested: { label: "Waiting for approval", tone: "primary" },
+  approved: { label: "Approved", tone: "primary" },
+  processing: { label: "Sending", tone: "primary" },
+  paid: { label: "Paid", tone: "success" },
+  failed: { label: "Failed, returned to your balance", tone: "destructive" },
+  rejected: { label: "Not approved, returned to your balance", tone: "destructive" },
+  cancelled: { label: "Cancelled", tone: "muted" },
 } as const;
 
 type Entry = Awaited<ReturnType<typeof ledgerHistory>>[number];
@@ -110,15 +111,15 @@ async function Wallet({ searchParams }: Pick<PageProps<"/organizer/wallet">, "se
         </Button>
       </div>
 
-      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Balance label="Available" value={balances.availableMinor} note="Ready to pay out" strong />
-        <Balance label="Pending" value={balances.pendingMinor} note="Waiting for settlement" />
-        <Balance label="On its way" value={balances.onTheWayMinor} note="Requested payouts" />
-        <Balance label="Paid out" value={balances.paidOutMinor} note="Sent to your bank" />
+      <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Available" value={formatMoney(balances.availableMinor)} detail="Ready to pay out" icon={WalletIcon} />
+        <StatCard label="Pending" value={formatMoney(balances.pendingMinor)} detail="Waiting for settlement" icon={ClockIcon} />
+        <StatCard label="On its way" value={formatMoney(balances.onTheWayMinor)} detail="Requested payouts" icon={SendIcon} />
+        <StatCard label="Paid out" value={formatMoney(balances.paidOutMinor)} detail="Sent to your bank" icon={LandmarkIcon} />
       </dl>
 
-      <section aria-labelledby="request" className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6">
-        <h2 id="request" className="text-xl font-semibold">
+      <section aria-labelledby="request" className="flex flex-col gap-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/10 sm:p-6">
+        <h2 id="request" className="text-lg font-semibold">
           Request a payout
         </h2>
         {blocker ? (
@@ -143,25 +144,23 @@ async function Wallet({ searchParams }: Pick<PageProps<"/organizer/wallet">, "se
         )}
       </section>
 
-      <section aria-labelledby="payouts" className="flex flex-col gap-4">
-        <h2 id="payouts" className="text-xl font-semibold">
+      <section aria-labelledby="payouts" className="flex flex-col gap-3">
+        <h2 id="payouts" className="text-lg font-semibold">
           Payouts
         </h2>
         {payouts.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No payouts yet.</p>
+          <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">No payouts yet.</p>
         ) : (
-          <ul className="flex flex-col divide-y rounded-xl border">
+          <ul className="flex flex-col divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
             {payouts.map((payout) => (
-              <li key={payout.id} className="flex flex-wrap items-start justify-between gap-3 p-4 text-sm">
-                <div className="flex flex-col gap-0.5">
-                  <span className="font-medium tabular-nums">{formatMoney(payout.amountMinor)}</span>
+              <li key={payout.id} className="flex flex-wrap items-start justify-between gap-3 p-4 text-sm sm:px-5">
+                <div className="flex min-w-0 flex-col items-start gap-1.5">
+                  <span className="text-base font-bold tabular-nums">{formatMoney(payout.amountMinor)}</span>
                   <span className="text-muted-foreground">
                     {payout.reference} · {payout.bankName} ····{payout.last4} · {when(payout.createdAt)}
                   </span>
-                  <span className={cn(["failed", "rejected"].includes(payout.status) && "text-destructive")}>
-                    {PAYOUT_STATUS[payout.status]}
-                    {payout.failureReason && `: ${payout.failureReason}`}
-                  </span>
+                  <StatusPill tone={PAYOUT_STATUS[payout.status].tone}>{PAYOUT_STATUS[payout.status].label}</StatusPill>
+                  {payout.failureReason && <span className="text-muted-foreground">{payout.failureReason}</span>}
                 </div>
                 {payout.status === "requested" && (
                   <ActionButton
@@ -179,27 +178,27 @@ async function Wallet({ searchParams }: Pick<PageProps<"/organizer/wallet">, "se
         )}
       </section>
 
-      <section aria-labelledby="history" className="flex flex-col gap-4">
-        <h2 id="history" className="text-xl font-semibold">
+      <section aria-labelledby="history" className="flex flex-col gap-3">
+        <h2 id="history" className="text-lg font-semibold">
           History
         </h2>
         {shown.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">Sales and payouts will show here.</p>
+          <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">Sales and payouts will show here.</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border">
+          <div className="overflow-x-auto rounded-2xl bg-card ring-1 ring-foreground/10">
             <table className="w-full text-left text-sm">
               <thead className="bg-muted">
                 <tr>
-                  <th scope="col" className="px-4 py-2 font-medium">
+                  <th scope="col" className="px-4 py-3 font-medium">
                     When
                   </th>
-                  <th scope="col" className="px-4 py-2 font-medium">
+                  <th scope="col" className="px-4 py-3 font-medium">
                     What
                   </th>
-                  <th scope="col" className="px-4 py-2 font-medium">
+                  <th scope="col" className="px-4 py-3 font-medium">
                     Balance
                   </th>
-                  <th scope="col" className="px-4 py-2 text-right font-medium">
+                  <th scope="col" className="px-4 py-3 text-right font-medium">
                     Amount
                   </th>
                 </tr>
@@ -207,10 +206,10 @@ async function Wallet({ searchParams }: Pick<PageProps<"/organizer/wallet">, "se
               <tbody>
                 {shown.map((entry) => (
                   <tr key={entry.id} className="border-t">
-                    <td className="px-4 py-2 whitespace-nowrap text-muted-foreground">{when(entry.createdAt)}</td>
-                    <td className="px-4 py-2">{describe(entry)}</td>
-                    <td className="px-4 py-2">{BUCKET[entry.bucket]}</td>
-                    <td className="px-4 py-2 text-right whitespace-nowrap tabular-nums">
+                    <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{when(entry.createdAt)}</td>
+                    <td className="px-4 py-3">{describe(entry)}</td>
+                    <td className="px-4 py-3">{BUCKET[entry.bucket]}</td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
                       {entry.amountMinor > 0 ? "+" : "−"}
                       {formatMoney(Math.abs(entry.amountMinor))}
                     </td>
@@ -237,16 +236,6 @@ async function Wallet({ searchParams }: Pick<PageProps<"/organizer/wallet">, "se
           </nav>
         )}
       </section>
-    </div>
-  );
-}
-
-function Balance({ label, value, note, strong = false }: { label: string; value: number; note: string; strong?: boolean }) {
-  return (
-    <div className={cn("rounded-xl border p-4", strong && "border-primary/40 bg-primary/5")}>
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-2xl font-semibold">{formatMoney(value)}</dd>
-      <dd className="mt-0.5 text-xs text-muted-foreground">{note}</dd>
     </div>
   );
 }

@@ -31,10 +31,7 @@ async function NewTier({ params }: Pick<PageProps<"/organizer/events/[eventId]/t
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <div>
-        <h2 className="text-2xl font-bold">Add ticket types</h2>
-        <p className="mt-1 text-muted-foreground">{event.title}</p>
-      </div>
+      <h2 className="text-xl font-bold">Add ticket types</h2>
       <TierForm eventId={event.id} defaultValues={NEW_TIER_DEFAULTS} timezoneLabel={zone} />
     </div>
   );

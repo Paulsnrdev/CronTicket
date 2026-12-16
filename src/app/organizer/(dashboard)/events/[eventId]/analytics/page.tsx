@@ -1,3 +1,4 @@
+import { WalletIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -5,9 +6,9 @@ import { Suspense } from "react";
 import { z } from "zod";
 
 import { PageSkeleton } from "@/components/shared/skeletons";
+import { StatCard } from "@/components/shared/stat-card";
 import { getDb } from "@/db";
 import { ColumnChart } from "@/features/analytics/components/column-chart";
-import { Stat } from "@/features/analytics/components/stat";
 import { TableView } from "@/features/analytics/components/table-view";
 import { dailySales, eventSales, salesByTier } from "@/features/analytics/queries";
 import { conversionRate, daysBetween, RANGE_LABEL, RANGES, rangeStart } from "@/features/analytics/series";
@@ -88,54 +89,55 @@ async function Analytics({ params, searchParams }: Props) {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
-        <h2 className="text-2xl font-bold">Analytics</h2>
+        <h2 className="text-xl font-bold">Analytics</h2>
         <p className="text-sm text-muted-foreground">Paid orders only. Complimentary tickets are counted separately and carry no money.</p>
       </div>
 
-      <section aria-labelledby="earnings" className="flex flex-col gap-1">
-        <h2 id="earnings" className="text-sm text-muted-foreground">
+      <section aria-labelledby="earnings" className="flex flex-col gap-1 rounded-2xl bg-card p-5 ring-1 ring-foreground/10 sm:p-6">
+        <h3 id="earnings" className="flex items-center gap-2 text-sm text-muted-foreground">
+          <WalletIcon className="size-4 text-primary" aria-hidden />
           Your earnings
-        </h2>
-        <p className="text-5xl font-semibold">{formatMoney(sales.netMinor)}</p>
+        </h3>
+        <p className="text-4xl font-bold tabular-nums sm:text-5xl">{formatMoney(sales.netMinor)}</p>
         <p className="text-sm text-muted-foreground">
           Ticket sales after discounts{absorbed ? ", less the CronTicket commission you cover" : ""}. Paid out from your wallet.
         </p>
       </section>
 
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Gross ticket sales" value={formatMoney(sales.grossMinor)} note={sales.discountMinor > 0 ? `After ${formatMoney(sales.discountMinor)} in discounts` : "After discounts"} />
-        <Stat label="CronTicket commission" value={formatMoney(sales.commissionMinor)} note={absorbed ? "Covered by you" : "Paid by buyers"} />
-        <Stat label="Processing fees" value={formatMoney(sales.processingMinor)} note="Paid by buyers, to Paystack" />
-        <Stat label="Orders" value={count(sales.orders)} />
-        <Stat label="Tickets sold" value={count(sold)} note={complimentary > 0 ? `Plus ${count(complimentary)} complimentary` : undefined} />
-        <Stat label="Tickets left" value={count(left)} />
-        <Stat label="Page views" value={views === null ? "—" : count(views)} note={views === null ? "Unavailable right now" : "One per visitor per day"} />
-        <Stat label="Conversion" value={conversion === null ? "—" : `${conversion}%`} note="Orders per page view" />
+        <StatCard label="Gross ticket sales" value={formatMoney(sales.grossMinor)} detail={sales.discountMinor > 0 ? `After ${formatMoney(sales.discountMinor)} in discounts` : "After discounts"} />
+        <StatCard label="CronTicket commission" value={formatMoney(sales.commissionMinor)} detail={absorbed ? "Covered by you" : "Paid by buyers"} />
+        <StatCard label="Processing fees" value={formatMoney(sales.processingMinor)} detail="Paid by buyers, to Paystack" />
+        <StatCard label="Orders" value={count(sales.orders)} />
+        <StatCard label="Tickets sold" value={count(sold)} detail={complimentary > 0 ? `Plus ${count(complimentary)} complimentary` : undefined} />
+        <StatCard label="Tickets left" value={count(left)} />
+        <StatCard label="Page views" value={views === null ? "—" : count(views)} detail={views === null ? "Unavailable right now" : "One per visitor per day"} />
+        <StatCard label="Conversion" value={conversion === null ? "—" : `${conversion}%`} detail="Orders per page view" />
       </dl>
 
       <section aria-labelledby="over-time" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="over-time" className="text-xl font-semibold">
+            <h3 id="over-time" className="text-lg font-semibold">
               Sales over time
-            </h2>
+            </h3>
             <p className="text-sm text-muted-foreground">Gross ticket sales per day, on the event&apos;s clock.</p>
           </div>
-          <nav aria-label="Date range" className="flex gap-1 rounded-lg border p-1 text-sm">
+          <nav aria-label="Date range" className="flex gap-1 rounded-full bg-card p-1 text-sm ring-1 ring-foreground/10">
             {RANGES.map((option) => (
               <Link
                 key={option}
                 href={option === "30" ? "?" : `?range=${option}`}
                 aria-current={option === range ? "page" : undefined}
                 scroll={false}
-                className={cn("rounded-md px-3 py-1", option === range ? "bg-muted font-medium" : "text-muted-foreground hover:text-foreground")}
+                className={cn("rounded-full px-3 py-1", option === range ? "bg-foreground font-medium text-background" : "text-muted-foreground hover:text-foreground")}
               >
                 {RANGE_LABEL[option]}
               </Link>
             ))}
           </nav>
         </div>
-        <div className="rounded-xl border p-4 pt-12 sm:p-6 sm:pt-12">
+        <div className="rounded-2xl bg-card p-4 pt-12 ring-1 ring-foreground/10 sm:p-6 sm:pt-12">
           {sales.orders === 0 ? (
             <p className="py-12 text-center text-sm text-muted-foreground">No sales yet. They&apos;ll show here day by day.</p>
           ) : (
@@ -171,15 +173,15 @@ async function Analytics({ params, searchParams }: Props) {
 
       <section aria-labelledby="by-type" className="flex flex-col gap-4">
         <div>
-          <h2 id="by-type" className="text-xl font-semibold">
+          <h3 id="by-type" className="text-lg font-semibold">
             Sales by ticket type
-          </h2>
+          </h3>
           <p className="text-sm text-muted-foreground">Before order discounts.</p>
         </div>
         {tiers.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No ticket types yet.</p>
+          <p className="rounded-2xl border border-dashed p-6 text-sm text-muted-foreground">No ticket types yet.</p>
         ) : (
-          <ul className="flex flex-col gap-4 rounded-xl border p-4 sm:p-6">
+          <ul className="flex flex-col gap-4 rounded-2xl bg-card p-4 ring-1 ring-foreground/10 sm:p-6">
             {tiers.map((tier) => (
               <li key={tier.tierId} className="grid gap-1 sm:grid-cols-[12rem_1fr] sm:items-center sm:gap-4">
                 <div className="text-sm">
