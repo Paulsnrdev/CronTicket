@@ -1,6 +1,5 @@
-import { ArrowLeftIcon, EyeIcon } from "lucide-react";
+import { EyeIcon } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
@@ -33,11 +32,7 @@ async function Preview({ params }: Pick<PageProps<"/organizer/events/[eventId]/p
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href={`/organizer/events/${event.id}`} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeftIcon className="size-4" aria-hidden />
-        Back to {event.title}
-      </Link>
-      <p role="note" className="flex items-start gap-2 rounded-xl border border-primary/40 bg-primary/5 p-4 text-sm">
+      <p role="note" className="flex items-start gap-2 rounded-2xl bg-card p-4 text-sm ring-1 ring-foreground/10">
         <EyeIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
         <span>
           <span className="font-semibold">Preview.</span> This is how buyers will see your event page.{" "}

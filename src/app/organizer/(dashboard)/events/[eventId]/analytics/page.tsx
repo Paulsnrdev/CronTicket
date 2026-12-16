@@ -1,4 +1,3 @@
-import { ArrowLeftIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -89,11 +88,7 @@ async function Analytics({ params, searchParams }: Props) {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
-        <Link href={`/organizer/events/${event.id}`} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeftIcon className="size-4" aria-hidden />
-          {event.title}
-        </Link>
-        <h1 className="text-3xl font-bold">Analytics</h1>
+        <h2 className="text-2xl font-bold">Analytics</h2>
         <p className="text-sm text-muted-foreground">Paid orders only. Complimentary tickets are counted separately and carry no money.</p>
       </div>
 

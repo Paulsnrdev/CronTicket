@@ -1,6 +1,4 @@
-import { ArrowLeftIcon } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
@@ -43,11 +41,7 @@ async function Scanners({ params }: Pick<PageProps<"/organizer/events/[eventId]/
   return (
     <div className="flex max-w-3xl flex-col gap-8">
       <div className="flex flex-col gap-2">
-        <Link href={`/organizer/events/${event.id}`} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeftIcon className="size-4" aria-hidden />
-          {event.title}
-        </Link>
-        <h1 className="text-3xl font-bold">Scanners</h1>
+        <h2 className="text-2xl font-bold">Scanners</h2>
         <p className="text-sm text-muted-foreground">
           Your door team. Scanners can check tickets in for this event only; they can&apos;t see sales, attendee lists or payouts. You
           can always scan your own events.

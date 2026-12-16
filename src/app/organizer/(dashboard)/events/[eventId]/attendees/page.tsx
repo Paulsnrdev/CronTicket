@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, DownloadIcon, GiftIcon } from "lucide-react";
+import { DownloadIcon, GiftIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -62,12 +62,8 @@ async function Attendees({ params, searchParams }: Props) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href={`/organizer/events/${event.id}`} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeftIcon className="size-4" aria-hidden />
-        {event.title}
-      </Link>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold">Attendees</h1>
+        <h2 className="text-2xl font-bold">Attendees</h2>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline">
             <a href={`/api/v1/organizer/events/${event.id}/attendees.csv${query({ ...filters, page: 1 })}`} download>

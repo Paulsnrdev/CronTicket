@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, PencilIcon, PlusIcon } from "lucide-react";
+import { PencilIcon, PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -40,12 +40,8 @@ async function Tiers({ params }: Pick<PageProps<"/organizer/events/[eventId]/tic
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <Link href={`/organizer/events/${event.id}`} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeftIcon className="size-4" aria-hidden />
-        {event.title}
-      </Link>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold">Tickets</h1>
+        <h2 className="text-2xl font-bold">Tickets</h2>
         {editable && (
           <Button asChild>
             <Link href={`/organizer/events/${event.id}/tickets/new`}>

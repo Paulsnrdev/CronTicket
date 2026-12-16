@@ -1,6 +1,4 @@
-import { ArrowLeftIcon } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
@@ -46,11 +44,7 @@ async function EditEvent({ params, searchParams }: Pick<PageProps<"/organizer/ev
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <Link href={`/organizer/events/${event.id}`} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeftIcon className="size-4" aria-hidden />
-        {event.title}
-      </Link>
-      <h1 className="text-3xl font-bold">Edit details</h1>
+      <h2 className="text-2xl font-bold">Edit details</h2>
       {editable && (
         <section aria-labelledby="banner" className="flex flex-col gap-3">
           <h2 id="banner" className="text-xl font-semibold">
