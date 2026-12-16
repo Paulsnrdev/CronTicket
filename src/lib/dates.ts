@@ -25,6 +25,10 @@ export const formatLongDate = (date: Date, timeZone: string) =>
 export const formatDate = (date: Date, timeZone: string) =>
   formatter(timeZone, { day: "numeric", month: "short", year: "numeric" }).format(date);
 
+// "Mar" and "14", for a calendar-leaf date.
+export const formatMonth = (date: Date, timeZone: string) => formatter(timeZone, { month: "short" }).format(date);
+export const formatDay = (date: Date, timeZone: string) => formatter(timeZone, { day: "numeric" }).format(date);
+
 // "7:00 pm"
 export const formatTime = (date: Date, timeZone: string) =>
   formatter(timeZone, { hour: "numeric", minute: "2-digit" }).format(date);

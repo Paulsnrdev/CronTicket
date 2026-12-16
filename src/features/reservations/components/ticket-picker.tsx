@@ -68,39 +68,57 @@ export function TicketPicker({
   return (
     <form action={formAction} className="mt-4 flex flex-col gap-5">
       <input type="hidden" name="eventId" value={eventId} />
-      <ul className="flex flex-col divide-y">
-        {tiers.map((tier) => (
-          <li key={tier.id} className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
-            <div className="flex min-w-0 flex-col gap-1">
-              <span className="font-semibold">{tier.name}</span>
-              <span className="font-semibold">{tier.priceMinor === 0 ? "Free" : formatMoney(tier.priceMinor, currency)}</span>
-              {tier.description && <p className="text-sm text-muted-foreground">{tier.description}</p>}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                <span className={cn(STATUS_STYLES[tier.status])}>{tier.statusLabel}</span>
-                {tier.ticketsPerUnit > 1 && (
-                  <span className="flex items-center gap-1 text-muted-foreground">
-                    <UsersIcon className="size-3" aria-hidden />
-                    Admits {tier.ticketsPerUnit}
+      <ul className="flex flex-col gap-3">
+        {tiers.map((tier) => {
+          const chosen = (selected[tier.id] ?? 0) > 0;
+          const buyable = state !== "closed" && tier.choices.length > 0;
+          return (
+            <li
+              key={tier.id}
+              className={cn(
+                "flex flex-col gap-3 rounded-xl p-4 ring-1 transition-shadow",
+                chosen ? "ring-2 ring-primary" : "ring-foreground/10",
+              )}
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex min-w-0 flex-col gap-1">
+                  <span className={cn("font-semibold", !buyable && state !== "closed" && "text-muted-foreground")}>
+                    {tier.name}
                   </span>
-                )}
-                {tier.presale && (
-                  <span className="flex items-center gap-1 text-muted-foreground">
-                    <LockIcon className="size-3" aria-hidden />
-                    Presale code needed
-                  </span>
+                  {tier.description && <p className="text-sm text-muted-foreground">{tier.description}</p>}
+                </div>
+                <span className="shrink-0 text-lg font-bold">
+                  {tier.priceMinor === 0 ? "Free" : formatMoney(tier.priceMinor, currency)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                  <span className={cn(STATUS_STYLES[tier.status])}>{tier.statusLabel}</span>
+                  {tier.ticketsPerUnit > 1 && (
+                    <span className="flex items-center gap-1 text-muted-foreground">
+                      <UsersIcon className="size-3" aria-hidden />
+                      Admits {tier.ticketsPerUnit}
+                    </span>
+                  )}
+                  {tier.presale && (
+                    <span className="flex items-center gap-1 text-muted-foreground">
+                      <LockIcon className="size-3" aria-hidden />
+                      Presale code needed
+                    </span>
+                  )}
+                </div>
+                {buyable && (
+                  <QuantityStepper
+                    tier={tier}
+                    value={selected[tier.id] ?? 0}
+                    disabled={state === "loading" || pending}
+                    onChange={(quantity) => setSelected((current) => ({ ...current, [tier.id]: quantity }))}
+                  />
                 )}
               </div>
-            </div>
-            {state !== "closed" && tier.choices.length > 0 && (
-              <QuantityStepper
-                tier={tier}
-                value={selected[tier.id] ?? 0}
-                disabled={state === "loading" || pending}
-                onChange={(quantity) => setSelected((current) => ({ ...current, [tier.id]: quantity }))}
-              />
-            )}
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
 
       {state !== "closed" && (

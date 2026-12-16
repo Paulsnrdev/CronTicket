@@ -44,7 +44,7 @@ export function TicketPanel({ event, preview = false, action }: { event: PublicE
   const closed = preview || event.badges.includes("cancelled") || event.badges.includes("ended");
 
   return (
-    <section id="tickets" aria-labelledby="tickets-heading" className="scroll-mt-20 rounded-xl bg-card p-5 ring-1 ring-foreground/10">
+    <section id="tickets" aria-labelledby="tickets-heading" className="scroll-mt-20 rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
       <h2 id="tickets-heading" className="text-xl font-bold">
         Tickets
       </h2>

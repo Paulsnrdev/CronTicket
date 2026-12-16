@@ -11,7 +11,7 @@ import { EventView } from "@/features/discovery/components/event-view";
 import { ViewBeacon } from "@/features/discovery/components/view-beacon";
 import type { PublicEvent } from "@/features/discovery/data";
 import { getEvent, getRelatedEvents } from "@/features/discovery/queries";
-import { formatLongDate } from "@/lib/dates";
+import { formatLongDate, formatShortDate, formatTime } from "@/lib/dates";
 import { env } from "@/lib/env";
 
 export async function generateMetadata({ params }: PageProps<"/events/[slug]">): Promise<Metadata> {
@@ -74,9 +74,14 @@ async function EventDetails({ params }: Pick<PageProps<"/events/[slug]">, "param
       {upcoming && event.tiers.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/95 px-4 py-3 backdrop-blur lg:hidden">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-            <span className="font-semibold">{price}</span>
+            <div className="flex min-w-0 flex-col">
+              <span className="font-semibold">{price ?? "Tickets"}</span>
+              <span className="truncate text-sm text-muted-foreground">
+                {formatShortDate(event.startsAt, event.timezone)} · {formatTime(event.startsAt, event.timezone)}
+              </span>
+            </div>
             <Button asChild size="lg" className="h-11 px-6">
-              <a href="#tickets">See tickets</a>
+              <a href="#tickets">Get tickets</a>
             </Button>
           </div>
         </div>
@@ -93,15 +98,15 @@ async function RelatedEvents({ event }: { event: PublicEvent }) {
 function EventSkeleton() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6" aria-busy="true" aria-label="Loading event">
-      <Skeleton className="aspect-video w-full rounded-2xl sm:aspect-21/9" />
-      <div className="mt-8 grid gap-10 lg:grid-cols-3">
+      <div className="grid gap-10 lg:grid-cols-3">
         <div className="flex flex-col gap-4 lg:col-span-2">
-          <Skeleton className="h-6 w-32" />
+          <Skeleton className="aspect-video w-full rounded-2xl" />
+          <Skeleton className="mt-6 h-5 w-40" />
           <Skeleton className="h-12 w-4/5" />
           <Skeleton className="h-6 w-full" />
           <Skeleton className="h-6 w-2/3" />
         </div>
-        <Skeleton className="h-72" />
+        <Skeleton className="h-96 rounded-2xl" />
       </div>
     </div>
   );
