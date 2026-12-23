@@ -294,29 +294,30 @@ const PITCH = [
 
 function OrganizerPitch() {
   return (
+    // Scoped .dark keeps this panel black with white text and bright orange icons in both themes.
     <section
       data-reveal="clip"
-      className="grid gap-10 rounded-2xl bg-primary px-6 py-10 text-primary-foreground sm:px-10 sm:py-12 lg:grid-cols-2 lg:items-center"
+      className="dark grid gap-10 rounded-2xl bg-card px-6 py-10 text-card-foreground ring-1 ring-border sm:px-10 sm:py-12 lg:grid-cols-2 lg:items-center"
     >
       <div data-reveal className="flex flex-col items-start gap-4">
         <h2 className="text-3xl font-bold sm:text-4xl">Hosting an event?</h2>
-        <p className="max-w-lg text-lg text-pretty text-primary-foreground/90">
+        <p className="max-w-lg text-lg text-pretty text-muted-foreground">
           Create your event, sell tickets online and run the door, all from CronTicket. Choose whether buyers pay the
           booking fee or you cover it.
         </p>
-        <Button asChild size="lg" variant="secondary" className="mt-2 h-11 px-6">
+        <Button asChild size="lg" className="mt-2 h-11 px-6">
           <Link href="/organizer/onboarding">Start selling tickets</Link>
         </Button>
       </div>
-      <ul className="flex flex-col gap-5">
+      <ul className="flex flex-col gap-6">
         {PITCH.map(({ icon: Icon, title, text }) => (
           <li key={title} data-reveal className="flex gap-4">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
               <Icon className="size-5" aria-hidden />
             </span>
             <span>
-              <span className="block font-semibold">{title}</span>
-              <span className="text-primary-foreground/85">{text}</span>
+              <span className="block font-semibold text-card-foreground">{title}</span>
+              <span className="text-sm text-muted-foreground">{text}</span>
             </span>
           </li>
         ))}
