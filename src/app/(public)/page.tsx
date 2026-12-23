@@ -37,7 +37,7 @@ const HERO_WORDS = ["experience", "concert", "owambe", "conference", "festival",
 export default function HomePage() {
   return (
     <>
-      <section className="border-b">
+      <section className="relative z-30 border-b">
         <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.15fr_1fr] lg:items-center lg:gap-12 lg:py-20">
           <div>
             <p className="motion-rise text-sm font-semibold tracking-wide text-primary uppercase">Discover. Book. Attend.</p>
@@ -82,7 +82,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-4 py-10 sm:px-6 sm:py-12">
+      <div className="relative z-0 mx-auto flex w-full max-w-6xl flex-col gap-16 px-4 py-10 sm:px-6 sm:py-12">
         <Suspense fallback={<CategoriesSkeleton />}>
           <Categories />
         </Suspense>
@@ -294,10 +294,9 @@ const PITCH = [
 
 function OrganizerPitch() {
   return (
-    // Scoped .dark keeps this panel black with white text and bright orange icons in both themes.
     <section
       data-reveal="clip"
-      className="dark grid gap-10 rounded-2xl bg-card px-6 py-10 text-card-foreground ring-1 ring-border sm:px-10 sm:py-12 lg:grid-cols-2 lg:items-center"
+      className="grid gap-10 rounded-2xl bg-card px-6 py-10 text-card-foreground ring-1 ring-foreground/10 sm:px-10 sm:py-12 lg:grid-cols-2 lg:items-center"
     >
       <div data-reveal className="flex flex-col items-start gap-4">
         <h2 className="text-3xl font-bold sm:text-4xl">Hosting an event?</h2>
@@ -312,7 +311,7 @@ function OrganizerPitch() {
       <ul className="flex flex-col gap-6">
         {PITCH.map(({ icon: Icon, title, text }) => (
           <li key={title} data-reveal className="flex gap-4">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary dark:bg-primary/15">
               <Icon className="size-5" aria-hidden />
             </span>
             <span>

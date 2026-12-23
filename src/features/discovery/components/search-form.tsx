@@ -3,7 +3,7 @@ import Form from "next/form";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { POPULAR_CITIES } from "@/lib/nigeria";
+import { NIGERIAN_CITIES } from "@/lib/nigeria";
 
 import { CityInput } from "./city-input";
 
@@ -43,7 +43,7 @@ export function SearchForm({ defaults = {}, keep = {}, idPrefix = "hero" }: Sear
           className="h-11 border-0 pl-9 shadow-none"
         />
       </div>
-      <CityInput key={defaults.city ?? ""} id={id("city")} defaultValue={defaults.city} cities={POPULAR_CITIES} />
+      <CityInput key={defaults.city ?? ""} id={id("city")} defaultValue={defaults.city} cities={NIGERIAN_CITIES} />
       <Button type="submit" size="lg" className="h-11 px-6">
         Find events
       </Button>

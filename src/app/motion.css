@@ -250,7 +250,6 @@ html[data-motion] [data-reveal="card"]:not([data-revealed]) .card-body {
 
 @keyframes header-lift {
   from {
-    border-bottom-color: transparent;
     box-shadow: none;
   }
   to {
