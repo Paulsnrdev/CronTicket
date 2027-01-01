@@ -157,10 +157,14 @@ function PricingCards({ commissionPercent, commissionFlat }: { commissionPercent
           </p>
         </div>
         <Button asChild variant="outline" size="lg" className="w-full rounded-full">
-          <Link href="/contact">
-            Contact Us
+          <a
+            href="https://wa.me/2347069094959?text=Hi%20CronTicket%2C%20I%27d%20like%20a%20custom%20quote%20for%20my%20event."
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Chat on WhatsApp
             <ArrowRightIcon aria-hidden />
-          </Link>
+          </a>
         </Button>
       </div>
     </section>
