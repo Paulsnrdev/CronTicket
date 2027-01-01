@@ -3,7 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { auditLogs, events } from "@/db/schema";
 import { decideEvent, listAdminEvents, setFeatured } from "@/features/admin/events";
-import { submitEventForReview } from "@/features/events/service";
 import type { EmailMessage } from "@/lib/email/templates";
 import { AppError } from "@/lib/errors";
 
@@ -28,7 +27,7 @@ const mailbox = () => {
 async function submitted() {
   const { event, organizer } = await createEvent(db);
   await createTier(db, event.id);
-  await submitEventForReview(db, organizer.userId, organizer.id, event.id, now);
+  await db.update(events).set({ status: "pending_review" }).where(eq(events.id, event.id));
   return { event, organizer };
 }
 
@@ -65,7 +64,7 @@ describe("reviewing an event", () => {
     expect(mail.sent[0].subject).toBe(`${event.title} needs changes`);
     expect(mail.sent[0].text).toContain(reason);
 
-    await submitEventForReview(db, organizer.userId, organizer.id, event.id, now);
+    await db.update(events).set({ status: "pending_review" }).where(eq(events.id, event.id));
     await decideEvent(db, mail.deps, adminId, event.id, { action: "approve" }, now);
     expect(await row(event.id)).toMatchObject({ status: "published", reviewNote: null });
   });

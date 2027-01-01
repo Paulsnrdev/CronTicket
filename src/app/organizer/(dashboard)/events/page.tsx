@@ -64,7 +64,7 @@ async function Events({ searchParams }: Pick<PageProps<"/organizer/events">, "se
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-12 text-center">
           <p className="font-medium">No events yet</p>
           <p className="max-w-sm text-sm text-muted-foreground">
-            Create your first event. It stays a private draft until you add tickets and submit it for review.
+            Create your first event. It stays a private draft until you add tickets and publish it.
           </p>
         </div>
       ) : (

@@ -24,6 +24,7 @@ const COLUMNS = [
     links: [
       { label: "Sell tickets on CronTicket", href: "/organizer/onboarding" },
       { label: "Organizer dashboard", href: "/organizer" },
+      { label: "Pricing policy", href: "/pricing" },
     ],
   },
   {
@@ -38,6 +39,7 @@ const COLUMNS = [
 ];
 
 const LEGAL = [
+  { label: "Pricing policy", href: "/pricing" },
   { label: "Terms of use", href: "/terms" },
   { label: "Privacy policy", href: "/privacy" },
   { label: "Refund policy", href: "/refund-policy" },

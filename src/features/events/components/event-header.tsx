@@ -9,6 +9,7 @@ import { formatEventRange } from "@/lib/dates";
 
 import { submitEventForReviewAction, withdrawEventFromReviewAction } from "../actions";
 import type { EVENT_STATUS } from "../status";
+import { DeleteDraftButton } from "./delete-draft-button";
 import { EventStatusBadge } from "./status-badge";
 
 type HeaderEvent = {
@@ -71,13 +72,16 @@ export function EventHeader({ event }: { event: HeaderEvent }) {
             </Button>
           )}
           {canSubmit && (
-            <ActionButton
-              action={submitEventForReviewAction.bind(null, event.id)}
-              label="Submit for review"
-              pendingLabel="Submitting…"
-              success="Submitted. We'll email you once it's reviewed."
-              size="sm"
-            />
+            <>
+              <ActionButton
+                action={submitEventForReviewAction.bind(null, event.id)}
+                label="Publish event"
+                pendingLabel="Publishing…"
+                success="Your event is live!"
+                size="sm"
+              />
+              <DeleteDraftButton eventId={event.id} />
+            </>
           )}
           {event.status === "pending_review" && (
             <ActionButton

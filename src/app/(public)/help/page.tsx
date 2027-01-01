@@ -104,7 +104,7 @@ export default function HelpPage() {
         <Question question="How do I start?">
           <p>
             Create an account, confirm your email, then choose <Link href="/organizer/onboarding">Become an organizer</Link>.
-            Set up your event and ticket types, then submit it: we review every event before it goes on sale.
+            Set up your event and ticket types, then publish it to start selling right away.
           </p>
         </Question>
         <Question question="What does it cost?">

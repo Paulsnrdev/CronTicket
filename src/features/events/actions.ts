@@ -10,7 +10,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { fail, ok, toResult, type Result } from "@/lib/result";
 
 import { eventDetailsSchema } from "./schemas";
-import { copyEventWeekly, createEventDraft, submitEventForReview, updateEventDetails, withdrawEventFromReview } from "./service";
+import { copyEventWeekly, createEventDraft, deleteEventDraft, submitEventForReview, updateEventDetails, withdrawEventFromReview } from "./service";
 
 function parseDetails(raw: unknown) {
   const parsed = eventDetailsSchema.safeParse(raw);
@@ -63,7 +63,24 @@ export async function submitEventForReviewAction(eventId: string): Promise<Resul
   if (!id.success) return fail("NOT_FOUND", "Event not found.");
 
   try {
-    await submitEventForReview(getDb(), organizer.user.id, organizer.organizerId, id.data, new Date());
+    const { slug } = await submitEventForReview(getDb(), organizer.user.id, organizer.organizerId, id.data, new Date());
+    updateTag(EVENTS_TAG);
+    updateTag(eventTag(slug));
+  } catch (error) {
+    return toResult(error);
+  }
+  refresh();
+  return ok(null);
+}
+
+export async function deleteEventDraftAction(eventId: unknown): Promise<Result<null>> {
+  const organizer = await currentOrganizer();
+  if ("ok" in organizer) return organizer;
+  const id = z.uuid().safeParse(eventId);
+  if (!id.success) return fail("NOT_FOUND", "Event not found.");
+
+  try {
+    await deleteEventDraft(getDb(), organizer.organizerId, id.data);
   } catch (error) {
     return toResult(error);
   }

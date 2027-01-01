@@ -10,6 +10,7 @@ import { eventDetailsSchema, type EventDetailsInput } from "@/features/events/sc
 import {
   copyEventWeekly,
   createEventDraft,
+  deleteEventDraft,
   submitEventForReview,
   updateEventDetails,
   withdrawEventFromReview,
@@ -176,8 +177,8 @@ const auditActions = async (eventId: string) =>
     (row) => row.action,
   );
 
-describe("submitting for review", () => {
-  it("needs a ticket type buyers can see, then waits for an admin; withdrawing makes it a draft again", async () => {
+describe("publishing and deleting drafts", () => {
+  it("needs a ticket type buyers can see, then publishes directly without review", async () => {
     const hidden = await eventWithTier("hidden");
     expect(await errorCode(submitEventForReview(db, hidden.organizer.userId, hidden.organizer.id, hidden.id, now))).toBe("CONFLICT");
 
@@ -186,19 +187,34 @@ describe("submitting for review", () => {
     expect(await errorCode(submitEventForReview(db, other.userId, other.id, id, now))).toBe("NOT_FOUND");
 
     await submitEventForReview(db, organizer.userId, organizer.id, id, now);
-    expect((await getOrganizerEvent(db, organizer.id, id))?.status).toBe("pending_review");
+    expect(await getOrganizerEvent(db, organizer.id, id)).toMatchObject({ status: "published", publishedAt: now });
     expect(await errorCode(submitEventForReview(db, organizer.userId, organizer.id, id, now))).toBe("CONFLICT");
+    expect(await auditActions(id)).toEqual(["event.published"]);
 
+    // Legacy pending_review events can still be withdrawn back to draft.
+    await db.update(events).set({ status: "pending_review" }).where(eq(events.id, id));
     await withdrawEventFromReview(db, organizer.userId, organizer.id, id);
     expect((await getOrganizerEvent(db, organizer.id, id))?.status).toBe("draft");
     expect(await errorCode(withdrawEventFromReview(db, organizer.userId, organizer.id, id))).toBe("CONFLICT");
-    expect(await auditActions(id)).toEqual(["event.submitted", "event.withdrawn"]);
   });
 
   it("refuses an event whose date has passed", async () => {
     const { organizer, id } = await eventWithTier();
     const later = new Date("2027-02-21T00:00:00Z");
     expect(await errorCode(submitEventForReview(db, organizer.userId, organizer.id, id, later))).toBe("CONFLICT");
+  });
+
+  it("deletes only the organizer's own draft or rejected events", async () => {
+    const { organizer, id } = await eventWithTier();
+    const other = await createOrganizer(db);
+    expect(await errorCode(deleteEventDraft(db, other.id, id))).toBe("NOT_FOUND");
+
+    await deleteEventDraft(db, organizer.id, id);
+    expect(await getOrganizerEvent(db, organizer.id, id)).toBeNull();
+
+    const live = await eventWithTier();
+    await submitEventForReview(db, live.organizer.userId, live.organizer.id, live.id, now);
+    expect(await errorCode(deleteEventDraft(db, live.organizer.id, live.id))).toBe("CONFLICT");
   });
 });
 

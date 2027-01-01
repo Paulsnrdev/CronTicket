@@ -21,6 +21,7 @@ const DISCOVER = [
   { href: eventsHref({ when: "weekend" }), label: "This weekend" },
   { href: eventsHref({ price: "free" }), label: "Free events" },
   { href: eventsHref({ format: "online" }), label: "Online events" },
+  { href: "/pricing", label: "Pricing policy" },
 ];
 
 const CITIES = POPULAR_CITIES.slice(0, 8).map((city) => ({ href: eventsHref({ city }), label: city }));
@@ -108,6 +109,9 @@ export function SiteHeader() {
           <nav aria-label="Discover" className="hidden items-center gap-6 sm:flex">
             <NavLink href="/events" section="/events">
               Explore events
+            </NavLink>
+            <NavLink href="/pricing" section="/pricing">
+              Pricing
             </NavLink>
             <span className="hidden lg:contents">
               <Suspense fallback={<span className={navLinkClass}>Categories</span>}>

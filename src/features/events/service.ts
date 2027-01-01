@@ -142,31 +142,61 @@ export async function updateEventDetails(
   return { slug: event.slug, live };
 }
 
-// Sends a draft (or a rejected event, after changes) to an admin. Approval is Phase 8.
-export async function submitEventForReview(db: Db, actorId: string, organizerId: string, eventId: string, now: Date): Promise<void> {
+// Publishes a draft (or rejected event, after changes) directly so organizers can go live immediately.
+export async function submitEventForReview(
+  db: Db,
+  actorId: string,
+  organizerId: string,
+  eventId: string,
+  now: Date,
+): Promise<{ slug: string }> {
   const [event] = await db
-    .select({ id: events.id, status: events.status, startsAt: events.startsAt })
+    .select({ id: events.id, slug: events.slug, status: events.status, startsAt: events.startsAt })
     .from(events)
     .where(and(eq(events.id, eventId), eq(events.organizerId, organizerId)));
   if (!event) throw new AppError("NOT_FOUND", "Event not found.");
-  if (event.status !== "draft" && event.status !== "rejected") throw new AppError("CONFLICT", "Only drafts and events needing changes can be submitted.");
-  if (event.startsAt <= now) throw new AppError("CONFLICT", "This event's date has passed. Change the date, then submit it.");
+  if (event.status !== "draft" && event.status !== "rejected") throw new AppError("CONFLICT", "Only drafts and events needing changes can be published.");
+  if (event.startsAt <= now) throw new AppError("CONFLICT", "This event's date has passed. Change the date, then publish it.");
   const [visibleTier] = await db
     .select({ id: ticketTiers.id })
     .from(ticketTiers)
     .where(and(eq(ticketTiers.eventId, event.id), ne(ticketTiers.visibility, "hidden")))
     .limit(1);
-  if (!visibleTier) throw new AppError("CONFLICT", "Add at least one ticket type buyers can see before submitting.");
+  if (!visibleTier) throw new AppError("CONFLICT", "Add at least one ticket type buyers can see before publishing.");
 
   await db.transaction(async (tx) => {
     const moved = await tx
       .update(events)
-      .set({ status: "pending_review" })
+      .set({
+        status: "published",
+        reviewNote: null,
+        publishedAt: sql`coalesce(${events.publishedAt}, ${now.toISOString()}::timestamptz)`,
+      })
       .where(and(eq(events.id, event.id), inArray(events.status, ["draft", "rejected"])))
       .returning({ id: events.id });
     if (moved.length === 0) throw new AppError("CONFLICT", "This event changed in the meantime. Reload and try again.");
-    await tx.insert(auditLogs).values({ actorId, action: "event.submitted", targetType: "event", targetId: event.id });
+    await tx.insert(auditLogs).values({ actorId, action: "event.published", targetType: "event", targetId: event.id });
   });
+
+  return { slug: event.slug };
+}
+
+// Deletes an unpublished draft event and its cascade-linked tiers, promo codes, and staff.
+export async function deleteEventDraft(db: Db, organizerId: string, eventId: string): Promise<void> {
+  const [event] = await db
+    .select({ id: events.id, status: events.status })
+    .from(events)
+    .where(and(eq(events.id, eventId), eq(events.organizerId, organizerId)));
+  if (!event) throw new AppError("NOT_FOUND", "Event not found.");
+  if (event.status !== "draft" && event.status !== "rejected") {
+    throw new AppError("CONFLICT", "Only draft events can be deleted.");
+  }
+
+  const deleted = await db
+    .delete(events)
+    .where(and(eq(events.id, eventId), eq(events.organizerId, organizerId), inArray(events.status, ["draft", "rejected"])))
+    .returning({ id: events.id });
+  if (deleted.length === 0) throw new AppError("CONFLICT", "This event changed in the meantime. Reload and try again.");
 }
 
 // Takes an event back out of review so it can be changed.
