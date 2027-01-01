@@ -143,7 +143,7 @@ export function CityInput({ id, name = "city", defaultValue = "", placeholder = 
           className="absolute top-full right-0 left-0 z-50 mt-1.5 max-h-60 overflow-y-auto overscroll-contain rounded-xl bg-popover p-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10"
         >
           {options.length === 0 ? (
-            <li className="px-3 py-2 text-sm text-muted-foreground">No matching city — press Find events to search</li>
+            <li className="px-3 py-2 text-sm text-muted-foreground">No matching city. Press Find events to search</li>
           ) : (
             options.map((city, index) => {
               const isClearOption = city === "";

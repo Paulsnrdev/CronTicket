@@ -1,9 +1,10 @@
+import { ArrowRightIcon, CheckIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { InfoPage, InfoSection } from "@/components/shared/info-page";
+import { Button } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { getFeeSettings } from "@/features/checkout/settings";
 import { MIN_PAYOUT_MINOR } from "@/features/wallet/schemas";
@@ -12,100 +13,174 @@ import { formatMoney } from "@/lib/money";
 
 export const metadata: Metadata = {
   title: "Pricing policy",
-  description: "Transparent fees for organizers and ticket buyers on CronTicket — free for free events, simple pricing for paid tickets.",
+  description: "Simple, transparent pricing for free events, paid ticketed events, and custom event operations on CronTicket.",
   alternates: { canonical: "/pricing" },
 };
 
 export default function PricingPage() {
   return (
-    <InfoPage
-      title="Pricing policy"
-      intro={
-        <p>
-          Free events are completely free on CronTicket — no service fee, no payment processing fee, and no hidden
-          charges. For paid tickets, our fees are simple and always shown clearly before checkout.
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-12 px-4 py-12 sm:px-6 sm:py-16">
+      <header className="flex max-w-2xl flex-col gap-3">
+        <p className="text-sm font-semibold tracking-wide text-primary uppercase">Pricing</p>
+        <h1 className="text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">
+          Simple, predictable pricing for every event
+        </h1>
+        <p className="text-lg text-pretty text-muted-foreground">
+          Free events cost nothing. Paid events have a clear per ticket rate, with no hidden charges or setup fees.
         </p>
-      }
-    >
-      <InfoSection id="free-events" title="Free events">
-        <p>
-          Hosting a free event costs nothing for organizers and nothing for attendees. You get full access to event
-          pages, QR code tickets, attendee lists, and the door scanner at no charge.
-        </p>
-      </InfoSection>
+      </header>
 
-      <InfoSection id="paid-tickets" title="Paid tickets">
-        <Suspense fallback={<p>A small service fee per paid ticket plus Paystack payment processing at cost.</p>}>
-          <FeeBreakdown />
+      <Suspense fallback={<PricingCards commissionPercent="4.5%" commissionFlat="₦100" />}>
+        <LivePricingCards />
+      </Suspense>
+
+      <section aria-labelledby="fee-details" className="grid gap-6 border-t pt-10 md:grid-cols-2">
+        <div className="flex flex-col gap-2 rounded-2xl bg-card p-6 ring-1 ring-foreground/10">
+          <h2 id="fee-details" className="text-lg font-semibold">
+            Who pays the service fee
+          </h2>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            For each paid event, you choose whether the CronTicket service fee is added to the buyer&apos;s total at
+            checkout or deducted from your ticket revenue. Once tickets have sold on an event, this setting stays locked
+            so buyers are treated consistently.
+          </p>
+        </div>
+
+        <Suspense
+          fallback={
+            <div className="flex flex-col gap-2 rounded-2xl bg-card p-6 ring-1 ring-foreground/10">
+              <h2 className="text-lg font-semibold">Payment processing and payouts</h2>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Paystack payment processing is passed through at cost, and earnings settle directly to your Nigerian
+                bank account.
+              </p>
+            </div>
+          }
+        >
+          <ProcessingAndPayouts />
         </Suspense>
-      </InfoSection>
+      </section>
 
-      <InfoSection id="who-pays" title="Who pays the service fee">
-        <p>
-          For each event, the organizer chooses whether the CronTicket service fee is added to the buyer&apos;s total at
-          checkout or deducted from the organizer&apos;s ticket revenue. Once tickets have sold on an event, this
-          setting stays locked so buyers are treated consistently.
-        </p>
-      </InfoSection>
-
-      <InfoSection id="payouts" title="Organizer payouts">
-        <Suspense fallback={<p>Ticket earnings become available to withdraw to your Nigerian bank account after settlement.</p>}>
-          <PayoutDetails />
-        </Suspense>
-      </InfoSection>
-
-      <InfoSection id="refunds" title="Refunds and cancellations">
-        <p>
-          If an event is cancelled, buyers receive the ticket price back. Service and payment processing fees are not
-          refunded, except for automatic full refunds on duplicate charges or oversold payments. Read our{" "}
-          <Link href="/refund-policy" className="font-medium text-primary hover:underline">
-            refund policy
-          </Link>{" "}
-          for full details.
-        </p>
-      </InfoSection>
-    </InfoPage>
+      <p className="text-sm text-muted-foreground">
+        Need details on cancellations or ticket refunds? Read our{" "}
+        <Link href="/refund-policy" className="font-medium text-primary hover:underline">
+          refund policy
+        </Link>
+        .
+      </p>
+    </div>
   );
 }
 
-// Platform settings change from /ocean, so read them per request rather than at build time.
-async function FeeBreakdown() {
+async function LivePricingCards() {
   await connection();
-  const { commissionBps, commissionFlatMinor, schedule } = await getFeeSettings(getDb());
+  const { commissionBps, commissionFlatMinor } = await getFeeSettings(getDb());
+  return <PricingCards commissionPercent={`${commissionBps / 100}%`} commissionFlat={formatMoney(commissionFlatMinor)} />;
+}
 
+function PricingCards({ commissionPercent, commissionFlat }: { commissionPercent: string; commissionFlat: string }) {
   return (
-    <ul className="flex flex-col gap-3">
-      <li className="rounded-xl bg-card p-4 ring-1 ring-foreground/10">
-        <p className="font-semibold">CronTicket service fee</p>
-        <p className="text-muted-foreground">
-          {commissionBps / 100}% of the ticket price plus {formatMoney(commissionFlatMinor)} per paid ticket.
-        </p>
-      </li>
-      <li className="rounded-xl bg-card p-4 ring-1 ring-foreground/10">
-        <p className="font-semibold">Payment processing (Paystack)</p>
-        <p className="text-muted-foreground">
-          {schedule.percentBps / 100}% + {formatMoney(schedule.flatMinor)} per order (the{" "}
-          {formatMoney(schedule.flatMinor)} flat fee is waived on orders under{" "}
-          {formatMoney(schedule.flatWaivedBelowMinor)}, and the total processing fee is capped at{" "}
-          {formatMoney(schedule.capMinor)}), passed through at cost.
-        </p>
-      </li>
-    </ul>
+    <section aria-label="Pricing plans" className="grid gap-6 lg:grid-cols-3">
+      {/* Free events */}
+      <div className="flex flex-col justify-between gap-8 rounded-2xl bg-card p-6 ring-1 ring-foreground/10 sm:p-7">
+        <div className="flex flex-col gap-4">
+          <p className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">Free events</p>
+          <div>
+            <p className="text-4xl font-extrabold tracking-tight">₦0</p>
+            <p className="mt-1.5 text-sm text-muted-foreground">Per ticket, always.</p>
+          </div>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Hosting a free event? We don&apos;t charge a single kobo. Create, share, and fill your seats completely
+            free, with no catch.
+          </p>
+        </div>
+        <Button asChild variant="outline" size="lg" className="w-full rounded-full">
+          <Link href="/organizer/onboarding">
+            Get Started
+            <ArrowRightIcon aria-hidden />
+          </Link>
+        </Button>
+      </div>
+
+      {/* Ticket events */}
+      <div className="flex flex-col justify-between gap-8 rounded-2xl bg-card p-6 ring-2 ring-primary/50 sm:p-7">
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">Ticket events</p>
+            <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold text-primary-foreground">
+              Most Used
+            </span>
+          </div>
+          <div>
+            <p className="text-4xl font-extrabold tracking-tight">
+              {commissionPercent}{" "}
+              <span className="text-2xl font-bold text-muted-foreground">+ {commissionFlat}</span>
+            </p>
+            <p className="mt-1.5 text-sm text-muted-foreground">Per paid ticket sold.</p>
+          </div>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            For regular ticketed events. We keep this predictable so organizers can plan profits clearly.
+          </p>
+        </div>
+        <Button asChild size="lg" className="w-full rounded-full">
+          <Link href="/organizer/onboarding">
+            Get Started
+            <ArrowRightIcon aria-hidden />
+          </Link>
+        </Button>
+      </div>
+
+      {/* Custom services */}
+      <div className="flex flex-col justify-between gap-8 rounded-2xl bg-card p-6 ring-1 ring-foreground/10 sm:p-7">
+        <div className="flex flex-col gap-4">
+          <p className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">Custom services</p>
+          <div>
+            <p className="text-3xl font-extrabold tracking-tight sm:text-4xl">Tailored Quote</p>
+            <p className="mt-1.5 text-sm text-muted-foreground">For advanced event operations.</p>
+          </div>
+          <ul className="flex flex-col gap-2.5 text-sm text-muted-foreground">
+            <li className="flex items-start gap-2.5">
+              <CheckIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+              <span>Event wrist tags and printing services</span>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <CheckIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+              <span>Onsite ticketing support</span>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <CheckIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+              <span>Custom event operations setup</span>
+            </li>
+          </ul>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Reach out for a custom package based on your event size and support needs.
+          </p>
+        </div>
+        <Button asChild variant="outline" size="lg" className="w-full rounded-full">
+          <Link href="/contact">
+            Contact Us
+            <ArrowRightIcon aria-hidden />
+          </Link>
+        </Button>
+      </div>
+    </section>
   );
 }
 
-async function PayoutDetails() {
+async function ProcessingAndPayouts() {
   await connection();
-  const days = await getSettlementDays(getDb());
+  const db = getDb();
+  const [{ schedule }, days] = await Promise.all([getFeeSettings(db), getSettlementDays(db)]);
 
   return (
-    <p>
-      Earnings from paid tickets settle {days} {days === 1 ? "day" : "days"} after each sale. Once settled, you can
-      withdraw any balance from {formatMoney(MIN_PAYOUT_MINOR)} directly to your Nigerian bank account from your{" "}
-      <Link href="/organizer/wallet" className="font-medium text-primary hover:underline">
-        organizer wallet
-      </Link>
-      .
-    </p>
+    <div className="flex flex-col gap-2 rounded-2xl bg-card p-6 ring-1 ring-foreground/10">
+      <h2 className="text-lg font-semibold">Payment processing and payouts</h2>
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        Paystack processing ({schedule.percentBps / 100}% + {formatMoney(schedule.flatMinor)} per order, flat fee
+        waived under {formatMoney(schedule.flatWaivedBelowMinor)}, capped at {formatMoney(schedule.capMinor)}) is passed
+        through at cost. Earnings settle {days} {days === 1 ? "day" : "days"} after each sale and can be withdrawn from{" "}
+        {formatMoney(MIN_PAYOUT_MINOR)} to your Nigerian bank account.
+      </p>
+    </div>
   );
 }

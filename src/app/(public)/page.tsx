@@ -1,4 +1,4 @@
-import { BadgeCheckIcon, BanknoteIcon, CalendarIcon, GlobeIcon, MapPinIcon, ScanLineIcon, TicketPercentIcon } from "lucide-react";
+import { BadgeCheckIcon, BanknoteIcon, CalendarIcon, CalendarPlusIcon, GlobeIcon, MapPinIcon, ScanLineIcon, TicketPercentIcon } from "lucide-react";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -74,6 +74,17 @@ export default function HomePage() {
                   </Link>
                 ))}
               </nav>
+              <div className="motion-rise mt-6 flex flex-wrap items-center gap-3 [--delay:600ms]">
+                <Button asChild size="lg" className="rounded-full">
+                  <Link href="/organizer/events/new">
+                    <CalendarPlusIcon aria-hidden />
+                    Create Events
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" size="lg" className="rounded-full">
+                  <Link href="/pricing">View Pricing</Link>
+                </Button>
+              </div>
             </div>
           </div>
           <Suspense fallback={<Skeleton className="aspect-[4/3] w-full rounded-2xl" />}>

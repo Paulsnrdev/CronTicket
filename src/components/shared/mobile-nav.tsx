@@ -72,7 +72,7 @@ export function MobileNav({
         </Button>
       </SheetTrigger>
       <SheetContent title="Menu">
-        <div className="flex min-h-full flex-col">
+        <div className="flex flex-col">
           <div className="flex flex-col gap-6 px-4 py-5">
             <Form action="/events" role="search" onSubmit={() => setOpen(false)}>
               <label htmlFor="mobile-q" className="sr-only">
@@ -156,7 +156,7 @@ export function MobileNav({
             </div>
           </div>
 
-          <div className="mt-auto flex flex-col gap-3 border-t px-5 py-4">
+          <div className="flex flex-col gap-3 border-t px-5 py-4">
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Appearance</span>
               <ThemeToggle />

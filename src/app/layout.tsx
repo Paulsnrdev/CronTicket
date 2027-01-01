@@ -22,7 +22,7 @@ const description =
 export const metadata: Metadata = {
   // Resolves relative URLs in metadata (canonical links, Open Graph images) to absolute ones.
   metadataBase: new URL(SITE_URL),
-  title: { default: "CronTicket — Discover. Book. Attend.", template: "%s · CronTicket" },
+  title: { default: "CronTicket: Discover. Book. Attend.", template: "%s · CronTicket" },
   description,
   applicationName: "CronTicket",
   openGraph: { siteName: "CronTicket", locale: "en_NG", type: "website", description },

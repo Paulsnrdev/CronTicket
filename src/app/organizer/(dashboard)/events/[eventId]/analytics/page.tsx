@@ -110,8 +110,8 @@ async function Analytics({ params, searchParams }: Props) {
         <StatCard label="Orders" value={count(sales.orders)} />
         <StatCard label="Tickets sold" value={count(sold)} detail={complimentary > 0 ? `Plus ${count(complimentary)} complimentary` : undefined} />
         <StatCard label="Tickets left" value={count(left)} />
-        <StatCard label="Page views" value={views === null ? "—" : count(views)} detail={views === null ? "Unavailable right now" : "One per visitor per day"} />
-        <StatCard label="Conversion" value={conversion === null ? "—" : `${conversion}%`} detail="Orders per page view" />
+        <StatCard label="Page views" value={views === null ? "N/A" : count(views)} detail={views === null ? "Unavailable right now" : "One per visitor per day"} />
+        <StatCard label="Conversion" value={conversion === null ? "N/A" : `${conversion}%`} detail="Orders per page view" />
       </dl>
 
       <section aria-labelledby="over-time" className="flex flex-col gap-4">
