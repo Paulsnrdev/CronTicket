@@ -1,4 +1,3 @@
-import { ChevronDownIcon } from "lucide-react";
 import Link from "next/link";
 
 import { LogoMark } from "@/components/shared/logo-mark";
@@ -6,6 +5,7 @@ import { LogoMark } from "@/components/shared/logo-mark";
 const COLUMNS = [
   {
     title: "Discover",
+    desktopOnly: true,
     links: [
       { label: "All events", href: "/events" },
       { label: "This weekend", href: "/events?when=weekend" },
@@ -15,6 +15,7 @@ const COLUMNS = [
   },
   {
     title: "Cities",
+    desktopOnly: true,
     links: ["Lagos", "Abuja", "Ibadan", "Port Harcourt", "Enugu"].map((city) => ({
       label: city,
       href: `/events?city=${encodeURIComponent(city)}`,
@@ -22,6 +23,7 @@ const COLUMNS = [
   },
   {
     title: "Organizers",
+    desktopOnly: false,
     links: [
       { label: "Sell tickets on CronTicket", href: "/organizer/onboarding" },
       { label: "Organizer dashboard", href: "/organizer" },
@@ -30,6 +32,7 @@ const COLUMNS = [
   },
   {
     title: "CronTicket",
+    desktopOnly: false,
     links: [
       { label: "About", href: "/about" },
       { label: "Help and FAQs", href: "/help" },
@@ -59,31 +62,9 @@ export function SiteFooter() {
           </p>
         </div>
 
-        {/* Small and medium screens: collapsible sections so the footer stays compact and uncrowded. */}
-        <nav aria-label="Footer" className="divide-y border-y lg:hidden">
+        <nav aria-label="Footer" className="grid grid-cols-2 gap-8 lg:col-span-8 lg:grid-cols-4">
           {COLUMNS.map((column) => (
-            <details key={column.title} className="group">
-              <summary className="flex cursor-pointer list-none items-center justify-between py-3.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-                {column.title}
-                <ChevronDownIcon className="size-4 text-muted-foreground transition-transform duration-200 group-open:rotate-180" aria-hidden />
-              </summary>
-              <ul className="flex flex-col gap-2.5 pb-4">
-                {column.links.map((link) => (
-                  <li key={link.href}>
-                    <Link href={link.href} className="text-sm text-muted-foreground hover:text-foreground">
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ))}
-        </nav>
-
-        {/* Desktop: full 4-column layout. */}
-        <nav aria-label="Footer" className="hidden lg:col-span-8 lg:grid lg:grid-cols-4 lg:gap-8">
-          {COLUMNS.map((column) => (
-            <div key={column.title}>
+            <div key={column.title} className={column.desktopOnly ? "hidden lg:block" : undefined}>
               <h2 className="text-sm font-semibold">{column.title}</h2>
               <ul className="mt-3 flex flex-col gap-2.5">
                 {column.links.map((link) => (
